@@ -1,0 +1,99 @@
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+
+namespace TheSailOS.AvaloniaBackend.Platform;
+
+/// <summary>Turns what the devices report into the input events of Avalonia. Call it on the UI thread.</summary>
+public sealed class InputRouter
+{
+    private readonly TopLevelImpl _topLevel;
+    private readonly IKeyboardDevice _keyboard;
+    private readonly IMouseDevice _mouse;
+    private readonly Func<long> _clock;
+    private Point _position;
+    private RawInputModifiers _buttons;
+
+    internal InputRouter(TopLevelImpl topLevel, IKeyboardDevice keyboard, IMouseDevice mouse, Func<long> clock)
+    {
+        _topLevel = topLevel;
+        _keyboard = keyboard;
+        _mouse = mouse;
+        _clock = clock;
+    }
+
+    public void MovePointer(int x, int y, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        var position = new Point(x, y);
+        if (position != _position)
+        {
+            _position = position;
+            SendPointer(RawPointerEventType.Move, modifiers);
+        }
+    }
+
+    public void SetLeftButton(bool isPressed, KeyModifiers modifiers = KeyModifiers.None) =>
+        SetButton(RawInputModifiers.LeftMouseButton, isPressed, RawPointerEventType.LeftButtonDown, RawPointerEventType.LeftButtonUp, modifiers);
+
+    public void SetRightButton(bool isPressed, KeyModifiers modifiers = KeyModifiers.None) =>
+        SetButton(RawInputModifiers.RightMouseButton, isPressed, RawPointerEventType.RightButtonDown, RawPointerEventType.RightButtonUp, modifiers);
+
+    /// <param name="lines">Positive scrolls towards the top of the content.</param>
+    /// <param name="modifiers">The keys held down.</param>
+    public void Scroll(int lines, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        if (_topLevel.InputRoot is { } root)
+        {
+            Send(new RawMouseWheelEventArgs(_mouse, Timestamp, root, _position, new Vector(0, lines), Combine(modifiers)));
+        }
+    }
+
+    /// <summary>Presses and releases a key. The devices report presses only, so the release follows at once.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="modifiers">The keys held down with it.</param>
+    /// <param name="text">What the key types, or <see langword="null"/>.</param>
+    public void PressKey(Key key, KeyModifiers modifiers = KeyModifiers.None, string? text = null)
+    {
+        if (_topLevel.InputRoot is not { } root)
+        {
+            return;
+        }
+
+        var down = new RawKeyEventArgs(_keyboard, Timestamp, root, RawKeyEventType.KeyDown, key, Combine(modifiers), PhysicalKey.None, text);
+        Send(down);
+
+        bool isCommand = (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) is KeyModifiers.Control or KeyModifiers.Alt;
+        if (!down.Handled && !isCommand && !string.IsNullOrEmpty(text) && !char.IsControl(text[0]))
+        {
+            Send(new RawTextInputEventArgs(_keyboard, Timestamp, root, text));
+        }
+
+        Send(new RawKeyEventArgs(_keyboard, Timestamp, root, RawKeyEventType.KeyUp, key, Combine(modifiers), PhysicalKey.None, text));
+    }
+
+    private ulong Timestamp => (ulong)_clock();
+
+    private void SetButton(
+        RawInputModifiers button, bool isPressed, RawPointerEventType down, RawPointerEventType up, KeyModifiers modifiers)
+    {
+        if (_buttons.HasFlag(button) == isPressed)
+        {
+            return;
+        }
+
+        _buttons ^= button;
+        SendPointer(isPressed ? down : up, modifiers);
+    }
+
+    private void SendPointer(RawPointerEventType type, KeyModifiers modifiers)
+    {
+        if (_topLevel.InputRoot is { } root)
+        {
+            Send(new RawPointerEventArgs(_mouse, Timestamp, root, type, _position, Combine(modifiers)));
+        }
+    }
+
+    private void Send(RawInputEventArgs args) => _topLevel.Input?.Invoke(args);
+
+    private RawInputModifiers Combine(KeyModifiers modifiers) => _buttons | (RawInputModifiers)modifiers;
+}

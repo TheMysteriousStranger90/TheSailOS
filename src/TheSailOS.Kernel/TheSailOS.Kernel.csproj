@@ -11,7 +11,24 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\TheSailOS.AvaloniaBackend\TheSailOS.AvaloniaBackend.csproj" />
     <ProjectReference Include="..\TheSailOS.Core\TheSailOS.Core.csproj" />
+    <ProjectReference Include="..\TheSailOS.Desktop\TheSailOS.Desktop.csproj" />
   </ItemGroup>
+
+  <!--
+    Cosmos compiles the assemblies in ReferencePath into the kernel. For a package with a ref/ folder that
+    is the reference assembly, not the real one. The reference assemblies of Avalonia have extra abstract
+    methods, so interface calls failed at run time ("Could not find implementation for interface method").
+    This puts the real assemblies in their place. NuGetSourceType keeps Cosmos.Sdk from removing them.
+  -->
+  <Target Name="CompileRuntimeAssembliesOfAvalonia" BeforeTargets="SetupPatcher" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_AvaloniaReferenceAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'Avalonia'" />
+      <_AvaloniaRuntimeAssembly Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Avalonia'" />
+      <ReferencePath Remove="@(_AvaloniaReferenceAssembly)" />
+      <ReferencePath Include="@(_AvaloniaRuntimeAssembly)" NuGetSourceType="Package" />
+    </ItemGroup>
+  </Target>
 
 </Project>
