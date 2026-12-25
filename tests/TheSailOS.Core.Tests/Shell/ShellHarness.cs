@@ -7,24 +7,23 @@ namespace TheSailOS.Core.Tests.Shell;
 internal sealed class ShellHarness : IDisposable, IUserPrompt
 {
     private readonly Queue<string> _answers = new();
-    private readonly StringWriter _output = new();
-    private readonly StringWriter _error = new();
-    private readonly CommandInterpreter _interpreter;
+    private readonly StringWriter _output = new() { NewLine = "\n" };
+    private readonly StringWriter _error = new() { NewLine = "\n" };
 
     public ShellHarness(bool withUsers = true, bool withCoreCommands = true)
     {
         Volume = new TemporarySystem(withUsers);
         Terminal = new ShellTerminal(_output, _error, this);
-        _interpreter = new CommandInterpreter(Registry);
-        if (withCoreCommands)
-        {
-            CoreCommands.Register(Registry, Volume.System, Volume.Clock);
-        }
+        Interpreter = withCoreCommands
+            ? CoreCommands.Register(Registry, Volume.System, Volume.Clock)
+            : new CommandInterpreter(Registry, Volume.System.Files);
     }
 
     public TemporarySystem Volume { get; }
 
     public SailSystem System => Volume.System;
+
+    public CommandInterpreter Interpreter { get; }
 
     public CommandRegistry Registry { get; } = new();
 
@@ -56,7 +55,7 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
         Answer(answers);
         _output.GetStringBuilder().Clear();
         _error.GetStringBuilder().Clear();
-        return _interpreter.Execute(line, Terminal, Session ?? throw new InvalidOperationException("Nobody is logged in."));
+        return Interpreter.Execute(line, Terminal, Session ?? throw new InvalidOperationException("Nobody is logged in."));
     }
 
     public string ReadLine(string label)

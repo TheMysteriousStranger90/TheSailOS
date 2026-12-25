@@ -6,13 +6,21 @@ public sealed class EchoCommand : IShellCommand
 
     public string Summary => "Prints its arguments";
 
-    public string Usage => "echo [text...]";
+    public string Usage => "echo [-n without a line end] [text...]";
 
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        context.Output.WriteLine(string.Join(' ', context.Arguments));
+        if (context.Arguments is ["-n", ..])
+        {
+            context.Output.Write(string.Join(' ', context.Arguments.Skip(1)));
+        }
+        else
+        {
+            context.Output.WriteLine(string.Join(' ', context.Arguments));
+        }
+
         return ExitCode.Success;
     }
 }

@@ -60,6 +60,15 @@ cosmos build -p src/TheSailOS.Kernel -a x64
 cosmos run -p src/TheSailOS.Kernel -a x64
 ```
 
+The shell of the new kernel understands pipes, redirections, variables, loops, scripts and background jobs, for example:
+
+```sh
+grep -i error system.log | sort | uniq -c > summary.txt
+for f in *.txt; do copy $f ~/Documents; done
+```
+
+Tab completes names, Up and Down go through the history, and `help all | more` describes every command.
+
 ## Important Note: Version 0.0.4 - Alpha Stage
 
 This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.

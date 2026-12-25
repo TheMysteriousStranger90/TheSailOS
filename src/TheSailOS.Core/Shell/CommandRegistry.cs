@@ -6,6 +6,7 @@ namespace TheSailOS.Core.Shell;
 public sealed class CommandRegistry
 {
     private readonly SortedDictionary<string, IShellCommand> _commands = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SortedDictionary<string, IShellCommand> _names = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>All commands, sorted by name.</summary>
     public IReadOnlyCollection<IShellCommand> Commands => _commands.Values;
@@ -14,19 +15,27 @@ public sealed class CommandRegistry
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (command.Name.Length == 0 || command.Name.Any(char.IsWhiteSpace))
+        foreach (string name in (IEnumerable<string>)[command.Name, .. command.OtherNames])
         {
-            throw new ArgumentException($"'{command.Name}' is not a valid command name.", nameof(command));
+            if (name.Length == 0 || name.Any(char.IsWhiteSpace))
+            {
+                throw new ArgumentException($"'{name}' is not a valid command name.", nameof(command));
+            }
+
+            if (!_names.TryAdd(name, command))
+            {
+                throw new ArgumentException($"The command '{name}' is already registered.", nameof(command));
+            }
         }
 
-        if (!_commands.TryAdd(command.Name, command))
-        {
-            throw new ArgumentException($"The command '{command.Name}' is already registered.", nameof(command));
-        }
+        _commands.Add(command.Name, command);
     }
 
+    /// <summary>All names, including the other names of commands, sorted.</summary>
+    public IReadOnlyCollection<string> Names => _names.Keys;
+
     public bool TryGet(string name, [NotNullWhen(true)] out IShellCommand? command) =>
-        _commands.TryGetValue(name, out command);
+        _names.TryGetValue(name, out command);
 
     /// <summary>Finds the command a mistyped name most likely stands for, or <see langword="null"/>.</summary>
     public string? FindSimilar(string name)
@@ -36,7 +45,7 @@ public sealed class CommandRegistry
         int bestDistance = name.Length <= 3 ? 1 : 2;
         string? best = null;
 
-        foreach (string candidate in _commands.Keys)
+        foreach (string candidate in _names.Keys)
         {
             int distance = EditDistance(name, candidate);
             if (distance < bestDistance || (distance == bestDistance && best is null))
@@ -49,31 +58,38 @@ public sealed class CommandRegistry
         return best;
     }
 
-    /// <summary>Levenshtein distance, ignoring case.</summary>
+    /// <summary>How many letters are wrong, missing, extra or swapped with the next one, ignoring case.</summary>
     private static int EditDistance(string left, string right)
     {
-        int[] previous = new int[right.Length + 1];
-        int[] current = new int[right.Length + 1];
+        int[,] distances = new int[left.Length + 1, right.Length + 1];
+        for (int i = 0; i <= left.Length; i++)
+        {
+            distances[i, 0] = i;
+        }
 
         for (int j = 0; j <= right.Length; j++)
         {
-            previous[j] = j;
+            distances[0, j] = j;
         }
+
+        bool AreSame(int i, int j) => char.ToUpperInvariant(left[i]) == char.ToUpperInvariant(right[j]);
 
         for (int i = 1; i <= left.Length; i++)
         {
-            current[0] = i;
-
             for (int j = 1; j <= right.Length; j++)
             {
-                bool same = char.ToUpperInvariant(left[i - 1]) == char.ToUpperInvariant(right[j - 1]);
-                int substitution = previous[j - 1] + (same ? 0 : 1);
-                current[j] = Math.Min(substitution, Math.Min(previous[j], current[j - 1]) + 1);
-            }
+                int distance = Math.Min(
+                    distances[i - 1, j - 1] + (AreSame(i - 1, j - 1) ? 0 : 1),
+                    Math.Min(distances[i - 1, j], distances[i, j - 1]) + 1);
+                if (i > 1 && j > 1 && AreSame(i - 1, j - 2) && AreSame(i - 2, j - 1))
+                {
+                    distance = Math.Min(distance, distances[i - 2, j - 2] + 1);
+                }
 
-            (previous, current) = (current, previous);
+                distances[i, j] = distance;
+            }
         }
 
-        return previous[right.Length];
+        return distances[left.Length, right.Length];
     }
 }

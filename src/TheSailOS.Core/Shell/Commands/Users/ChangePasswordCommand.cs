@@ -6,9 +6,13 @@ public sealed class ChangePasswordCommand(SailSystem system) : IShellCommand
 {
     public string Name => "changepassword";
 
+    public IReadOnlyList<string> OtherNames => ["passwd"];
+
     public string Summary => "Changes your password";
 
     public string Usage => "changepassword";
+
+    public bool AsksForPassword => true;
 
     public int Execute(CommandContext context)
     {

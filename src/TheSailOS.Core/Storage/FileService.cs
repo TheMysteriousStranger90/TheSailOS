@@ -87,6 +87,53 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
         }
     }
 
+    /// <summary>Adds to the end of a file or creates it.</summary>
+    public void Append(Identity identity, SailPath path, ReadOnlySpan<byte> contents)
+    {
+        lock (store.SyncRoot)
+        {
+            (SailPath file, bool exists) = Resolve(identity, path);
+            if (!exists)
+            {
+                WriteAllBytes(identity, path, contents);
+                return;
+            }
+
+            RequireFile(file);
+            Require(identity, file, Access.Write);
+            store.Append(file, contents);
+        }
+    }
+
+    /// <summary>Checks that the caller may write a file, whether it exists or not, without touching it.</summary>
+    public void RequireWritable(Identity identity, SailPath path)
+    {
+        lock (store.SyncRoot)
+        {
+            (SailPath file, bool exists) = Resolve(identity, path);
+            if (exists)
+            {
+                RequireFile(file);
+                Require(identity, file, Access.Write);
+            }
+            else
+            {
+                RequireChange(identity, file.Parent);
+            }
+        }
+    }
+
+    /// <summary>Checks that the caller may start a script by its name.</summary>
+    public void RequireExecutable(Identity identity, SailPath path)
+    {
+        lock (store.SyncRoot)
+        {
+            SailPath file = ResolveExisting(identity, path);
+            RequireFile(file);
+            Require(identity, file, Access.Enter);
+        }
+    }
+
     public void CreateDirectory(Identity identity, SailPath path)
     {
         lock (store.SyncRoot)

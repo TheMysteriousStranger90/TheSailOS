@@ -7,9 +7,9 @@ public sealed class BuiltInCommandTests : IDisposable
     private readonly ShellHarness _shell = new ShellHarness().LogInAs("root");
 
     [Fact]
-    public void Help_WithoutArguments_ListsEveryRegisteredCommand()
+    public void Help_All_DescribesEveryRegisteredCommand()
     {
-        int exitCode = Execute("help");
+        int exitCode = Execute("help all");
 
         Assert.Equal(ExitCode.Success, exitCode);
         Assert.All(_shell.Registry.Commands, command =>
@@ -24,7 +24,7 @@ public sealed class BuiltInCommandTests : IDisposable
     {
         Execute("help echo");
 
-        Assert.Contains("Usage: echo [text...]", _shell.Output, StringComparison.Ordinal);
+        Assert.Contains("Usage: echo [-n without a line end] [text...]", _shell.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -36,12 +36,23 @@ public sealed class BuiltInCommandTests : IDisposable
         Assert.Contains("nothing", _shell.Error, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("hlep", "help")]
+    [InlineData("grpe", "grep")]
+    [InlineData("whomai", "whoami")]
+    public void Execute_MistypedCommand_SuggestsTheRightOne(string typed, string expected)
+    {
+        Execute(typed);
+
+        Assert.Contains($"'{expected}'", _shell.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Echo_WithQuotedText_KeepsInnerSpaces()
     {
         Execute("echo \"two  spaces\" end");
 
-        Assert.Equal("two  spaces end" + Environment.NewLine, _shell.Output);
+        Assert.Equal("two  spaces end" + "\n", _shell.Output);
     }
 
     [Fact]

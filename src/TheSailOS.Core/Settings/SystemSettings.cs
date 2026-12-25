@@ -8,11 +8,13 @@ public sealed class SystemSettings
 {
     private static readonly SailPath s_path = SailPath.Parse("/System/settings.db");
 
+    private readonly DiskStore _store;
     private readonly RecordFile _file;
     private readonly Dictionary<string, int> _values = new(StringComparer.OrdinalIgnoreCase);
 
     public SystemSettings(DiskStore store)
     {
+        _store = store;
         _file = new RecordFile(store, s_path, "settings 1");
         foreach (string[] fields in _file.Load() ?? [])
         {
@@ -54,7 +56,10 @@ public sealed class SystemSettings
         get
         {
             SettingDefinition definition = Find(name) ?? throw new ArgumentException($"There is no setting '{name}'.");
-            return _values.GetValueOrDefault(definition.Name, definition.Default);
+            lock (_store.SyncRoot)
+            {
+                return _values.GetValueOrDefault(definition.Name, definition.Default);
+            }
         }
     }
 
@@ -66,10 +71,13 @@ public sealed class SystemSettings
             throw new ArgumentException($"{definition.Name} must be between {definition.Minimum} and {definition.Maximum}.");
         }
 
-        _values[definition.Name] = value;
-        _file.Save(_values
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new[] { pair.Key, pair.Value.ToString(CultureInfo.InvariantCulture) }));
+        lock (_store.SyncRoot)
+        {
+            _values[definition.Name] = value;
+            _file.Save(_values
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new[] { pair.Key, pair.Value.ToString(CultureInfo.InvariantCulture) }));
+        }
     }
 
     private static SettingDefinition? Find(string name) =>

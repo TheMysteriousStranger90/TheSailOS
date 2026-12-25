@@ -21,6 +21,8 @@ internal sealed class DesktopCommand : IShellCommand
 
     public string Name => "desktop";
 
+    public bool RequiresScreen => true;
+
     public string Summary => "Starts the graphical desktop (prototype)";
 
     public string Usage => "desktop";

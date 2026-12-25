@@ -11,6 +11,9 @@ public readonly record struct PermissionSet(Access Owner, Access Group, Access O
     public PermissionSet WithoutEnter() =>
         new(Owner & ~Access.Enter, Group & ~Access.Enter, Others & ~Access.Enter);
 
+    /// <summary>Everybody who may read a script may also start it.</summary>
+    public PermissionSet WithEnter() => new(AddEnter(Owner), AddEnter(Group), AddEnter(Others));
+
     public static bool TryParse(string? text, out PermissionSet permissions)
     {
         permissions = default;
@@ -67,4 +70,7 @@ public readonly record struct PermissionSet(Access Owner, Access Group, Access O
             rights.HasFlag(Access.Write) ? "w" : "-",
             rights.HasFlag(Access.Enter) ? "x" : "-"),
     };
+
+    private static Access AddEnter(Access access) =>
+        access.HasFlag(Access.Read) ? access | Access.Enter : access;
 }

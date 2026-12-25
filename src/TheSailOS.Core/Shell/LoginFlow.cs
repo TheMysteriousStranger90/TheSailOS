@@ -26,6 +26,11 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
             terminal.Error.WriteLine(exception.Message);
             return null;
         }
+        catch (OperationCanceledException)
+        {
+            // Ctrl+C at one of the questions.
+            return null;
+        }
     }
 
     private ShellSession? Attempt()

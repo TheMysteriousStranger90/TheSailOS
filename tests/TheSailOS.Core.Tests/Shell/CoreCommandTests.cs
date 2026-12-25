@@ -18,13 +18,13 @@ public sealed class CoreCommandTests : IDisposable
         Succeeds("copy plan.txt ~/copy.txt");
         Succeeds("move plan.txt route.txt");
         Succeeds("read ../copy.txt");
-        Assert.Equal("two  spaces end" + Environment.NewLine, _shell.Output);
+        Assert.Equal("two  spaces end" + "\n", _shell.Output);
         Succeeds("ls");
         Assert.Contains("route.txt", _shell.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("plan.txt", _shell.Output, StringComparison.Ordinal);
         Succeeds("cd ..");
         Succeeds("pwd");
-        Assert.Equal("/Home/anna" + Environment.NewLine, _shell.Output);
+        Assert.Equal("/Home/anna" + "\n", _shell.Output);
         Succeeds("delete trips", "yes");
         Assert.Equal(ExitCode.Failure, _shell.Execute("read trips/route.txt"));
     }

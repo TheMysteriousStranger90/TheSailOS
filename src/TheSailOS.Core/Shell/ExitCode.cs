@@ -14,4 +14,7 @@ public static class ExitCode
     public const int Denied = 126;
 
     public const int CommandNotFound = 127;
+
+    /// <summary>Stopped with Ctrl+C.</summary>
+    public const int Interrupted = 130;
 }

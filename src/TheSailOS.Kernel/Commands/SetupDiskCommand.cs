@@ -44,7 +44,11 @@ internal sealed class SetupDiskCommand(SailSystem system) : IShellCommand
             return ExitCode.Failure;
         }
 
-        SystemDisk.SetUp(disk);
+        lock (system.Store.SyncRoot)
+        {
+            SystemDisk.SetUp(disk);
+        }
+
         system.Log.Write(EventLevel.Warning, context.Session.UserName, $"Disk {name} erased and set up");
         context.Output.WriteLine($"{name} is ready. Restart with 'reboot' to use it.");
         return ExitCode.Success;

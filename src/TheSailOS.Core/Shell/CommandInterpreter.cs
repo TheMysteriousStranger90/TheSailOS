@@ -1,69 +1,88 @@
+using System.Text;
+using TheSailOS.Core.Shell.Execution;
+using TheSailOS.Core.Shell.Syntax;
+using TheSailOS.Core.Storage;
+
 namespace TheSailOS.Core.Shell;
 
-/// <summary>Runs one command line and turns every failure into a message and an exit code.</summary>
-public sealed class CommandInterpreter(CommandRegistry registry)
+/// <summary>Runs command lines and scripts and turns every failure into a message and an exit code.</summary>
+public sealed class CommandInterpreter(CommandRegistry registry, FileService files)
 {
-    public int Execute(string line, ShellTerminal terminal, ShellSession session)
+    private const int MaximumDepth = 16;
+
+    /// <summary>Runs what a user typed.</summary>
+    /// <param name="text">One or more lines.</param>
+    /// <param name="terminal">Where the commands write.</param>
+    /// <param name="session">Who runs them.</param>
+    /// <param name="frame">Receives how the commands ended; <see langword="null"/> if nobody wants to know.</param>
+    public int Execute(string text, ShellTerminal terminal, ShellSession session, ShellFrame? frame = null)
     {
         ArgumentNullException.ThrowIfNull(terminal);
         ArgumentNullException.ThrowIfNull(session);
-        TextWriter error = terminal.Error;
 
-        if (!CommandLineTokenizer.TryTokenize(line, out IReadOnlyList<string> tokens, out string? syntaxError))
-        {
-            error.WriteLine(syntaxError);
-            return ExitCode.InvalidUsage;
-        }
-
-        if (tokens.Count == 0)
-        {
-            return ExitCode.Success;
-        }
-
-        string name = tokens[0];
-        if (!registry.TryGet(name, out IShellCommand? command))
-        {
-            string? similar = registry.FindSimilar(name);
-            error.WriteLine(similar is null
-                ? $"Unknown command: {name}. Type 'help' for the list."
-                : $"Unknown command: {name}. Did you mean '{similar}'?");
-            return ExitCode.CommandNotFound;
-        }
-
-        if (command.RequiresAdministrator && !session.Identity.IsAdministrator)
-        {
-            error.WriteLine($"{command.Name}: only an administrator can do this");
-            return ExitCode.Denied;
-        }
-
-        var context = new CommandContext([.. tokens.Skip(1)], terminal, session);
-        int exitCode = Run(command, context);
-
-        if (exitCode == ExitCode.InvalidUsage)
-        {
-            error.WriteLine($"Usage: {command.Usage}");
-        }
-
-        return exitCode;
-    }
-
-    private static int Run(IShellCommand command, CommandContext context)
-    {
+        frame ??= new ShellFrame("sail", [], depth: 0);
         try
         {
-            return command.Execute(context);
+            return Run(ShellParser.Parse(text), terminal, session, frame);
         }
-        catch (UnauthorizedAccessException exception)
+        catch (ShellSyntaxException exception)
         {
-            context.Error.WriteLine($"{command.Name}: {exception.Message}");
-            return ExitCode.Denied;
+            terminal.Error.WriteLine(exception.Message);
+            return session.LastExitCode = ExitCode.InvalidUsage;
         }
-#pragma warning disable CA1031 // The outermost boundary: a failing command must not take the kernel down.
+        catch (OperationCanceledException)
+        {
+            terminal.Error.WriteLine("Interrupted.");
+            return session.LastExitCode = ExitCode.Interrupted;
+        }
+#pragma warning disable CA1031 // The outermost boundary: the shell must survive its own mistakes too.
         catch (Exception exception)
 #pragma warning restore CA1031
         {
-            context.Error.WriteLine($"{command.Name}: {exception.Message}");
-            return ExitCode.Failure;
+            terminal.Error.WriteLine(exception.Message);
+            return session.LastExitCode = ExitCode.Failure;
         }
+    }
+
+    /// <summary>Runs the script <paramref name="name"/> in a copy of the session: its variables and directory do not affect the caller.</summary>
+    internal int RunScript(
+        string name, IReadOnlyList<string> arguments, ShellTerminal terminal, ShellSession session, ShellFrame caller, bool mustBeExecutable)
+    {
+        SailPath path = session.Resolve(name);
+        if (mustBeExecutable)
+        {
+            files.RequireExecutable(session.Identity, path);
+        }
+
+        return RunFile(path, terminal, session.Fork(), CreateFrame(name, arguments, caller));
+    }
+
+    /// <summary>Runs the script <paramref name="name"/> as if its lines had been typed.</summary>
+    internal int RunHere(string name, IReadOnlyList<string> arguments, ShellTerminal terminal, ShellSession session, ShellFrame caller) =>
+        RunFile(session.Resolve(name), terminal, session, CreateFrame(name, arguments, caller));
+
+    internal int Run(ShellNode node, ShellTerminal terminal, ShellSession session, ShellFrame frame) =>
+        new ShellExecutor(this, registry, files, session, frame).Run(node, terminal);
+
+    internal static ShellFrame CreateFrame(string name, IReadOnlyList<string> arguments, ShellFrame caller) =>
+        caller.Depth < MaximumDepth
+            ? new ShellFrame(name, arguments, caller.Depth + 1)
+            : throw new ShellException($"Scripts and substitutions can be nested at most {MaximumDepth} times.");
+
+    private int RunFile(SailPath path, ShellTerminal terminal, ShellSession session, ShellFrame frame)
+    {
+        ListNode script;
+        try
+        {
+            script = ShellParser.Parse(Encoding.UTF8.GetString(files.ReadAllBytes(session.Identity, path)));
+        }
+        catch (ShellSyntaxException exception)
+        {
+            terminal.Error.WriteLine($"{path.Name}, line {exception.Line}: {exception.Message}");
+            return ExitCode.InvalidUsage;
+        }
+
+        int exitCode = Run(script, terminal, session, frame);
+        return frame.ExitCode ?? exitCode;
     }
 }

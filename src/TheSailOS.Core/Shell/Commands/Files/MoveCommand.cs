@@ -6,21 +6,34 @@ public sealed class MoveCommand(FileService files) : IShellCommand
 {
     public string Name => "move";
 
-    public string Summary => "Moves or renames a file or directory";
+    public IReadOnlyList<string> OtherNames => ["mv"];
 
-    public string Usage => "move <source> <destination>";
+    public string Summary => "Moves or renames files or directories";
+
+    public string Usage => "move <source...> <destination>";
 
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Arguments is not [var source, var destination])
+        if (context.Arguments.Count < 2)
         {
             return ExitCode.InvalidUsage;
         }
 
         ShellSession session = context.Session;
-        SailPath result = files.Move(session.Identity, session.Resolve(source), session.Resolve(destination));
-        context.Output.WriteLine(result);
+        SailPath destination = session.Resolve(context.Arguments[^1]);
+        if (context.Arguments.Count > 2)
+        {
+            // Several things fit only into a directory.
+            files.Enter(session.Identity, destination);
+        }
+
+        foreach (string source in context.Arguments.SkipLast(1))
+        {
+            context.Terminal.ThrowIfInterrupted();
+            context.Output.WriteLine(files.Move(session.Identity, session.Resolve(source), destination));
+        }
+
         return ExitCode.Success;
     }
 }

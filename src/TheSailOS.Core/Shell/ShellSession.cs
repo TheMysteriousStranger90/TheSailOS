@@ -1,4 +1,5 @@
 using TheSailOS.Core.Security;
+using TheSailOS.Core.Shell.Execution;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Users;
 
@@ -8,18 +9,37 @@ namespace TheSailOS.Core.Shell;
 public sealed class ShellSession
 {
     private readonly UserDirectory _users;
-    private bool _isEnded;
+    private readonly ShellSession? _parent;
+    private string _userName;
+    private volatile bool _isEnded;
 
     public ShellSession(UserDirectory users, string userName)
     {
         ArgumentNullException.ThrowIfNull(users);
 
         _users = users;
-        UserName = userName;
+        _userName = userName;
+        Aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Variables = new Dictionary<string, string>(StringComparer.Ordinal);
+        Jobs = new JobTable();
+        History = new CommandHistory();
         CurrentDirectory = Account.HomeDirectory;
     }
 
-    public string UserName { get; private set; }
+    private ShellSession(ShellSession parent)
+    {
+        _users = parent._users;
+        _parent = parent;
+        _userName = parent.UserName;
+        Aliases = new Dictionary<string, string>(parent.Aliases, StringComparer.OrdinalIgnoreCase);
+        Variables = new Dictionary<string, string>(parent.Variables, StringComparer.Ordinal);
+        Jobs = parent.Jobs;
+        History = parent.History;
+        CurrentDirectory = parent.CurrentDirectory;
+        LastExitCode = parent.LastExitCode;
+    }
+
+    public string UserName => _parent?.UserName ?? _userName;
 
     public UserAccount Account => _users.Get(UserName);
 
@@ -27,8 +47,20 @@ public sealed class ShellSession
 
     public SailPath CurrentDirectory { get; set; }
 
+    /// <summary>Texts that replace the first word of a command.</summary>
+    public Dictionary<string, string> Aliases { get; }
+
+    public Dictionary<string, string> Variables { get; }
+
+    public JobTable Jobs { get; }
+
+    public CommandHistory History { get; }
+
+    /// <summary><c>$?</c>.</summary>
+    public int LastExitCode { get; set; }
+
     /// <summary>False after a logout, or when the account was deleted or disabled meanwhile.</summary>
-    public bool IsActive => !_isEnded && _users.Find(UserName) is { IsDisabled: false };
+    public bool IsActive => _parent?.IsActive ?? (!_isEnded && _users.Find(UserName) is { IsDisabled: false });
 
     /// <summary>The current directory for the prompt, with ~ for the home directory.</summary>
     public string DisplayDirectory
@@ -40,7 +72,21 @@ public sealed class ShellSession
         }
     }
 
-    public void End() => _isEnded = true;
+    /// <summary>Ends the session, also when a script or a job asks for it.</summary>
+    public void End()
+    {
+        if (_parent is not null)
+        {
+            _parent.End();
+            return;
+        }
+
+        _isEnded = true;
+        Jobs.CancelAll();
+    }
+
+    /// <summary>A copy for a script or a job: it may change its variables and directory without affecting this session.</summary>
+    public ShellSession Fork() => new(this);
 
     /// <summary>Interprets a path typed by the user. <c>~</c> is the home directory.</summary>
     public SailPath Resolve(string text)
@@ -55,11 +101,15 @@ public sealed class ShellSession
     /// <summary>Continues under a new name after the account was renamed.</summary>
     internal void Follow(string newName)
     {
-        bool wasAtHome = CurrentDirectory.IsWithin(UserDirectory.HomeOf(UserName));
-        UserName = newName;
-        if (wasAtHome)
+        SailPath oldHome = UserDirectory.HomeOf(UserName);
+        SailPath newHome = UserDirectory.HomeOf(newName);
+        for (ShellSession? session = this; session is not null; session = session._parent)
         {
-            CurrentDirectory = Account.HomeDirectory;
+            session._userName = newName;
+            if (session.CurrentDirectory.IsWithin(oldHome))
+            {
+                session.CurrentDirectory = newHome;
+            }
         }
     }
 }

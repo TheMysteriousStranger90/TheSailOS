@@ -13,6 +13,8 @@ public sealed class CreateUserCommand(SailSystem system) : IShellCommand
 
     public bool RequiresAdministrator => true;
 
+    public bool AsksForPassword => true;
+
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

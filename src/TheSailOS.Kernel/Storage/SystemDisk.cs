@@ -59,8 +59,14 @@ internal static class SystemDisk
         return OpenLive();
     }
 
-    /// <summary>Writes everything to the disk before the power goes off.</summary>
-    public static void Close() => VfsManager.TryUnmount(MountPoint);
+    /// <summary>Waits for a background job that is just writing, and leaves the disk complete before the power goes off.</summary>
+    public static void Close(SailSystem system)
+    {
+        lock (system.Store.SyncRoot)
+        {
+            VfsManager.TryUnmount(MountPoint);
+        }
+    }
 
     public static bool IsSystemVolume(Partition partition)
     {

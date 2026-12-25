@@ -1,11 +1,12 @@
 using Cosmos.Kernel.HAL.Devices.Storage;
 using Cosmos.Kernel.System.Storage;
+using TheSailOS.Core;
 using TheSailOS.Core.Shell;
 using TheSailOS.Kernel.Storage;
 
 namespace TheSailOS.Kernel.Commands;
 
-internal sealed class DisksCommand : IShellCommand
+internal sealed class DisksCommand(SailSystem system) : IShellCommand
 {
     private const ulong BytesPerMebibyte = 1024 * 1024;
 
@@ -17,24 +18,33 @@ internal sealed class DisksCommand : IShellCommand
 
     public int Execute(CommandContext context)
     {
+        // The file systems of Cosmos have no locks of their own.
+        lock (system.Store.SyncRoot)
+        {
+            List(context.Output);
+        }
+
+        return ExitCode.Success;
+    }
+
+    private static void List(TextWriter output)
+    {
         foreach (IBlockDevice disk in StorageManager.Devices)
         {
-            context.Output.WriteLine($"{disk.Name,-10} {SizeOf(disk),8} MiB");
+            output.WriteLine($"{disk.Name,-10} {SizeOf(disk),8} MiB");
             foreach (Partition partition in StorageManager.GetPartitions(disk))
             {
                 string use = ReferenceEquals(partition, SystemDisk.Current) ? "  running system"
                     : SystemDisk.IsSystemVolume(partition) ? "  another TheSailOS"
                     : "";
-                context.Output.WriteLine($"  {partition.Name,-8} {SizeOf(partition),8} MiB{use}");
+                output.WriteLine($"  {partition.Name,-8} {SizeOf(partition),8} MiB{use}");
             }
         }
 
         if (SystemDisk.Current is null)
         {
-            context.Output.WriteLine("The system runs from memory.");
+            output.WriteLine("The system runs from memory.");
         }
-
-        return ExitCode.Success;
     }
 
     private static ulong SizeOf(IBlockDevice device) => device.BlockCount * device.BlockSize / BytesPerMebibyte;

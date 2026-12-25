@@ -124,6 +124,7 @@ public class DiskStore(string rootDirectory)
         {
             using var stream = new FileStream(Map(path), FileMode.Append, FileAccess.Write);
             stream.Write(contents);
+            stream.Flush(flushToDisk: true);
         }
     }
 

@@ -1,5 +1,5 @@
 using System.Text;
-using Org.BouncyCastle.Crypto.Digests;
+using TheSailOS.Core.Security;
 
 namespace TheSailOS.Core.Storage;
 
@@ -29,12 +29,5 @@ internal sealed record JournalEntry(SailPath Path, byte[] Contents)
         return new JournalEntry(SailPath.Parse(Encoding.UTF8.GetString(bytes[ChecksumLength..end])), bytes[(end + 1)..]);
     }
 
-    private static byte[] ComputeChecksum(byte[] bytes)
-    {
-        var digest = new Sha256Digest();
-        digest.BlockUpdate(bytes, ChecksumLength, bytes.Length - ChecksumLength);
-        byte[] checksum = new byte[digest.GetDigestSize()];
-        digest.DoFinal(checksum, 0);
-        return checksum;
-    }
+    private static byte[] ComputeChecksum(byte[] bytes) => Sha256.Compute(bytes.AsSpan(ChecksumLength));
 }

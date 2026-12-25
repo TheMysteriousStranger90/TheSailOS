@@ -6,27 +6,34 @@ public sealed class DeleteCommand(FileService files) : IShellCommand
 {
     public string Name => "delete";
 
-    public string Summary => "Deletes a file, or a directory with everything in it";
+    public IReadOnlyList<string> OtherNames => ["rm", "del", "rmdir"];
 
-    public string Usage => "delete <path>";
+    public string Summary => "Deletes files, or directories with everything in them";
+
+    public string Usage => "delete [-f without asking] <path...>";
 
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Arguments is not [var text])
+        if (!CommandOptions.TryParse(context.Arguments, "fr", "", out CommandOptions? options) || options.Operands.Count == 0)
         {
             return ExitCode.InvalidUsage;
         }
 
-        SailPath path = context.Session.Resolve(text);
-        FileEntry entry = files.GetDeletable(context.Session.Identity, path);
-        if (entry.IsDirectory && !context.Terminal.Confirm($"Delete {entry.Path} and everything in it?"))
+        // Look at everything first: a mistake in the last name must not be noticed after the first was deleted.
+        ShellSession session = context.Session;
+        FileEntry[] entries = [.. options.Operands.Select(path => files.GetDeletable(session.Identity, session.Resolve(path)))];
+        foreach (FileEntry entry in entries)
         {
-            context.Output.WriteLine("Nothing was deleted.");
-            return ExitCode.Failure;
+            if (entry.IsDirectory && !options.Has('f') && !context.Terminal.Confirm($"Delete {entry.Path} and everything in it?"))
+            {
+                context.Output.WriteLine($"{entry.Path} was not deleted.");
+                return ExitCode.Failure;
+            }
+
+            files.Delete(session.Identity, entry.Path);
         }
 
-        files.Delete(context.Session.Identity, path);
         return ExitCode.Success;
     }
 }

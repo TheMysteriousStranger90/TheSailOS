@@ -4,7 +4,10 @@ using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Users;
 
-/// <summary>The accounts of the system, kept in <c>/System/users.db</c>, and their home directories.</summary>
+/// <summary>
+/// The accounts of the system, kept in <c>/System/users.db</c>, and their home directories. Background jobs
+/// use it too, so every member holds the lock of the disk.
+/// </summary>
 public sealed class UserDirectory
 {
     internal static readonly SailPath DatabasePath = SailPath.Parse("/System/users.db");
@@ -36,148 +39,190 @@ public sealed class UserDirectory
         }
     }
 
-    public IReadOnlyCollection<UserAccount> Accounts => _accounts.Values;
+    public IReadOnlyCollection<UserAccount> Accounts
+    {
+        get
+        {
+            lock (_store.SyncRoot)
+            {
+                return [.. _accounts.Values];
+            }
+        }
+    }
 
     public static SailPath HomeOf(string name) => s_home.Combine(name);
 
-    public UserAccount? Find(string name) => _accounts.GetValueOrDefault(name);
+    public UserAccount? Find(string name)
+    {
+        lock (_store.SyncRoot)
+        {
+            return _accounts.GetValueOrDefault(name);
+        }
+    }
 
     public UserAccount Get(string name) => Find(name) ?? throw new ArgumentException($"There is no user '{name}'.");
 
     public UserAccount Create(string name, string password, bool isAdministrator, bool mustChangePassword = false)
     {
-        UserNames.Validate(name);
-        if (Find(name) is not null)
+        lock (_store.SyncRoot)
         {
-            throw new ArgumentException($"The user '{name}' already exists.");
-        }
+            UserNames.Validate(name);
+            if (Find(name) is not null)
+            {
+                throw new ArgumentException($"The user '{name}' already exists.");
+            }
 
-        // A directory left by someone else must not be handed to a new user.
-        if (_store.Exists(HomeOf(name)))
-        {
-            throw new ArgumentException($"{HomeOf(name)} already exists. Move or delete it first.");
-        }
+            // A directory left by someone else must not be handed to a new user.
+            if (_store.Exists(HomeOf(name)))
+            {
+                throw new ArgumentException($"{HomeOf(name)} already exists. Move or delete it first.");
+            }
 
-        var account = new UserAccount
-        {
-            Name = name,
-            PasswordHash = HashNew(name, password),
-            Groups = isAdministrator ? [Identity.UsersGroup, Identity.AdministratorsGroup] : [Identity.UsersGroup],
-            PasswordChanged = _clock.GetUtcNow(),
-            MustChangePassword = mustChangePassword,
-        };
-        Add(account);
-        return account;
+            var account = new UserAccount
+            {
+                Name = name,
+                PasswordHash = HashNew(name, password),
+                Groups = isAdministrator ? [Identity.UsersGroup, Identity.AdministratorsGroup] : [Identity.UsersGroup],
+                PasswordChanged = _clock.GetUtcNow(),
+                MustChangePassword = mustChangePassword,
+            };
+            Add(account);
+            return account;
+        }
     }
 
     /// <summary>Deletes the account and its home directory. Files elsewhere go to <paramref name="heir"/>.</summary>
     public void Delete(string name, string heir)
     {
-        UserAccount account = Get(name);
-        RequireAnotherAdministrator(account, "deleted");
-
-        _accounts.Remove(account.Name);
-        Save();
-
-        if (_store.DirectoryExists(account.HomeDirectory))
+        lock (_store.SyncRoot)
         {
-            _store.DeleteDirectory(account.HomeDirectory);
-        }
+            UserAccount account = Get(name);
+            RequireAnotherAdministrator(account, "deleted");
 
-        _catalog.Remove(account.HomeDirectory);
-        _catalog.ReplaceOwner(account.Name, heir);
+            _accounts.Remove(account.Name);
+            Save();
+
+            if (_store.DirectoryExists(account.HomeDirectory))
+            {
+                _store.DeleteDirectory(account.HomeDirectory);
+            }
+
+            _catalog.Remove(account.HomeDirectory);
+            _catalog.ReplaceOwner(account.Name, heir);
+        }
     }
 
     public void Rename(string name, string newName)
     {
-        UserAccount account = Get(name);
-        UserNames.Validate(newName);
-        if (Find(newName) is not null || _store.Exists(HomeOf(newName)))
+        lock (_store.SyncRoot)
         {
-            throw new ArgumentException($"The name '{newName}' is already in use.");
-        }
+            UserAccount account = Get(name);
+            UserNames.Validate(newName);
+            if (Find(newName) is not null || _store.Exists(HomeOf(newName)))
+            {
+                throw new ArgumentException($"The name '{newName}' is already in use.");
+            }
 
-        if (_store.DirectoryExists(account.HomeDirectory))
-        {
-            _store.Move(account.HomeDirectory, HomeOf(newName));
-            _catalog.Move(account.HomeDirectory, HomeOf(newName), isDirectory: true);
-        }
+            if (_store.DirectoryExists(account.HomeDirectory))
+            {
+                _store.Move(account.HomeDirectory, HomeOf(newName));
+                _catalog.Move(account.HomeDirectory, HomeOf(newName), isDirectory: true);
+            }
 
-        _catalog.ReplaceOwner(account.Name, newName);
-        _accounts.Remove(account.Name);
-        _accounts.Add(newName, account with { Name = newName });
-        Save();
+            _catalog.ReplaceOwner(account.Name, newName);
+            _accounts.Remove(account.Name);
+            _accounts.Add(newName, account with { Name = newName });
+            Save();
+        }
     }
 
     public void SetPassword(string name, string password, bool mustChange = false)
     {
-        UserAccount account = Get(name);
-        Update(account with
+        lock (_store.SyncRoot)
         {
-            PasswordHash = HashNew(account.Name, password),
-            PasswordChanged = _clock.GetUtcNow(),
-            MustChangePassword = mustChange,
-            Failures = 0,
-            LockedUntil = default,
-        });
+            UserAccount account = Get(name);
+            Update(account with
+            {
+                PasswordHash = HashNew(account.Name, password),
+                PasswordChanged = _clock.GetUtcNow(),
+                MustChangePassword = mustChange,
+                Failures = 0,
+                LockedUntil = default,
+            });
+        }
     }
 
     public void AddToGroup(string name, string group)
     {
-        UserAccount account = Get(name);
-        UserNames.Validate(group);
-        if (!account.Identity.IsInGroup(group))
+        lock (_store.SyncRoot)
         {
-            Update(account with { Groups = [.. account.Groups, group] });
+            UserAccount account = Get(name);
+            UserNames.Validate(group);
+            if (!account.Identity.IsInGroup(group))
+            {
+                Update(account with { Groups = [.. account.Groups, group] });
+            }
         }
     }
 
     public void RemoveFromGroup(string name, string group)
     {
-        UserAccount account = Get(name);
-        if (group.Equals(Identity.UsersGroup, StringComparison.OrdinalIgnoreCase))
+        lock (_store.SyncRoot)
         {
-            throw new ArgumentException($"Everybody belongs to the group '{Identity.UsersGroup}'.");
-        }
+            UserAccount account = Get(name);
+            if (group.Equals(Identity.UsersGroup, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException($"Everybody belongs to the group '{Identity.UsersGroup}'.");
+            }
 
-        if (group.Equals(Identity.AdministratorsGroup, StringComparison.OrdinalIgnoreCase))
-        {
-            RequireAnotherAdministrator(account, "removed from this group");
-        }
+            if (group.Equals(Identity.AdministratorsGroup, StringComparison.OrdinalIgnoreCase))
+            {
+                RequireAnotherAdministrator(account, "removed from this group");
+            }
 
-        Update(account with { Groups = [.. account.Groups.Where(member => !member.Equals(group, StringComparison.OrdinalIgnoreCase))] });
+            Update(account with { Groups = [.. account.Groups.Where(member => !member.Equals(group, StringComparison.OrdinalIgnoreCase))] });
+        }
     }
 
     public void SetDisabled(string name, bool isDisabled)
     {
-        UserAccount account = Get(name);
-        if (isDisabled)
+        lock (_store.SyncRoot)
         {
-            RequireAnotherAdministrator(account, "disabled");
-        }
+            UserAccount account = Get(name);
+            if (isDisabled)
+            {
+                RequireAnotherAdministrator(account, "disabled");
+            }
 
-        Update(account with { IsDisabled = isDisabled, Failures = 0, LockedUntil = default });
+            Update(account with { IsDisabled = isDisabled, Failures = 0, LockedUntil = default });
+        }
     }
 
     internal void Update(UserAccount account)
     {
-        _accounts[account.Name] = account;
-        Save();
+        lock (_store.SyncRoot)
+        {
+            _accounts[account.Name] = account;
+            Save();
+        }
     }
 
     /// <summary>Adds an account that already has a hash, and gives it a private home directory.</summary>
     internal void Add(UserAccount account)
     {
-        SailPath home = account.HomeDirectory;
-        _store.CreateDirectory(home);
-        foreach (string folder in s_homeFolders)
+        lock (_store.SyncRoot)
         {
-            _store.CreateDirectory(home.Combine(folder));
-        }
+            SailPath home = account.HomeDirectory;
+            _store.CreateDirectory(home);
+            foreach (string folder in s_homeFolders)
+            {
+                _store.CreateDirectory(home.Combine(folder));
+            }
 
-        _catalog.Set(home, new Ownership(account.Name, Identity.UsersGroup, PermissionSet.Parse("700")), isDirectory: true);
-        _accounts.Add(account.Name, account);
-        Save();
+            _catalog.Set(home, new Ownership(account.Name, Identity.UsersGroup, PermissionSet.Parse("700")), isDirectory: true);
+            _accounts.Add(account.Name, account);
+            Save();
+        }
     }
 
     private static UserAccount Deserialize(string[] fields)

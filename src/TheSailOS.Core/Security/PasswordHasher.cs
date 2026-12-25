@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Org.BouncyCastle.Crypto.Digests;
 using Org.BouncyCastle.Crypto.Generators;
 using Org.BouncyCastle.Crypto.Parameters;
 
@@ -84,12 +83,7 @@ public sealed class PasswordHasher(int memoryKib = PasswordHasher.DefaultMemoryK
     private static string ComputeLegacy(string password)
     {
         // Version 0.0.4 encoded passwords as ASCII, so other characters became question marks.
-        byte[] secret = Encoding.ASCII.GetBytes(password);
-        var digest = new Sha256Digest();
-        digest.BlockUpdate(secret, 0, secret.Length);
-        byte[] hash = new byte[digest.GetDigestSize()];
-        digest.DoFinal(hash, 0);
-        return Convert.ToHexString(hash);
+        return Convert.ToHexString(Sha256.Compute(Encoding.ASCII.GetBytes(password)));
     }
 
     private static bool FixedTimeEquals(string left, string right) =>

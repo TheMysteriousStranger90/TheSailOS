@@ -93,8 +93,11 @@ function Invoke-Qmp($Qmp, [string] $Command, [hashtable] $Arguments = @{}) {
 }
 
 function Send-Text($Qmp, [string] $Text) {
-    $named = @{ ' ' = 'spc'; '.' = 'dot'; '/' = 'slash'; '-' = 'minus'; "'" = 'apostrophe'; "`n" = 'ret' }
-    $shifted = @{ '"' = 'apostrophe'; '_' = 'minus'; '~' = 'grave_accent' }
+    $named = @{ ' ' = 'spc'; '.' = 'dot'; '/' = 'slash'; '-' = 'minus'; "'" = 'apostrophe'; "`n" = 'ret'; "`t" = 'tab'
+        ';' = 'semicolon'; '=' = 'equal'; '[' = 'bracket_left'; ']' = 'bracket_right'; ',' = 'comma'; '\' = 'backslash' }
+    $shifted = @{ '"' = 'apostrophe'; '_' = 'minus'; '~' = 'grave_accent'; '|' = 'backslash'; '&' = '7'; '>' = 'dot'; '<' = 'comma'
+        '$' = '4'; '(' = '9'; ')' = '0'; '*' = '8'; '?' = 'slash'; '+' = 'equal'; '#' = '3'; '%' = '5'; '!' = '1'; '@' = '2'
+        ':' = 'semicolon'; '{' = 'bracket_left'; '}' = 'bracket_right' }
     foreach ($char in $Text.ToCharArray()) {
         $key = [string] $char
         $codes = if ($shifted.ContainsKey($key)) { 'shift', $shifted[$key] }
@@ -102,10 +105,15 @@ function Send-Text($Qmp, [string] $Text) {
             elseif ($named.ContainsKey($key)) { , $named[$key] }
             elseif ($key -cmatch '^[a-z0-9]$') { , $key }
             else { throw "No key mapping for '$key'" }
-        $keys = @($codes | ForEach-Object { @{ type = 'qcode'; data = $_ } })
-        Invoke-Qmp $Qmp 'send-key' @{ keys = $keys; 'hold-time' = 20 }
-        Start-Sleep -Milliseconds 45
+        Send-Key $Qmp $codes
     }
+}
+
+# Presses keys together, for example 'ctrl', 'c'.
+function Send-Key($Qmp, [string[]] $Codes) {
+    $keys = @($Codes | ForEach-Object { @{ type = 'qcode'; data = $_ } })
+    Invoke-Qmp $Qmp 'send-key' @{ keys = $keys; 'hold-time' = 20 }
+    Start-Sleep -Milliseconds 45
 }
 
 # The QEMU bundled with Cosmos has no PNG support, so it writes a PPM (RGB rows) that is converted here.
@@ -197,7 +205,15 @@ function Test-Shell {
         @{ Line = 'echo "two  spaces" end'; Exit = 0 }
         @{ Line = 'memory'; Exit = 0 }
         @{ Line = 'hlep'; Exit = 127 }
-        @{ Line = 'echo "open'; Exit = 2 }
+        @{ Line = 'echo )'; Exit = 2 }
+        @{ Line = "if true`nthen false`nfi"; Exit = 1 }
+        @{ Line = "ech`t -n x > tab.txt"; Exit = 0 }
+        @{ Line = "test -f ta`t"; Exit = 0 }
+        @{ Line = 'test "$(seq 5 | grep -v 3 | wc -l)" = 4'; Exit = 0 }
+        @{ Line = "echo 'n=0; for i in `$(seq `$1); do n=`$((n + i)); done; exit `$n' > sum.sail; chmod +x sum.sail"; Exit = 0 }
+        @{ Line = './sum.sail 10'; Exit = 55 }
+        @{ Line = "echo 'run deep.sail' > deep.sail; run deep.sail"; Exit = 1 }
+        @{ Line = "alias big='ls -1 | sort -r'; test `$(big | head -n 1) = tab.txt"; Exit = 0 }
         @{ Line = 'whoami'; Exit = 0 }
         @{ Line = 'write note.txt hello'; Exit = 0 }
         @{ Line = 'read note.txt'; Exit = 0 }
@@ -212,6 +228,21 @@ function Test-Shell {
         Start-Sleep -Milliseconds 300 # the prompt is drawn just after the session starts
         Save-Screenshot $qmp $bootScreenshot
         foreach ($step in $steps) { Invoke-Line $machine $step.Line $step.Exit }
+
+        # A job that never waits must not slow down the keyboard, and Ctrl+C must end an endless loop.
+        Invoke-Line $machine 'while true; do n=1; done &' 0
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Line $machine 'write note.txt while busy' 0
+        '      typing and running took {0:F1} s next to a busy job' -f $clock.Elapsed.TotalSeconds
+        Invoke-Line $machine 'kill 1; wait 1' 130
+        Send-Text $qmp "while true; do n=1; done`n"
+        Start-Sleep -Seconds 1
+        Send-Key $qmp 'ctrl', 'c'
+        $result = Wait-Event $machine 'Ctrl+C'
+        if ($result -ne 130) { throw "Ctrl+C gave '$result', expected 130" }
+        'PASS  Ctrl+C ends an endless loop'
+        Send-Key $qmp 'up'; Send-Key $qmp 'up'; Send-Key $qmp 'up'
+        Invoke-Line $machine '' 0 'the third command back, from the history'
 
         Save-Screenshot $qmp $shellScreenshot
         "      screenshots: $bootScreenshot, $shellScreenshot"
@@ -289,6 +320,7 @@ function Test-Desktop {
 function Test-Security {
     # These passwords exist only on the disk image made here.
     $admin, $anna, $boris, $annaNew, $borisNew = 'harbour master 1', 'first for anna', 'first for boris', 'anna sails north', 'boris sails south'
+    $mistake = 'typed by mistake'
     $disk = Join-Path $artifacts 'security.img'
     Remove-Item $disk -ErrorAction SilentlyContinue
     & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 80M
@@ -311,6 +343,8 @@ function Test-Security {
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-login.png')
         Invoke-Line $machine 'createuser annabella', $anna 0 'createuser annabella'
         Invoke-Line $machine 'createuser boris', $boris 0 'createuser boris'
+        Invoke-Line $machine "createuser mallory $mistake" 2 'createuser with a password on the line'
+        Invoke-Line $machine "alias ok='echo ok'" 0
         Invoke-Line $machine 'mkdir /shared' 0
         Invoke-Line $machine 'setpermissions /shared 777' 0
         Invoke-Line $machine 'write /shared/admin.txt mine' 0
@@ -334,6 +368,7 @@ function Test-Security {
             'ls /Home/annabella', 'read ../annabella/diary.txt', 'copy ../annabella mine', 'move ../annabella mine'
             'delete ../annabella/diary.txt', 'write ../annabella/diary.txt gone', 'write /shared/admin.txt gone'
             'setpermissions /shared/admin.txt 777', 'read /Home/ANNABE~1/diary.txt', 'ls /Home/ANNABE~1'
+            'cat < /System/users.db', 'echo x > ../annabella/x', 'echo x | tee -a /shared/admin.txt'
             'setupdisk sata0', 'useradmin grant boris', 'createuser mallory', 'settings login.max-failures 20')
         foreach ($attack in $attacks) { Invoke-Line $machine $attack 126 }
         Invoke-Line $machine 'write /shared/boris.txt mine' 0
@@ -343,6 +378,9 @@ function Test-Security {
         for ($i = 1; $i -le 5; $i++) { Invoke-Line $machine 'annabella', "wrong $i" failed "wrong password $i" }
         Invoke-Line $machine 'annabella', $annaNew failed 'right password while locked'
         Invoke-Line $machine 'captain', $admin started 'another account is not locked'
+        Invoke-Line $machine 'ok' 0 'an alias from before the restart'
+        Send-Key $machine.Qmp 'up'; Send-Key $machine.Qmp 'up'
+        Invoke-Line $machine '' 0 'a command from before the restart, from the history'
         Invoke-Line $machine 'setupdisk sata0' 1 'setupdisk on the running system'
         Invoke-Line $machine 'log 40' 0
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-log.png')
@@ -353,7 +391,7 @@ function Test-Security {
 
     foreach ($file in @($disk) + (Get-ChildItem $artifacts -Filter 'security-*.log').FullName) {
         $contents = [IO.File]::ReadAllText($file, [Text.Encoding]::Latin1)
-        foreach ($password in $admin, $anna, $boris, $annaNew, $borisNew) {
+        foreach ($password in $admin, $anna, $boris, $annaNew, $borisNew, $mistake) {
             if ($contents.Contains($password)) { throw "A password can be read in $file" }
         }
     }
