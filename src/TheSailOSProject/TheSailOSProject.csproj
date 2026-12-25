@@ -73,5 +73,15 @@
         <PackageReference Include="CosmosHttp" Version="1.0.4" />
         <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
     </ItemGroup>
+    
+    <ItemGroup>
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.csproj.BuildWithSkipAnalyzers" />
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.csproj.CoreCompileInputs.cache" />
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.csproj.FileListAbsolute.txt" />
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.dll" />
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.pdb" />
+      <Content Include="obj\Debug\net6.0\TheSailOSProject.sourcelink.json" />
+      <Content Include="obj\rider.project.model.nuget.info" />
+    </ItemGroup>
 
 </Project>
