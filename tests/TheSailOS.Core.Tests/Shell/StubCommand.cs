@@ -10,5 +10,7 @@ internal sealed class StubCommand(string name, Func<CommandContext, int>? body =
 
     public string Usage => $"{name} <value>";
 
+    public bool RequiresAdministrator { get; init; }
+
     public int Execute(CommandContext context) => body?.Invoke(context) ?? ExitCode.Success;
 }

@@ -5,4 +5,13 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Managed code: the cryptography of .NET calls OpenSSL, which a kernel does not have. -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TheSailOS.Core.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -1,57 +1,73 @@
 using TheSailOS.Core;
 using TheSailOS.Core.Shell;
-using TheSailOS.Core.Shell.Commands;
 using TheSailOS.Kernel.Commands;
+using TheSailOS.Kernel.Storage;
 using Sys = Cosmos.Kernel.System;
 
 namespace TheSailOS.Kernel;
 
-/// <summary>Entry point: shows the banner, registers the commands and feeds the console input to the shell.</summary>
+/// <summary>Entry point: opens the system volume, lets a user log in and feeds the console input to the shell.</summary>
 public sealed class SailKernel : Sys.Kernel
 {
-    private static readonly ConsoleWriter s_output = new(ConsoleColor.Gray);
-    private static readonly ConsoleWriter s_error = new(ConsoleColor.Red);
+    private static readonly ShellTerminal s_terminal = new(
+        new ConsoleWriter(ConsoleColor.Gray), new ConsoleWriter(ConsoleColor.Red), new ConsolePrompt());
+
     private readonly CommandRegistry _commands = new();
     private CommandInterpreter? _interpreter;
+    private LoginFlow? _login;
+    private ShellSession? _session;
 
     protected override void BeforeRun()
     {
-        RegisterCommands();
-        _interpreter = new CommandInterpreter(_commands);
-
         Console.Clear();
         ShowBanner();
 
+        SailSystem system = SystemDisk.Open(s_terminal.Error);
+        RegisterCommands(system);
+        _interpreter = new CommandInterpreter(_commands);
+        _login = new LoginFlow(system, s_terminal);
+
         // tools/Test-Kernel.ps1 waits for this line.
-        SerialLog.WriteLine($"{ProductInfo.Name} {ProductInfo.Version} ready");
+        SerialLog.WriteLine($"{ProductInfo.Name} {ProductInfo.Version} ready, {(system.IsLive ? "live" : system.NeedsSetup ? "new" : "installed")}");
     }
 
     protected override void Run()
     {
-        Console.ForegroundColor = ConsoleColor.Magenta;
-        Console.Write("sail> ");
-        Console.ForegroundColor = ConsoleColor.White;
-        string? line = Console.ReadLine();
-
-        if (string.IsNullOrWhiteSpace(line) || _interpreter is null)
+        if (_interpreter is null || _login is null)
         {
             return;
         }
 
-        int exitCode = _interpreter.Execute(line, s_output, s_error);
+        if (_session is not { IsActive: true })
+        {
+            _session = _login.Run();
+            SerialLog.WriteLine(_session is null ? "login failed" : "session started");
+            return;
+        }
+
+        Console.ForegroundColor = ConsoleColor.Magenta;
+        Console.Write($"{_session.UserName} {_session.DisplayDirectory}> ");
+        Console.ForegroundColor = ConsoleColor.White;
+        string? line = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        int exitCode = _interpreter.Execute(line, s_terminal, _session);
 
         // Only the exit code: a command line may contain a password.
         SerialLog.WriteLine($"command finished with exit code {exitCode}");
     }
 
-    private void RegisterCommands()
+    private void RegisterCommands(SailSystem system)
     {
-        _commands.Register(new HelpCommand(_commands));
-        _commands.Register(new AboutCommand());
-        _commands.Register(new EchoCommand());
+        CoreCommands.Register(_commands, system, TimeProvider.System);
         _commands.Register(new ClearCommand());
         _commands.Register(new MemoryCommand());
         _commands.Register(new DesktopCommand());
+        _commands.Register(new DisksCommand());
+        _commands.Register(new SetupDiskCommand(system));
         _commands.Register(new RebootCommand());
         _commands.Register(new ShutdownCommand());
     }

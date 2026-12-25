@@ -3,10 +3,11 @@ namespace TheSailOS.Core.Shell;
 /// <summary>Runs one command line and turns every failure into a message and an exit code.</summary>
 public sealed class CommandInterpreter(CommandRegistry registry)
 {
-    public int Execute(string line, TextWriter output, TextWriter error)
+    public int Execute(string line, ShellTerminal terminal, ShellSession session)
     {
-        ArgumentNullException.ThrowIfNull(output);
-        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(terminal);
+        ArgumentNullException.ThrowIfNull(session);
+        TextWriter error = terminal.Error;
 
         if (!CommandLineTokenizer.TryTokenize(line, out IReadOnlyList<string> tokens, out string? syntaxError))
         {
@@ -29,7 +30,13 @@ public sealed class CommandInterpreter(CommandRegistry registry)
             return ExitCode.CommandNotFound;
         }
 
-        var context = new CommandContext([.. tokens.Skip(1)], output, error);
+        if (command.RequiresAdministrator && !session.Identity.IsAdministrator)
+        {
+            error.WriteLine($"{command.Name}: only an administrator can do this");
+            return ExitCode.Denied;
+        }
+
+        var context = new CommandContext([.. tokens.Skip(1)], terminal, session);
         int exitCode = Run(command, context);
 
         if (exitCode == ExitCode.InvalidUsage)
@@ -45,6 +52,11 @@ public sealed class CommandInterpreter(CommandRegistry registry)
         try
         {
             return command.Execute(context);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            context.Error.WriteLine($"{command.Name}: {exception.Message}");
+            return ExitCode.Denied;
         }
 #pragma warning disable CA1031 // The outermost boundary: a failing command must not take the kernel down.
         catch (Exception exception)

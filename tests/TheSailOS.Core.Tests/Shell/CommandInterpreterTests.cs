@@ -4,15 +4,13 @@ namespace TheSailOS.Core.Tests.Shell;
 
 public sealed class CommandInterpreterTests : IDisposable
 {
-    private readonly CommandRegistry _registry = new();
-    private readonly StringWriter _output = new();
-    private readonly StringWriter _error = new();
+    private readonly ShellHarness _shell = new ShellHarness(withCoreCommands: false).LogInAs("root");
 
     [Fact]
     public void Execute_KnownCommand_PassesArgumentsAndReturnsItsExitCode()
     {
         IReadOnlyList<string>? received = null;
-        _registry.Register(new StubCommand("copy", context =>
+        _shell.Registry.Register(new StubCommand("copy", context =>
         {
             received = context.Arguments;
             return 7;
@@ -30,27 +28,27 @@ public sealed class CommandInterpreterTests : IDisposable
         int exitCode = Execute("   ");
 
         Assert.Equal(ExitCode.Success, exitCode);
-        Assert.Empty(_output.ToString());
-        Assert.Empty(_error.ToString());
+        Assert.Empty(_shell.Output);
+        Assert.Empty(_shell.Error);
     }
 
     [Fact]
     public void Execute_UnknownCommand_SuggestsTheClosestOne()
     {
-        _registry.Register(new StubCommand("help"));
+        _shell.Registry.Register(new StubCommand("help"));
 
         int exitCode = Execute("hlep");
 
         Assert.Equal(ExitCode.CommandNotFound, exitCode);
-        Assert.Contains("hlep", _error.ToString(), StringComparison.Ordinal);
-        Assert.Contains("help", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("hlep", _shell.Error, StringComparison.Ordinal);
+        Assert.Contains("help", _shell.Error, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Execute_UnfinishedQuote_ReportsUsageErrorWithoutRunningTheCommand()
     {
         bool ran = false;
-        _registry.Register(new StubCommand("echo", _ =>
+        _shell.Registry.Register(new StubCommand("echo", _ =>
         {
             ran = true;
             return ExitCode.Success;
@@ -60,35 +58,50 @@ public sealed class CommandInterpreterTests : IDisposable
 
         Assert.Equal(ExitCode.InvalidUsage, exitCode);
         Assert.False(ran);
-        Assert.NotEmpty(_error.ToString());
+        Assert.NotEmpty(_shell.Error);
     }
 
     [Fact]
     public void Execute_InvalidUsage_PrintsHowToUseTheCommand()
     {
-        _registry.Register(new StubCommand("read", _ => ExitCode.InvalidUsage));
+        _shell.Registry.Register(new StubCommand("read", _ => ExitCode.InvalidUsage));
 
         Execute("read");
 
-        Assert.Contains("Usage: read <value>", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Usage: read <value>", _shell.Error, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Execute_CommandThrows_ReportsTheErrorAndSurvives()
     {
-        _registry.Register(new StubCommand("crash", _ => throw new InvalidOperationException("disk is on fire")));
+        _shell.Registry.Register(new StubCommand("crash", _ => throw new InvalidOperationException("disk is on fire")));
 
         int exitCode = Execute("crash");
 
         Assert.Equal(ExitCode.Failure, exitCode);
-        Assert.Contains("crash: disk is on fire", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("crash: disk is on fire", _shell.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Execute_AdministratorCommandByAnotherUser_IsDeniedWithoutRunning()
+    {
+        bool ran = false;
+        _shell.Registry.Register(new StubCommand("format", _ =>
+        {
+            ran = true;
+            return ExitCode.Success;
+        })
+        { RequiresAdministrator = true });
+        _shell.LogInAs("anna");
+
+        Assert.Equal(ExitCode.Denied, Execute("format"));
+        Assert.False(ran);
     }
 
     public void Dispose()
     {
-        _output.Dispose();
-        _error.Dispose();
+        _shell.Dispose();
     }
 
-    private int Execute(string line) => new CommandInterpreter(_registry).Execute(line, _output, _error);
+    private int Execute(string line) => _shell.Execute(line);
 }

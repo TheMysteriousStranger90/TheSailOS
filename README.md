@@ -64,9 +64,11 @@ cosmos run -p src/TheSailOS.Kernel -a x64
 
 This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.
 
-## Default Credentials
+## Default Credentials (Version 0.0.4)
 
-For administrative access, use the following default credentials:
+The new kernel on `develop` has no default password. Without a prepared disk it runs from memory and logs in by itself. `setupdisk` prepares a disk, and the first start from it asks you to create the administrator. Accounts of version 0.0.4 are taken over; they choose a new password at the first login.
+
+For administrative access in version 0.0.4, use the following default credentials:
 
 - **Username:** admin
 - **Password:** admin

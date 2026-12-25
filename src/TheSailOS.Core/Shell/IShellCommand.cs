@@ -11,6 +11,9 @@ public interface IShellCommand
     /// <summary>Call syntax, for example <c>echo [text...]</c>.</summary>
     string Usage { get; }
 
+    /// <summary>The interpreter does not even start such a command for anyone else.</summary>
+    bool RequiresAdministrator => false;
+
     /// <returns>One of the <see cref="ExitCode"/> values, or a code of the command's own.</returns>
     int Execute(CommandContext context);
 }

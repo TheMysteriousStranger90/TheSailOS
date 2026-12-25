@@ -26,7 +26,10 @@ public sealed class HelpCommand(CommandRegistry registry) : IShellCommand
 
         foreach (IShellCommand command in registry.Commands)
         {
-            context.Output.WriteLine($"  {command.Name.PadRight(nameWidth)}  {command.Summary}");
+            if (!command.RequiresAdministrator || context.Session.Identity.IsAdministrator)
+            {
+                context.Output.WriteLine($"  {command.Name.PadRight(nameWidth)}  {command.Summary}");
+            }
         }
 
         return ExitCode.Success;

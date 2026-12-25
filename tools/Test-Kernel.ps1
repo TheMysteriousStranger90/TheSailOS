@@ -8,18 +8,23 @@
        The script types commands on the virtual keyboard, compares the exit codes the kernel
        reports on the serial port, saves two screenshots and turns the machine off.
     3. In another machine it starts the desktop and uses it with the virtual mouse and keyboard.
+    4. In a third one it sets up an empty disk image, creates two users and checks after a restart
+       that passwords stay hidden and that nobody gets around the permissions.
+    The parts run at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
     tools/Test-Kernel.ps1 -Show
 #>
 [CmdletBinding()]
 param(
-    # Shows the QEMU window during the second part.
+    # Shows the QEMU windows.
     [switch] $Show,
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Security')]
+    [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
     [string] $Accelerator = 'tcg',
-    [int] $TimeoutSeconds = 60,
+    [int] $TimeoutSeconds = 90,
     # Runs only a long session on the desktop: constant clicks, typing, scrolling and theme changes.
     [int] $SoakMinutes = 0,
     # Little memory makes the garbage collector work.
@@ -89,9 +94,11 @@ function Invoke-Qmp($Qmp, [string] $Command, [hashtable] $Arguments = @{}) {
 
 function Send-Text($Qmp, [string] $Text) {
     $named = @{ ' ' = 'spc'; '.' = 'dot'; '/' = 'slash'; '-' = 'minus'; "'" = 'apostrophe'; "`n" = 'ret' }
+    $shifted = @{ '"' = 'apostrophe'; '_' = 'minus'; '~' = 'grave_accent' }
     foreach ($char in $Text.ToCharArray()) {
         $key = [string] $char
-        $codes = if ($key -eq '"') { 'shift', 'apostrophe' }
+        $codes = if ($shifted.ContainsKey($key)) { 'shift', $shifted[$key] }
+            elseif ($key -cmatch '^[A-Z]$') { 'shift', $key.ToLowerInvariant() }
             elseif ($named.ContainsKey($key)) { , $named[$key] }
             elseif ($key -cmatch '^[a-z0-9]$') { , $key }
             else { throw "No key mapping for '$key'" }
@@ -127,24 +134,28 @@ function Save-Screenshot($Qmp, [string] $PngPath) {
     Remove-Item $ppmPath
 }
 
-# Starts the ISO in its own machine and waits until the kernel is ready.
-function Start-Machine([string] $Name) {
+# Starts the ISO in its own machine and waits until the kernel is ready and, without a disk, logged in.
+function Start-Machine([string] $Name, [string] $Disk) {
     $log = Join-Path $artifacts "$Name.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
 
     $display = if ($Show) { 'sdl' } else { 'none' }
+    # QEMU reserves 1 GB for translated code by default; several machines at once would use up the page file.
     # The Windows hypervisor cannot run the newest instructions of "max" or emulate the interrupt controller for us.
-    $accel, $cpu = if ($Accelerator -eq 'whpx') { 'whpx,kernel-irqchip=off', 'qemu64' } else { 'tcg', 'max' }
-    $process = Start-Process (Join-Path $qemuHome 'bin/qemu-system-x86_64.exe') -PassThru -NoNewWindow -ArgumentList @(
+    $accel, $cpu = if ($Accelerator -eq 'whpx') { 'whpx,kernel-irqchip=off', 'qemu64' } else { 'tcg,tb-size=256', 'max' }
+    $drive = if ($Disk) { '-drive', "file=`"$Disk`",if=none,id=hd,format=raw", '-device', 'ide-hd,drive=hd,bus=ide.1' } else { @() }
+    $process = Start-Process (Join-Path $qemuHome 'bin/qemu-system-x86_64.exe') -PassThru -NoNewWindow `
+        -RedirectStandardError (Join-Path $artifacts "$Name.err") -ArgumentList (@(
         '-L', "`"$qemuHome/share/qemu`"", '-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-m', "${MemoryMB}M"
         '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on", '-device', 'ide-cd,drive=cd,bootindex=0'
-        '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off")
-    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0 }
+        '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive)
+    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Events = 0 }
     try {
         $machine.Qmp = Connect-Qmp $port
         [void](Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process)
+        if ((Get-Content $log -Raw) -match "$readyPattern, live") { [void](Wait-Event $machine 'the live session') }
         $machine
     }
     catch {
@@ -158,6 +169,27 @@ function Stop-Machine($Machine) {
     if (-not $Machine.Process.HasExited) { $Machine.Process.Kill() }
 }
 
+# The kernel reports the end of each login and command on the serial port. Returns the exit code,
+# or "started" or "failed" for a login.
+function Wait-Event($Machine, [string] $What) {
+    $pattern = 'command finished with exit code (\d+)|session (started)|login (failed)'
+    $index = $Machine.Events++
+    [void](Wait-SerialLog $Machine.Log { param($text) [regex]::Matches($text, $pattern).Count -gt $index }.GetNewClosure() $What $Machine.Process)
+    $match = [regex]::Matches((Get-Content $Machine.Log -Raw), $pattern)[$index]
+    ($match.Groups[1..3] | Where-Object Success).Value
+}
+
+# Types lines (a command and the answers to its questions) and compares the result.
+function Invoke-Line($Machine, [string[]] $Lines, [string] $Expected, [string] $What = $Lines[0]) {
+    Send-Text $Machine.Qmp (($Lines -join "`n") + "`n")
+    $actual = Wait-Event $Machine "the result of '$What'"
+    if ($actual -ne $Expected) {
+        Save-Screenshot $Machine.Qmp (Join-Path $artifacts 'failed.png')
+        throw "'$What' gave '$actual', expected '$Expected'. See artifacts/failed.png"
+    }
+    "PASS  $What -> $actual"
+}
+
 function Test-Shell {
     $steps = @(
         @{ Line = 'about'; Exit = 0 }
@@ -166,25 +198,20 @@ function Test-Shell {
         @{ Line = 'memory'; Exit = 0 }
         @{ Line = 'hlep'; Exit = 127 }
         @{ Line = 'echo "open'; Exit = 2 }
+        @{ Line = 'whoami'; Exit = 0 }
+        @{ Line = 'write note.txt hello'; Exit = 0 }
+        @{ Line = 'read note.txt'; Exit = 0 }
+        @{ Line = 'disks'; Exit = 0 }
     )
     $bootScreenshot = Join-Path $artifacts 'boot.png'
     $shellScreenshot = Join-Path $artifacts 'shell.png'
     Remove-Item $bootScreenshot, $shellScreenshot -ErrorAction SilentlyContinue
     $machine = Start-Machine 'shell'
-    $log = $machine.Log; $qmp = $machine.Qmp; $process = $machine.Process
+    $qmp = $machine.Qmp; $process = $machine.Process
     try {
-        Start-Sleep -Milliseconds 300 # the prompt is drawn just after the ready line
+        Start-Sleep -Milliseconds 300 # the prompt is drawn just after the session starts
         Save-Screenshot $qmp $bootScreenshot
-
-        for ($i = 0; $i -lt $steps.Count; $i++) {
-            Send-Text $qmp "$($steps[$i].Line)`n"
-            [void](Wait-SerialLog $log {
-                    param($text) [regex]::Matches($text, 'exit code (\d+)').Count -gt $i
-                } "the result of '$($steps[$i].Line)'" $process)
-            $actual = [int] [regex]::Matches((Get-Content $log -Raw), 'exit code (\d+)')[$i].Groups[1].Value
-            if ($actual -ne $steps[$i].Exit) { throw "'$($steps[$i].Line)' returned $actual, expected $($steps[$i].Exit)" }
-            "PASS  $($steps[$i].Line) -> $actual"
-        }
+        foreach ($step in $steps) { Invoke-Line $machine $step.Line $step.Exit }
 
         Save-Screenshot $qmp $shellScreenshot
         "      screenshots: $bootScreenshot, $shellScreenshot"
@@ -259,6 +286,80 @@ function Test-Desktop {
     }
 }
 
+function Test-Security {
+    # These passwords exist only on the disk image made here.
+    $admin, $anna, $boris, $annaNew, $borisNew = 'harbour master 1', 'first for anna', 'first for boris', 'anna sails north', 'boris sails south'
+    $disk = Join-Path $artifacts 'security.img'
+    Remove-Item $disk -ErrorAction SilentlyContinue
+    & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 80M
+    if ($LASTEXITCODE) { throw 'qemu-img could not create the disk image' }
+
+    $machine = Start-Machine 'security-1-live' $disk
+    try {
+        Invoke-Line $machine 'setupdisk sata0', 'no' 1 'setupdisk without confirmation'
+        Invoke-Line $machine 'setupdisk sata0', 'sata0' 0 'setupdisk sata0'
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'security-2-users' $disk
+    try {
+        if ((Get-Content $machine.Log -Raw) -notmatch "$readyPattern, new") { throw 'The new disk was not used' }
+        Invoke-Line $machine 'admin', 'admin' failed 'first administrator with a weak password'
+        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-login.png')
+        Invoke-Line $machine 'createuser annabella', $anna 0 'createuser annabella'
+        Invoke-Line $machine 'createuser boris', $boris 0 'createuser boris'
+        Invoke-Line $machine 'mkdir /shared' 0
+        Invoke-Line $machine 'setpermissions /shared 777' 0
+        Invoke-Line $machine 'write /shared/admin.txt mine' 0
+        Invoke-Line $machine 'setpermissions /shared/admin.txt 644' 0
+        Invoke-Line $machine 'logout' 0
+
+        Invoke-Line $machine 'annabella', $anna, 'short' failed 'login without the required new password'
+        Invoke-Line $machine 'annabella', $anna, $annaNew, $annaNew started 'login with a new password'
+        Invoke-Line $machine 'write diary.txt private' 0
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'security-3-attack' $disk
+    try {
+        if ((Get-Content $machine.Log -Raw) -notmatch "$readyPattern, installed") { throw 'The accounts did not survive the restart' }
+        Invoke-Line $machine 'boris', $boris, $borisNew, $borisNew started 'login after the restart'
+        $attacks = @(
+            'read /System/users.db', 'read ../../system/USERS.DB', 'copy /System/users.db stolen.txt'
+            'ls /Home/annabella', 'read ../annabella/diary.txt', 'copy ../annabella mine', 'move ../annabella mine'
+            'delete ../annabella/diary.txt', 'write ../annabella/diary.txt gone', 'write /shared/admin.txt gone'
+            'setpermissions /shared/admin.txt 777', 'read /Home/ANNABE~1/diary.txt', 'ls /Home/ANNABE~1'
+            'setupdisk sata0', 'useradmin grant boris', 'createuser mallory', 'settings login.max-failures 20')
+        foreach ($attack in $attacks) { Invoke-Line $machine $attack 126 }
+        Invoke-Line $machine 'write /shared/boris.txt mine' 0
+        Invoke-Line $machine 'logout' 0
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-attack.png')
+
+        for ($i = 1; $i -le 5; $i++) { Invoke-Line $machine 'annabella', "wrong $i" failed "wrong password $i" }
+        Invoke-Line $machine 'annabella', $annaNew failed 'right password while locked'
+        Invoke-Line $machine 'captain', $admin started 'another account is not locked'
+        Invoke-Line $machine 'setupdisk sata0' 1 'setupdisk on the running system'
+        Invoke-Line $machine 'log 40' 0
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-log.png')
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    finally { Stop-Machine $machine }
+
+    foreach ($file in @($disk) + (Get-ChildItem $artifacts -Filter 'security-*.log').FullName) {
+        $contents = [IO.File]::ReadAllText($file, [Text.Encoding]::Latin1)
+        foreach ($password in $admin, $anna, $boris, $annaNew, $borisNew) {
+            if ($contents.Contains($password)) { throw "A password can be read in $file" }
+        }
+    }
+    'PASS  no password on the disk or in the serial log'
+}
+
 function Test-Soak {
     $machine = Start-Machine "soak-$Accelerator"
     try {
@@ -308,8 +409,26 @@ function Test-Soak {
 if ($SoakMinutes -gt 0) {
     Test-Soak
 }
+elseif ($Test -ne 'All') {
+    & "Test-$Test"
+}
 else {
-    Test-Boot
-    Test-Shell
-    Test-Desktop
+    $jobs = foreach ($name in 'Boot', 'Shell', 'Desktop', 'Security') {
+        $output = Join-Path $artifacts "test-$name.txt"
+        $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $name, '-Accelerator', $Accelerator,
+            '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB
+        if ($Show) { $arguments += '-Show' }
+        $process = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList $arguments `
+            -RedirectStandardOutput $output -RedirectStandardError "$output.err"
+        [void] $process.Handle # without this the exit code is lost
+        @{ Name = $name; Process = $process; Output = $output }
+    }
+    $failed = @()
+    foreach ($job in $jobs) {
+        $job.Process.WaitForExit()
+        "--- $($job.Name)"
+        Get-Content $job.Output, "$($job.Output).err"
+        if ($job.Process.ExitCode) { $failed += $job.Name }
+    }
+    if ($failed) { throw "Failed: $($failed -join ', ')" }
 }

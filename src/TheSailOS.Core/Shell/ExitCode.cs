@@ -10,5 +10,8 @@ public static class ExitCode
     /// <summary>The arguments are wrong. The interpreter then prints the usage of the command.</summary>
     public const int InvalidUsage = 2;
 
+    /// <summary>The user is not allowed to do this.</summary>
+    public const int Denied = 126;
+
     public const int CommandNotFound = 127;
 }

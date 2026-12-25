@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <CosmosKernelClass>TheSailOS.Kernel.SailKernel</CosmosKernelClass>
+    <!-- IRemovableMedia, which tells a CD from a disk, is marked experimental. -->
+    <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

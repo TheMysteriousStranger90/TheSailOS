@@ -1,0 +1,188 @@
+namespace TheSailOS.Core.Storage;
+
+/// <summary>
+/// The only class that touches the disk. It maps <see cref="SailPath"/> to the mounted volume and lets one
+/// caller in at a time, because the file systems of Cosmos have no locking. It does not check permissions:
+/// users go through <see cref="FileService"/>.
+/// </summary>
+public class DiskStore(string rootDirectory)
+{
+    private const int CopyBufferSize = 64 * 1024;
+    private static readonly SailPath s_journalPath = SailPath.Parse("/System/journal.tmp");
+
+    /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
+    public object SyncRoot { get; } = new();
+
+    public virtual bool Exists(SailPath path) => FileExists(path) || DirectoryExists(path);
+
+    public bool FileExists(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            return File.Exists(Map(path));
+        }
+    }
+
+    public bool DirectoryExists(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            return Directory.Exists(Map(path));
+        }
+    }
+
+    public long GetFileSize(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            return new FileInfo(Map(path)).Length;
+        }
+    }
+
+    /// <summary>The names in a directory exactly as the disk stores them.</summary>
+    public IReadOnlyList<string> GetNames(SailPath directory)
+    {
+        lock (SyncRoot)
+        {
+            return [.. Directory.EnumerateFileSystemEntries(Map(directory)).Select(entry => Path.GetFileName(entry))];
+        }
+    }
+
+    /// <summary>
+    /// Finishes a write that a power failure interrupted. Has to run before anything else is written to the
+    /// volume: until then no other file can have taken the space the interrupted one was using.
+    /// </summary>
+    public void Recover()
+    {
+        lock (SyncRoot)
+        {
+            if (!FileExists(s_journalPath))
+            {
+                return;
+            }
+
+            if (JournalEntry.TryParse(File.ReadAllBytes(Map(s_journalPath))) is { } entry && DirectoryExists(entry.Path.Parent))
+            {
+                WriteInPlace(Map(entry.Path), entry.Contents);
+            }
+
+            File.Delete(Map(s_journalPath));
+        }
+    }
+
+    public byte[] ReadAllBytes(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            return File.ReadAllBytes(Map(path));
+        }
+    }
+
+    /// <summary>
+    /// Replaces a file as a whole. The new contents go to a journal first, so after a power failure
+    /// <see cref="Recover"/> leaves either the old or the new contents, never a mixture. Writing a second file
+    /// and renaming it is not safe here: FAT adds the new name before it removes the old one, and in between
+    /// two files own the same space.
+    /// </summary>
+    public void WriteAllBytes(SailPath path, ReadOnlySpan<byte> contents)
+    {
+        lock (SyncRoot)
+        {
+            string target = Map(path);
+            string journal = Map(s_journalPath);
+            try
+            {
+                WriteInPlace(journal, new JournalEntry(path, contents.ToArray()).ToBytes());
+            }
+            catch (IOException)
+            {
+                // The disk is full. The file itself was not touched.
+                File.Delete(journal);
+                throw;
+            }
+
+            byte[]? previous = File.Exists(target) ? File.ReadAllBytes(target) : null;
+            try
+            {
+                WriteInPlace(target, contents);
+            }
+            catch (IOException) when (previous is not null)
+            {
+                // There was room for the journal only. The old contents fit into the space they had.
+                WriteInPlace(target, previous);
+                File.Delete(journal);
+                throw;
+            }
+
+            File.Delete(journal);
+        }
+    }
+
+    public void Append(SailPath path, ReadOnlySpan<byte> contents)
+    {
+        lock (SyncRoot)
+        {
+            using var stream = new FileStream(Map(path), FileMode.Append, FileAccess.Write);
+            stream.Write(contents);
+        }
+    }
+
+    public void CopyFile(SailPath source, SailPath destination)
+    {
+        lock (SyncRoot)
+        {
+            using var from = new FileStream(Map(source), FileMode.Open, FileAccess.Read);
+            using var to = new FileStream(Map(destination), FileMode.CreateNew, FileAccess.Write);
+            from.CopyTo(to, CopyBufferSize);
+        }
+    }
+
+    public void CreateDirectory(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            Directory.CreateDirectory(Map(path));
+        }
+    }
+
+    public void Move(SailPath source, SailPath destination)
+    {
+        lock (SyncRoot)
+        {
+            if (DirectoryExists(source))
+            {
+                Directory.Move(Map(source), Map(destination));
+            }
+            else
+            {
+                File.Move(Map(source), Map(destination));
+            }
+        }
+    }
+
+    public void DeleteFile(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            File.Delete(Map(path));
+        }
+    }
+
+    /// <summary>Deletes a directory with everything in it.</summary>
+    public void DeleteDirectory(SailPath path)
+    {
+        lock (SyncRoot)
+        {
+            Directory.Delete(Map(path), recursive: true);
+        }
+    }
+
+    private static void WriteInPlace(string file, ReadOnlySpan<byte> contents)
+    {
+        using var stream = new FileStream(file, FileMode.Create, FileAccess.Write);
+        stream.Write(contents);
+        stream.Flush(flushToDisk: true);
+    }
+
+    private string Map(SailPath path) => path.IsRoot ? rootDirectory : rootDirectory + path.Value;
+}

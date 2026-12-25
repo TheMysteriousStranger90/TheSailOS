@@ -1,20 +1,10 @@
 using TheSailOS.Core.Shell;
-using TheSailOS.Core.Shell.Commands;
 
 namespace TheSailOS.Core.Tests.Shell;
 
 public sealed class BuiltInCommandTests : IDisposable
 {
-    private readonly CommandRegistry _registry = new();
-    private readonly StringWriter _output = new();
-    private readonly StringWriter _error = new();
-
-    public BuiltInCommandTests()
-    {
-        _registry.Register(new HelpCommand(_registry));
-        _registry.Register(new EchoCommand());
-        _registry.Register(new AboutCommand());
-    }
+    private readonly ShellHarness _shell = new ShellHarness().LogInAs("root");
 
     [Fact]
     public void Help_WithoutArguments_ListsEveryRegisteredCommand()
@@ -22,10 +12,10 @@ public sealed class BuiltInCommandTests : IDisposable
         int exitCode = Execute("help");
 
         Assert.Equal(ExitCode.Success, exitCode);
-        Assert.All(_registry.Commands, command =>
+        Assert.All(_shell.Registry.Commands, command =>
         {
-            Assert.Contains(command.Name, _output.ToString(), StringComparison.Ordinal);
-            Assert.Contains(command.Summary, _output.ToString(), StringComparison.Ordinal);
+            Assert.Contains(command.Name, _shell.Output, StringComparison.Ordinal);
+            Assert.Contains(command.Summary, _shell.Output, StringComparison.Ordinal);
         });
     }
 
@@ -34,7 +24,7 @@ public sealed class BuiltInCommandTests : IDisposable
     {
         Execute("help echo");
 
-        Assert.Contains("Usage: echo [text...]", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Usage: echo [text...]", _shell.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -43,7 +33,7 @@ public sealed class BuiltInCommandTests : IDisposable
         int exitCode = Execute("help nothing");
 
         Assert.Equal(ExitCode.Failure, exitCode);
-        Assert.Contains("nothing", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("nothing", _shell.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -51,7 +41,7 @@ public sealed class BuiltInCommandTests : IDisposable
     {
         Execute("echo \"two  spaces\" end");
 
-        Assert.Equal("two  spaces end" + Environment.NewLine, _output.ToString());
+        Assert.Equal("two  spaces end" + Environment.NewLine, _shell.Output);
     }
 
     [Fact]
@@ -59,14 +49,13 @@ public sealed class BuiltInCommandTests : IDisposable
     {
         Execute("about");
 
-        Assert.Contains($"{ProductInfo.Name} {ProductInfo.Version}", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"{ProductInfo.Name} {ProductInfo.Version}", _shell.Output, StringComparison.Ordinal);
     }
 
     public void Dispose()
     {
-        _output.Dispose();
-        _error.Dispose();
+        _shell.Dispose();
     }
 
-    private int Execute(string line) => new CommandInterpreter(_registry).Execute(line, _output, _error);
+    private int Execute(string line) => _shell.Execute(line);
 }
