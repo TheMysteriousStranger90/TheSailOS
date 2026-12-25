@@ -91,6 +91,17 @@ public sealed class UserDirectory
         }
     }
 
+    /// <summary>Creates the administrator of a new system. Of several consoles that try, only the first succeeds.</summary>
+    public UserAccount CreateFirstAdministrator(string name, string password)
+    {
+        lock (_store.SyncRoot)
+        {
+            return _accounts.Count == 0
+                ? Create(name, password, isAdministrator: true)
+                : throw new InvalidOperationException("The first user was already created on another console.");
+        }
+    }
+
     /// <summary>Deletes the account and its home directory. Files elsewhere go to <paramref name="heir"/>.</summary>
     public void Delete(string name, string heir)
     {

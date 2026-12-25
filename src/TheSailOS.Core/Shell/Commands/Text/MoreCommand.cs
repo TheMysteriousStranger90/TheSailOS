@@ -3,7 +3,7 @@ using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Shell.Commands.Text;
 
-public sealed class MoreCommand(FileService files, ILineScreen screen) : IShellCommand
+public sealed class MoreCommand(FileService files) : IShellCommand
 {
     private const string Hint = "-- Space: next page, Enter: next line, Q: stop --";
 
@@ -25,13 +25,14 @@ public sealed class MoreCommand(FileService files, ILineScreen screen) : IShellC
             return ExitCode.InvalidUsage;
         }
 
+        ILineScreen screen = context.Screen;
         int freeRows = screen.Height - 1;
         foreach (string line in sources.SelectMany(source => source.Lines))
         {
             int rows = 1 + (Math.Max(0, line.Length - 1) / screen.Width);
             if (rows > freeRows)
             {
-                int? more = AskForRows();
+                int? more = AskForRows(screen);
                 if (more is null)
                 {
                     return ExitCode.Success;
@@ -48,7 +49,7 @@ public sealed class MoreCommand(FileService files, ILineScreen screen) : IShellC
     }
 
     /// <returns>How many rows to go on, or <see langword="null"/> to stop.</returns>
-    private int? AskForRows()
+    private static int? AskForRows(ILineScreen screen)
     {
         screen.Write(Hint);
         while (true)

@@ -1,6 +1,11 @@
 using TheSailOS.Core.Shell.Commands;
+using TheSailOS.Core.Shell.Commands.Applications;
 using TheSailOS.Core.Shell.Commands.Files;
+using TheSailOS.Core.Shell.Commands.Games;
+using TheSailOS.Core.Shell.Commands.Network;
 using TheSailOS.Core.Shell.Commands.Scripting;
+using TheSailOS.Core.Shell.Commands.Sound;
+using TheSailOS.Core.Shell.Commands.System;
 using TheSailOS.Core.Shell.Commands.Text;
 using TheSailOS.Core.Shell.Commands.Users;
 
@@ -9,13 +14,12 @@ namespace TheSailOS.Core.Shell;
 /// <summary>The commands that need no hardware. This is the only place where they are registered.</summary>
 public static class CoreCommands
 {
-    /// <returns>The interpreter for these commands and those registered later.</returns>
-    public static CommandInterpreter Register(CommandRegistry registry, SailSystem system, TimeProvider clock)
+    internal static void Register(SystemRuntime runtime)
     {
-        ArgumentNullException.ThrowIfNull(registry);
-        ArgumentNullException.ThrowIfNull(system);
-
-        var interpreter = new CommandInterpreter(registry, system.Files);
+        CommandRegistry registry = runtime.Commands;
+        CommandInterpreter interpreter = runtime.Interpreter;
+        SailSystem system = runtime.System;
+        TimeProvider clock = runtime.Clock;
 
         registry.Register(new HelpCommand(registry));
         registry.Register(new AboutCommand());
@@ -54,6 +58,7 @@ public static class CoreCommands
         registry.Register(new TailCommand(system.Files));
         registry.Register(new CutCommand(system.Files));
         registry.Register(new TeeCommand(system.Files));
+        registry.Register(new MoreCommand(system.Files));
         registry.Register(new TranslateCommand());
         registry.Register(new SequenceCommand());
 
@@ -81,11 +86,39 @@ public static class CoreCommands
         registry.Register(new UserInfoCommand(system.Users));
         registry.Register(new LogoutCommand(system.Log));
         registry.Register(new ChangePasswordCommand(system));
-        registry.Register(new ChangeUserNameCommand(system));
+        registry.Register(new ChangeUserNameCommand(system, runtime.Tasks));
         registry.Register(new ListUsersCommand(system.Users, clock));
         registry.Register(new CreateUserCommand(system));
-        registry.Register(new DeleteUserCommand(system));
+        registry.Register(new DeleteUserCommand(system, runtime.Tasks));
         registry.Register(new UserAdminCommand(system));
-        return interpreter;
+
+        registry.Register(new ProcessCommand(runtime.Processes, clock));
+        registry.Register(new ServiceCommand(runtime.Services, system.Log));
+        registry.Register(new SessionCommand(runtime.Sessions, system.Log, clock));
+        registry.Register(new ProcessorCommand(runtime.Processes.Probe));
+        registry.Register(new UptimeCommand(runtime.Processes.Probe));
+        registry.Register(new ScheduleCommand(runtime));
+        registry.Register(new TimerCommand(runtime.Timers, clock));
+
+        registry.Register(new NetworkConfigureCommand(runtime));
+        registry.Register(new NetworkShutdownCommand(runtime));
+        registry.Register(new NetworkStatusCommand(runtime));
+        registry.Register(new PingCommand(runtime.NetworkControl));
+        registry.Register(new ResolveCommand());
+        registry.Register(new TcpClientCommand());
+        registry.Register(new TcpServerCommand());
+        registry.Register(new UdpClientCommand());
+        registry.Register(new UdpServerCommand());
+
+        registry.Register(new PlayAudioCommand(system.Files, runtime.Sound));
+        registry.Register(new StopAudioCommand(runtime.Sound));
+        registry.Register(new VolumeCommand(runtime.Sound));
+        registry.Register(new BeepCommand(runtime.Sound));
+
+        registry.Register(new CalculatorCommand());
+        registry.Register(new TextEditorCommand(system.Files));
+        registry.Register(new SnakeCommand());
+        registry.Register(new TetrisCommand());
+        registry.Register(new TicTacToeCommand());
     }
 }

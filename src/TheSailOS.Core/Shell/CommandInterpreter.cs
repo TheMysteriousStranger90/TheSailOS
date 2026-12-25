@@ -1,4 +1,5 @@
 using System.Text;
+using TheSailOS.Core.Processes;
 using TheSailOS.Core.Shell.Execution;
 using TheSailOS.Core.Shell.Syntax;
 using TheSailOS.Core.Storage;
@@ -6,9 +7,12 @@ using TheSailOS.Core.Storage;
 namespace TheSailOS.Core.Shell;
 
 /// <summary>Runs command lines and scripts and turns every failure into a message and an exit code.</summary>
-public sealed class CommandInterpreter(CommandRegistry registry, FileService files)
+public sealed class CommandInterpreter(CommandRegistry registry, FileService files, ProcessTable processes)
 {
     private const int MaximumDepth = 16;
+
+    /// <summary>Where background jobs are started.</summary>
+    public ProcessTable Processes => processes;
 
     /// <summary>Runs what a user typed.</summary>
     /// <param name="text">One or more lines.</param>

@@ -73,6 +73,18 @@ public sealed class TextCommandTests : IDisposable
         Assert.Equal(ExitCode.Success, _shell.Execute("test -f crew.csv"));
     }
 
+    /// <summary>The commands of version 0.0.4 that need no hardware. The others are in the kernel.</summary>
+    [Fact]
+    public void CommandNamesOfTheOldVersion_AllExist()
+    {
+        const string Names = "ls dir cd mkdir rmdir renamedir copydir back create delete read write copy move rename history help alias pwd "
+            + "dns nettest netshutdown netconfig tcpserver tcpclient udpserver udpclient process timer date time playaudio stopaudio "
+            + "snake tetris tictactoe login logout createuser deleteuser listusers useradmin userinfo changepassword changeusername "
+            + "calculator textedit permissions setpermissions find log session";
+
+        Assert.All(Names.Split(' '), name => Assert.True(_shell.Registry.TryGet(name, out _), name));
+    }
+
     [Fact]
     public void Chown_ByTheAdministrator_ChangesOwnerAndGroup()
     {
@@ -87,9 +99,8 @@ public sealed class TextCommandTests : IDisposable
     public void More_LongText_StopsAfterEachPage()
     {
         FakeScreen screen = new FakeScreen(60, 5).Type("x").Press(ConsoleKey.Spacebar).Press(ConsoleKey.Enter).Press(ConsoleKey.Q);
-        _shell.Registry.Register(new TheSailOS.Core.Shell.Commands.Text.MoreCommand(_shell.System.Files, screen));
 
-        Assert.Equal(ExitCode.Success, _shell.Execute("seq 20 | more"));
+        Assert.Equal(ExitCode.Success, _shell.Interpreter.Execute("seq 20 | more", _shell.Terminal with { Screen = screen }, _shell.Session!));
 
         Assert.Equal("1\n2\n3\n4\n5\n6\n7\n8\n9\n", _shell.Output);
         Assert.Equal(0, screen.WaitingKeys);

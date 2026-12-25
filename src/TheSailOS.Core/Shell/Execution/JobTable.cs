@@ -49,7 +49,6 @@ public sealed class JobTable
 
     internal ShellJob Start(string text, ShellSession session, CommandInterpreter interpreter, ShellNode node, ShellFrame frame)
     {
-        ShellJob job;
         lock (_lock)
         {
             if (_jobs.Count >= MaximumJobs)
@@ -63,11 +62,9 @@ public sealed class JobTable
                 id++;
             }
 
-            job = new ShellJob(id, text, session, interpreter, node, frame);
+            var job = new ShellJob(id, text, session, interpreter, node, frame);
             _jobs.Add(id, job);
+            return job;
         }
-
-        job.Start();
-        return job;
     }
 }

@@ -46,7 +46,33 @@ internal sealed class FakeScreen(int width, int height) : ILineScreen
         return this;
     }
 
-    public ConsoleKeyInfo ReadKey() => _keys.Dequeue();
+    /// <summary>Called when somebody waits and no key is there.</summary>
+    public Action? WhenIdle { get; set; }
+
+    public ConsoleKeyInfo ReadKey()
+    {
+        while (WhenIdle is not null && !WaitForKey(TimeSpan.Zero))
+        {
+        }
+
+        return _keys.Dequeue();
+    }
+
+    public bool WaitForKey(TimeSpan timeout)
+    {
+        if (_keys.Count == 0)
+        {
+            WhenIdle?.Invoke();
+        }
+
+        return _keys.Count > 0;
+    }
+
+    public void Write(string text, ConsoleColor color) => Write(text);
+
+    public void SetCursorVisible(bool isVisible)
+    {
+    }
 
     public void Write(string text)
     {

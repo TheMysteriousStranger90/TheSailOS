@@ -2,6 +2,7 @@ using Cosmos.Kernel.System;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
+using Cosmos.Kernel.System.Sessions;
 using TheSailOS.AvaloniaBackend;
 using TheSailOS.Core.Shell;
 using TheSailOS.Desktop;
@@ -29,6 +30,13 @@ internal sealed class DesktopCommand : IShellCommand
 
     public int Execute(CommandContext context)
     {
+        // The threads of the other consoles have a stack too small for Avalonia, and it can run only once.
+        if (!ReferenceEquals(SessionManager.Current, SessionManager.Primary))
+        {
+            context.Error.WriteLine($"{Name}: the desktop runs on the first console only (Alt+F1)");
+            return ExitCode.Failure;
+        }
+
         s_session = new CancellationTokenSource();
         long started = Environment.TickCount64;
         if (s_host is null || s_input is null)

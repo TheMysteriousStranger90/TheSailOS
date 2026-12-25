@@ -292,7 +292,7 @@ internal sealed partial class ShellExecutor(
             return ExitCode.Denied;
         }
 
-        if (command.RequiresScreen && !terminal.IsInteractive)
+        if (command.RequiresScreen && (!terminal.IsInteractive || terminal.Screen is null))
         {
             error.WriteLine($"{command.Name}: needs the screen, so it cannot run in a pipe, a redirection or the background");
             return ExitCode.Failure;

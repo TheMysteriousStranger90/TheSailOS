@@ -29,7 +29,9 @@ internal static class SystemDisk
     /// <summary>The mounted partition, or <see langword="null"/> for a live system.</summary>
     public static Partition? Current { get; private set; }
 
-    public static SailSystem Open(TextWriter error)
+    /// <param name="error">Where problems are reported.</param>
+    /// <param name="createRuntime">Opens the rest of the system. A damaged file it finds counts like one found here.</param>
+    public static SystemRuntime Open(TextWriter error, Func<SailSystem, SystemRuntime> createRuntime)
     {
         VfsManager.RegisterFileSystem(DiskDriver, new FatFileSystemType());
 
@@ -43,9 +45,9 @@ internal static class SystemDisk
 
             try
             {
-                SailSystem system = SailSystem.Open(MountPoint, TimeProvider.System);
+                SystemRuntime runtime = createRuntime(SailSystem.Open(MountPoint, TimeProvider.System));
                 Current = partition;
-                return system;
+                return runtime;
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -56,8 +58,14 @@ internal static class SystemDisk
             }
         }
 
-        return OpenLive();
+        return createRuntime(OpenLive());
     }
+
+    /// <summary>The size and the free space of the system volume in bytes.</summary>
+    public static (ulong Total, ulong Free) GetSpace() =>
+        VfsManager.TryStatFs(MountPoint, out VfsStatFs stats)
+            ? (stats.Blocks * stats.BlockSize, stats.AvailableBlocks * stats.BlockSize)
+            : throw new IOException("The volume does not report its size.");
 
     /// <summary>Waits for a background job that is just writing, and leaves the disk complete before the power goes off.</summary>
     public static void Close(SailSystem system)

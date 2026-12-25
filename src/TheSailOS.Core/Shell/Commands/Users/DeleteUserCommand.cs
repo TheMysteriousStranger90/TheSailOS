@@ -1,9 +1,10 @@
 using TheSailOS.Core.Logging;
+using TheSailOS.Core.Scheduling;
 using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core.Shell.Commands.Users;
 
-public sealed class DeleteUserCommand(SailSystem system) : IShellCommand
+public sealed class DeleteUserCommand(SailSystem system, TaskTable tasks) : IShellCommand
 {
     public string Name => "deleteuser";
 
@@ -35,6 +36,7 @@ public sealed class DeleteUserCommand(SailSystem system) : IShellCommand
         }
 
         system.Users.Delete(account.Name, heir: context.Session.UserName);
+        tasks.RemoveOwner(account.Name);
         system.Log.Write(EventLevel.Info, context.Session.UserName, $"User {account.Name} deleted");
         return ExitCode.Success;
     }

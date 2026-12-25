@@ -1,0 +1,18 @@
+namespace TheSailOS.Core.Processes;
+
+/// <summary>What only the kernel knows about threads and processors.</summary>
+public interface ISystemProbe
+{
+    int ProcessorCount { get; }
+
+    /// <summary>The time all processors have spent on threads other than the idle ones.</summary>
+    TimeSpan BusyTime { get; }
+
+    TimeSpan Uptime { get; }
+
+    /// <summary>The number the scheduler gives to the calling thread.</summary>
+    uint CurrentThreadId { get; }
+
+    /// <returns>The processor time of a thread, or <see langword="null"/> if it has ended.</returns>
+    TimeSpan? GetProcessorTime(uint threadId);
+}

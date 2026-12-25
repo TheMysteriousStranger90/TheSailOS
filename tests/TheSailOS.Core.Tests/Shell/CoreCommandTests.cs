@@ -68,7 +68,7 @@ public sealed class CoreCommandTests : IDisposable
         Assert.Equal(ExitCode.InvalidUsage, _shell.Execute("changepassword secret"));
         Assert.Equal(ExitCode.Success, _shell.Execute("changepassword", TemporarySystem.AnnaPassword, "a good new one", "a good new one"));
 
-        Assert.DoesNotContain("good new one", _shell.Screen, StringComparison.Ordinal);
+        Assert.DoesNotContain("good new one", _shell.Seen, StringComparison.Ordinal);
         Assert.NotNull(_shell.RunLogin("anna", "a good new one"));
     }
 

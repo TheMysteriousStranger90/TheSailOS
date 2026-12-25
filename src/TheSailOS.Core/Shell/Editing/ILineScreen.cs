@@ -14,9 +14,17 @@ public interface ILineScreen
     /// <summary>Waits for a key and does not show it.</summary>
     ConsoleKeyInfo ReadKey();
 
+    /// <summary>Waits for a key without taking it.</summary>
+    /// <returns>False if no key came in this time.</returns>
+    bool WaitForKey(TimeSpan timeout);
+
     void Write(string text);
 
+    void Write(string text, ConsoleColor color);
+
     void SetCursor(int left, int top);
+
+    void SetCursorVisible(bool isVisible);
 
     void Clear();
 }

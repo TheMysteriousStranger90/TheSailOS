@@ -52,7 +52,7 @@ For details, see the documentation [here](https://themysteriousstranger90.github
 
 ## Build And Run (Development Version)
 
-The `develop` branch is moving to [Cosmos gen3](https://cosmosos.github.io/) and .NET 10. The features above describe version 0.0.4; the new kernel does not have all of them yet. Install Cosmos gen3 and the .NET 10 SDK, then run:
+The kernel on the `develop` branch is a rewrite for [Cosmos gen3](https://cosmosos.github.io/) and .NET 10. Install Cosmos gen3 and the .NET 10 SDK, then run:
 
 ```powershell
 dotnet test --solution TheSailOS.slnx
@@ -66,6 +66,8 @@ The shell of the new kernel understands pipes, redirections, variables, loops, s
 grep -i error system.log | sort | uniq -c > summary.txt
 for f in *.txt; do copy $f ~/Documents; done
 ```
+
+Other examples: `schedule add 'daily 07:30' 'run ~/backup.sail'`, `timer 5m tea is ready`, `ping example.com`, `playaudio song.wav`. Alt+F1 to Alt+F3 switch between consoles. For the network and sound in QEMU, start with `cosmos run -p src/TheSailOS.Kernel -a x64 --audio intel-hda`.
 
 Tab completes names, Up and Down go through the history, and `help all | more` describes every command.
 

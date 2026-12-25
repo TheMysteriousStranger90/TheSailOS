@@ -1,4 +1,5 @@
 using Cosmos.Kernel.System.Graphics;
+using Cosmos.Kernel.System.Sessions;
 using TheSailOS.AvaloniaBackend.Drawing;
 using TheSailOS.AvaloniaBackend.Platform;
 
@@ -36,6 +37,7 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
     private readonly int[] _screen = canvas.GetBuffer()
         ?? throw new InvalidOperationException("The canvas has no pixel buffer.");
 
+    private bool _wasHidden;
     private int _pointerX;
     private int _pointerY;
 
@@ -43,8 +45,17 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
 
     public int Height => canvas.Height;
 
+    /// <summary>False while another console is shown; it uses the same canvas.</summary>
+    private static bool IsVisible => SessionManager.Primary?.IsActive ?? true;
+
     public void Present(PixelBuffer frame)
     {
+        _wasHidden = !IsVisible;
+        if (_wasHidden)
+        {
+            return;
+        }
+
         frame.Pixels.CopyTo(_screen, 0);
         DrawPointer();
         canvas.Display();
@@ -53,6 +64,18 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
     /// <summary>Moves the pointer without a new frame: only the pixels it covered are repaired.</summary>
     public void MovePointer(PixelBuffer frame, int x, int y)
     {
+        if (!IsVisible)
+        {
+            _wasHidden = true;
+            return;
+        }
+
+        if (_wasHidden)
+        {
+            // The other console has painted over the picture.
+            Present(frame);
+        }
+
         if (x == _pointerX && y == _pointerY)
         {
             return;

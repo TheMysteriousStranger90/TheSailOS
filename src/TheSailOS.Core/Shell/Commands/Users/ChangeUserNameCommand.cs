@@ -1,8 +1,9 @@
 using TheSailOS.Core.Logging;
+using TheSailOS.Core.Scheduling;
 
 namespace TheSailOS.Core.Shell.Commands.Users;
 
-public sealed class ChangeUserNameCommand(SailSystem system) : IShellCommand
+public sealed class ChangeUserNameCommand(SailSystem system, TaskTable tasks) : IShellCommand
 {
     public string Name => "changeusername";
 
@@ -21,6 +22,7 @@ public sealed class ChangeUserNameCommand(SailSystem system) : IShellCommand
         string oldName = context.Session.UserName;
         system.Users.Rename(oldName, newName);
         context.Session.Follow(newName);
+        tasks.ReplaceOwner(oldName, newName);
         system.Log.Write(EventLevel.Info, newName, $"Renamed from {oldName}");
         return ExitCode.Success;
     }

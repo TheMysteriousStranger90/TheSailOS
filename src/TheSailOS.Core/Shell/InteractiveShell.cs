@@ -49,8 +49,18 @@ public sealed class InteractiveShell(
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        ReportFinishedJobs(session);
-        if (ReadCommand(session) is not { } command || string.IsNullOrWhiteSpace(command))
+        string? command;
+        try
+        {
+            command = ReadCommand(session);
+        }
+        catch (OperationCanceledException)
+        {
+            // Somebody ended the session.
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(command))
         {
             return null;
         }
@@ -71,7 +81,8 @@ public sealed class InteractiveShell(
             string? line = _editor.ReadLine(
                 () => writePrompt(shown),
                 session.History.Entries,
-                (typed, cursor) => _completer.Complete(typed, cursor, session));
+                (typed, cursor) => _completer.Complete(typed, cursor, session),
+                () => TakeMessage(session));
             if (line is null)
             {
                 return null;
@@ -123,13 +134,26 @@ public sealed class InteractiveShell(
         }
     }
 
-    private void ReportFinishedJobs(ShellSession session)
+    /// <summary>The next thing to tell the user: a message, or the result of a finished job.</summary>
+    /// <exception cref="OperationCanceledException">The session was ended while the user was typing.</exception>
+    private static string? TakeMessage(ShellSession session)
     {
-        foreach (ShellJob job in session.Jobs.Jobs.Where(job => job.IsFinished))
+        if (!session.IsActive)
         {
-            session.Jobs.Remove(job);
-            terminal.Output.WriteLine($"[{job.Id}] finished with {job.ExitCode}: {job.Text}");
-            terminal.Output.Write(job.Output);
+            throw new OperationCanceledException();
         }
+
+        if (session.Messages.TryDequeue(out string? message))
+        {
+            return message;
+        }
+
+        if (session.Jobs.Jobs.FirstOrDefault(job => job.IsFinished) is not { } finished)
+        {
+            return null;
+        }
+
+        session.Jobs.Remove(finished);
+        return $"[{finished.Id}] finished with {finished.ExitCode}: {finished.Text}\n{finished.Output}";
     }
 }

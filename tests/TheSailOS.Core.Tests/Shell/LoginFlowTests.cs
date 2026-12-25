@@ -17,7 +17,7 @@ public sealed class LoginFlowTests : IDisposable
         Assert.Equal("anna", session?.UserName);
         Assert.Equal("/Home/anna", session?.CurrentDirectory.Value);
         Assert.Equal("~", session?.DisplayDirectory);
-        Assert.DoesNotContain(TemporarySystem.AnnaPassword, _shell.Screen, StringComparison.Ordinal);
+        Assert.DoesNotContain(TemporarySystem.AnnaPassword, _shell.Seen, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -60,6 +60,6 @@ public sealed class LoginFlowTests : IDisposable
 
         Assert.True(session?.Identity.IsAdministrator);
         Assert.False(empty.System.NeedsSetup);
-        Assert.DoesNotContain("over the horizon", empty.Screen, StringComparison.Ordinal);
+        Assert.DoesNotContain("over the horizon", empty.Seen, StringComparison.Ordinal);
     }
 }

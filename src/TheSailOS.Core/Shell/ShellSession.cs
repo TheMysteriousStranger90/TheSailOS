@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Shell.Execution;
 using TheSailOS.Core.Storage;
@@ -23,6 +24,7 @@ public sealed class ShellSession
         Variables = new Dictionary<string, string>(StringComparer.Ordinal);
         Jobs = new JobTable();
         History = new CommandHistory();
+        Messages = new ConcurrentQueue<string>();
         CurrentDirectory = Account.HomeDirectory;
     }
 
@@ -35,6 +37,7 @@ public sealed class ShellSession
         Variables = new Dictionary<string, string>(parent.Variables, StringComparer.Ordinal);
         Jobs = parent.Jobs;
         History = parent.History;
+        Messages = parent.Messages;
         CurrentDirectory = parent.CurrentDirectory;
         LastExitCode = parent.LastExitCode;
     }
@@ -55,6 +58,9 @@ public sealed class ShellSession
     public JobTable Jobs { get; }
 
     public CommandHistory History { get; }
+
+    /// <summary>What other parts of the system have to tell this user, for example that a timer has run out.</summary>
+    public ConcurrentQueue<string> Messages { get; }
 
     /// <summary><c>$?</c>.</summary>
     public int LastExitCode { get; set; }

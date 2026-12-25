@@ -10,6 +10,8 @@
     3. In another machine it starts the desktop and uses it with the virtual mouse and keyboard.
     4. In a third one it sets up an empty disk image, creates two users and checks after a restart
        that passwords stay hidden and that nobody gets around the permissions.
+    5. In a fourth one it uses the network against small servers in this script, records the sound card
+       into a file and measures it, and works on two consoles.
     The parts run at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -19,7 +21,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Security')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Security', 'Services')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -96,7 +98,7 @@ function Send-Text($Qmp, [string] $Text) {
     $named = @{ ' ' = 'spc'; '.' = 'dot'; '/' = 'slash'; '-' = 'minus'; "'" = 'apostrophe'; "`n" = 'ret'; "`t" = 'tab'
         ';' = 'semicolon'; '=' = 'equal'; '[' = 'bracket_left'; ']' = 'bracket_right'; ',' = 'comma'; '\' = 'backslash' }
     $shifted = @{ '"' = 'apostrophe'; '_' = 'minus'; '~' = 'grave_accent'; '|' = 'backslash'; '&' = '7'; '>' = 'dot'; '<' = 'comma'
-        '$' = '4'; '(' = '9'; ')' = '0'; '*' = '8'; '?' = 'slash'; '+' = 'equal'; '#' = '3'; '%' = '5'; '!' = '1'; '@' = '2'
+        '$' = '4'; '(' = '9'; ')' = '0'; '*' = '8'; '?' = 'slash'; '+' = 'equal'; '#' = '3'; '%' = '5'; '!' = '1'; '@' = '2'; '^' = '6'
         ':' = 'semicolon'; '{' = 'bracket_left'; '}' = 'bracket_right' }
     foreach ($char in $Text.ToCharArray()) {
         $key = [string] $char
@@ -143,7 +145,7 @@ function Save-Screenshot($Qmp, [string] $PngPath) {
 }
 
 # Starts the ISO in its own machine and waits until the kernel is ready and, without a disk, logged in.
-function Start-Machine([string] $Name, [string] $Disk) {
+function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()) {
     $log = Join-Path $artifacts "$Name.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -158,8 +160,8 @@ function Start-Machine([string] $Name, [string] $Disk) {
         -RedirectStandardError (Join-Path $artifacts "$Name.err") -ArgumentList (@(
         '-L', "`"$qemuHome/share/qemu`"", '-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-m', "${MemoryMB}M"
         '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on", '-device', 'ide-cd,drive=cd,bootindex=0'
-        '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive)
-    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Events = 0 }
+        '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive + $Devices)
+    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = 1; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
         $machine.Qmp = Connect-Qmp $port
         [void](Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process)
@@ -180,8 +182,9 @@ function Stop-Machine($Machine) {
 # The kernel reports the end of each login and command on the serial port. Returns the exit code,
 # or "started" or "failed" for a login.
 function Wait-Event($Machine, [string] $What) {
-    $pattern = 'command finished with exit code (\d+)|session (started)|login (failed)'
-    $index = $Machine.Events++
+    $console = $Machine.Console
+    $pattern = "tty$console (?:command finished with exit code (\d+)|session (started)|login (failed))"
+    $index = $Machine.Events[$console]++
     [void](Wait-SerialLog $Machine.Log { param($text) [regex]::Matches($text, $pattern).Count -gt $index }.GetNewClosure() $What $Machine.Process)
     $match = [regex]::Matches((Get-Content $Machine.Log -Raw), $pattern)[$index]
     ($match.Groups[1..3] | Where-Object Success).Value
@@ -398,6 +401,134 @@ function Test-Security {
     'PASS  no password on the disk or in the serial log'
 }
 
+function Get-FreePort {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+    $port
+}
+
+# The tones in a 16-bit stereo recording, which has no pauses: pieces of 20 ms with the same level and frequency belong together.
+function Measure-Sound([string] $Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $rate = [BitConverter]::ToInt32($bytes, 24)
+    $size = [int] ($rate / 50)
+    $tone = $null
+    for ($start = 0; 47 + 4 * ($start + $size) -lt $bytes.Length; $start += $size) {
+        $peak = 0; $crossings = 0; $previous = 0
+        for ($i = $start; $i -lt $start + $size; $i++) {
+            $sample = [BitConverter]::ToInt16($bytes, 44 + 4 * $i)
+            if ($previous -lt 0 -and $sample -ge 0) { $crossings++ }
+            if ($sample -gt $peak) { $peak = $sample }
+            $previous = $sample
+        }
+        $isSame = $tone -and [Math]::Abs($peak - $tone.Peak) -lt 0.03 * $tone.Peak -and [Math]::Abs($crossings - $tone.Crossings / $tone.Pieces) -le 1.5
+        if ($isSame) { $tone.Crossings += $crossings; $tone.Pieces++ }
+        else {
+            if ($tone.Pieces -gt 5) { $tone }
+            $tone = @{ Peak = $peak; Crossings = $crossings; Pieces = 1 }
+        }
+    }
+    if ($tone.Pieces -gt 5) { $tone }
+}
+
+function Test-Services {
+    $sound = Join-Path $artifacts 'services.wav'
+    Remove-Item $sound -ErrorAction SilentlyContinue
+    $guestPort = Get-FreePort
+    $server = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $server.Start()
+    $udp = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    $tcpPort = $server.LocalEndpoint.Port; $udpPort = $udp.Client.LocalEndPoint.Port
+    $machine = Start-Machine 'services' -Devices @(
+        '-nic', "user,model=e1000e,hostfwd=tcp:127.0.0.1:${guestPort}-:2000"
+        '-audiodev', "wav,id=snd,path=`"$sound`"", '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd')
+    try {
+        Invoke-Line $machine 'netconfig dhcp' 0
+        Invoke-Line $machine "netstatus | grep '^Gateway: .* 10.0.2.2`$'" 0
+        Invoke-Line $machine "ping -n 2 10.0.2.2 | grep '^10.0.2.2 answered'" 0
+
+        # The kernel as TCP client: the server here answers in capitals.
+        Send-Text $machine.Qmp "test `$(tcpclient 10.0.2.2 $tcpPort hello from the sea | tr a-z A-Z) = AYE`n"
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $server.Pending()) { if ($clock.Elapsed.TotalSeconds -gt 20) { throw 'The kernel did not connect' }; Start-Sleep -Milliseconds 50 }
+        $client = $server.AcceptTcpClient(); $stream = $client.GetStream(); $stream.ReadTimeout = 20000
+        $reader = [IO.StreamReader]::new($stream); $received = $reader.ReadLine()
+        if ($received -ne 'hello from the sea') { throw "The TCP server received '$received'" }
+        $stream.Write([Text.Encoding]::ASCII.GetBytes("aye`n"), 0, 4); $client.Close()
+        $result = Wait-Event $machine 'the TCP answer'
+        if ($result -ne 0) { throw "tcpclient gave '$result'" }
+        'PASS  tcpclient talks to a server on Windows'
+
+        Send-Text $machine.Qmp "udpclient 10.0.2.2 $udpPort ahoy`n"
+        $from = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0); $udp.Client.ReceiveTimeout = 20000
+        $message = [Text.Encoding]::UTF8.GetString($udp.Receive([ref] $from))
+        [void] $udp.Send([Text.Encoding]::UTF8.GetBytes('aye'), 3, $from)
+        $result = Wait-Event $machine 'the UDP answer'
+        if ($message -ne 'ahoy' -or $result -ne 0) { throw "udpclient sent '$message' and gave '$result'" }
+        'PASS  udpclient talks to a server on Windows'
+
+        # The kernel as TCP server, in the background, for a client on Windows.
+        Invoke-Line $machine 'tcpserver -n 1 2000 > heard &' 0
+        $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $guestPort); $stream = $client.GetStream(); $stream.ReadTimeout = 20000
+        $stream.Write([Text.Encoding]::ASCII.GetBytes("from windows`n"), 0, 13)
+        $echo = [IO.StreamReader]::new($stream).ReadLine(); $client.Close()
+        if ($echo -ne 'from windows') { throw "tcpserver answered '$echo'" }
+        Invoke-Line $machine 'wait' 0 'tcpserver answers a client on Windows'
+        Invoke-Line $machine 'grep windows heard' 0
+
+        Invoke-Line $machine 'volume 50; beep 1000 300; volume 100; beep 1000 300' 0
+
+        Invoke-Line $machine 'ps' 0
+        Invoke-Line $machine 'cpu' 0
+        Invoke-Line $machine "schedule add 'every 10s' 'echo tick >> ticks'" 0
+        Invoke-Line $machine 'timer 2s the tea is ready' 0
+        Invoke-Line $machine "calc '2 * (3 + 4) ^ 2'" 0
+        Invoke-Line $machine 'freespace' 0
+
+        # Another console with a session of its own; the first one keeps its picture.
+        $machine.Console = 2
+        Send-Key $machine.Qmp 'alt', 'f2'
+        [void](Wait-Event $machine 'the session on the second console')
+        Invoke-Line $machine 'sleep 3; session' 0 'a session on the second console'
+        Invoke-Line $machine 'desktop' 1 'the desktop is refused on the second console'
+        Send-Text $machine.Qmp "textedit letter`n"
+        Start-Sleep -Milliseconds 500
+        Send-Text $machine.Qmp "Dear crew,`nahoy"
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services-editor.png')
+        Send-Key $machine.Qmp 'ctrl', 's'; Send-Key $machine.Qmp 'ctrl', 'q'
+        if ((Wait-Event $machine 'the end of the editor') -ne 0) { throw 'textedit failed' }
+        Invoke-Line $machine 'test "$(wc -l letter)" = "2 letter"' 0 'the editor saved the file'
+        Send-Text $machine.Qmp "tetris`n"
+        Start-Sleep -Milliseconds 700
+        foreach ($key in 'left', 'up', 'spc', 'right', 'spc') { Send-Key $machine.Qmp $key }
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services-tetris.png')
+        Send-Key $machine.Qmp 'esc'
+        if ((Wait-Event $machine 'the end of the game') -ne 0) { throw 'tetris failed' }
+        'PASS  a game on the second console'
+        $machine.Console = 1
+        Send-Key $machine.Qmp 'alt', 'f1'
+        Start-Sleep -Milliseconds 300
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services.png')
+        Invoke-Line $machine 'grep tick ticks' 0 'the scheduled task has run'
+        Invoke-Line $machine 'service stop scheduler; service stop network; netshutdown; netstatus' 1 'services stop and the network goes off'
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    finally {
+        Stop-Machine $machine
+        $server.Stop(); $udp.Dispose()
+    }
+
+    # The virtual sound card makes everything quieter, so only the two levels are compared: 50 % is a quarter of the power curve.
+    $tones = @(Measure-Sound $sound)
+    if ($tones.Count -lt 3) { throw "Only $($tones.Count) tones were recorded" }
+    $frequencies = $tones[0..2] | ForEach-Object { 50 * $_.Crossings / $_.Pieces }
+    $ratio = $tones[0].Peak / $tones[1].Peak
+    $text = '{0:F0}, {1:F0} and {2:F0} Hz, half volume has {3:P0} of the level' -f $frequencies[0], $frequencies[1], $frequencies[2], $ratio
+    if ([Math]::Abs($frequencies[0] - 1000) -gt 20 -or [Math]::Abs($frequencies[1] - 1000) -gt 20 -or [Math]::Abs($frequencies[2] - 880) -gt 20 -or
+        [Math]::Abs($ratio - 0.25) -gt 0.02) { throw "The recorded tones are wrong: $text" }
+    "PASS  the sound card played two tones and the timer: $text"
+}
+
 function Test-Soak {
     $machine = Start-Machine "soak-$Accelerator"
     try {
@@ -451,7 +582,7 @@ elseif ($Test -ne 'All') {
     & "Test-$Test"
 }
 else {
-    $jobs = foreach ($name in 'Boot', 'Shell', 'Desktop', 'Security') {
+    $jobs = foreach ($name in 'Boot', 'Shell', 'Desktop', 'Security', 'Services') {
         $output = Join-Path $artifacts "test-$name.txt"
         $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $name, '-Accelerator', $Accelerator,
             '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB

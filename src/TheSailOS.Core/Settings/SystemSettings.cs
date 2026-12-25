@@ -37,6 +37,8 @@ public sealed class SystemSettings
         new("login.lock-minutes", 1, 1, 1440, "First lock in minutes; each further one is twice as long"),
         new("log.max-kilobytes", 256, 16, 16384, "Size at which the event log starts a new file"),
         new("log.files", 4, 1, 20, "Older event log files to keep"),
+        new("sound.volume", 60, 0, 100, "Loudness in percent; the command 'volume' changes it too"),
+        new("console.count", 3, 1, 6, "Consoles to log in at, Alt+F1 and so on; takes effect at the next start"),
     ];
 
     public int MinimumPasswordLength => this["password.min-length"];
@@ -50,6 +52,8 @@ public sealed class SystemSettings
     public int MaximumLogKilobytes => this["log.max-kilobytes"];
 
     public int LogFiles => this["log.files"];
+
+    public int ConsoleCount => this["console.count"];
 
     public int this[string name]
     {

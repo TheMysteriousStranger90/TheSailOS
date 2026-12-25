@@ -12,6 +12,8 @@ internal sealed class DisksCommand(SailSystem system) : IShellCommand
 
     public string Name => "disks";
 
+    public IReadOnlyList<string> OtherNames => ["partinfo", "partman"];
+
     public string Summary => "Lists the disks and their partitions";
 
     public string Usage => "disks";

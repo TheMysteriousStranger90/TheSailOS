@@ -20,7 +20,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
         {
             return Attempt();
         }
-        catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
             // Whatever goes wrong, there is no session.
             terminal.Error.WriteLine(exception.Message);
@@ -113,7 +113,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
             return null;
         }
 
-        system.Users.Create(name, password, isAdministrator: true);
+        system.Users.CreateFirstAdministrator(name, password);
         system.Log.Write(EventLevel.Info, name, "First administrator created");
         return name;
     }
@@ -138,6 +138,17 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
 
     private ShellSession StartLiveSession()
     {
+        lock (system.Store.SyncRoot)
+        {
+            CreateLiveUser();
+        }
+
+        terminal.Output.WriteLine("Live system: everything is lost at shutdown. 'setupdisk' prepares a disk for TheSailOS.");
+        return Start(LiveUser);
+    }
+
+    private void CreateLiveUser()
+    {
         if (system.Users.Find(LiveUser) is null)
         {
             // A live system logs in by itself. This is not a hash, so no password fits.
@@ -149,9 +160,6 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
                 PasswordChanged = DateTimeOffset.UnixEpoch,
             });
         }
-
-        terminal.Output.WriteLine("Live system: everything is lost at shutdown. 'setupdisk' prepares a disk for TheSailOS.");
-        return Start(LiveUser);
     }
 
     private ShellSession Start(string name)

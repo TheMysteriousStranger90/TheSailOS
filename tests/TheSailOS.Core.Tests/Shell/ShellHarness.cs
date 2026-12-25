@@ -1,4 +1,5 @@
 using TheSailOS.Core.Shell;
+using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
 
 namespace TheSailOS.Core.Tests.Shell;
@@ -13,10 +14,10 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
     public ShellHarness(bool withUsers = true, bool withCoreCommands = true)
     {
         Volume = new TemporarySystem(withUsers);
-        Terminal = new ShellTerminal(_output, _error, this);
-        Interpreter = withCoreCommands
-            ? CoreCommands.Register(Registry, Volume.System, Volume.Clock)
-            : new CommandInterpreter(Registry, Volume.System.Files);
+        Terminal = new ShellTerminal(_output, _error, this) { Screen = Screen };
+        Runtime = new SystemRuntime(Volume.System, Volume.Clock, new FakeProbe(), Network, Sound);
+        Registry = withCoreCommands ? Runtime.Commands : new CommandRegistry();
+        Interpreter = withCoreCommands ? Runtime.Interpreter : new CommandInterpreter(Registry, Volume.System.Files, Runtime.Processes);
     }
 
     public TemporarySystem Volume { get; }
@@ -25,14 +26,23 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
 
     public CommandInterpreter Interpreter { get; }
 
-    public CommandRegistry Registry { get; } = new();
+    public CommandRegistry Registry { get; }
+
+    public SystemRuntime Runtime { get; }
+
+    public FakeNetwork Network { get; } = new();
+
+    public FakeSound Sound { get; } = new();
+
+    /// <summary>What commands draw on.</summary>
+    public FakeScreen Screen { get; } = new(80, 25);
 
     public ShellTerminal Terminal { get; }
 
     public ShellSession? Session { get; private set; }
 
     /// <summary>Everything the user has seen, including prompts but never the answers to secret ones.</summary>
-    public string Screen => _output.ToString() + _error.ToString();
+    public string Seen => _output.ToString() + _error.ToString();
 
     public string Output => _output.ToString();
 
@@ -75,6 +85,12 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
     {
         _output.Dispose();
         _error.Dispose();
+        foreach (TheSailOS.Core.Processes.SailProcess process in Runtime.Processes.Processes)
+        {
+            process.Cancel();
+        }
+
+        SpinWait.SpinUntil(() => Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(5));
         Volume.Dispose();
     }
 

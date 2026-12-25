@@ -11,6 +11,8 @@ public sealed class LineEditor(ILineScreen screen)
     private const int MaximumLength = 4096;
     private const int MaximumCandidates = 100;
 
+    private static readonly TimeSpan s_messageInterval = TimeSpan.FromMilliseconds(200);
+
     private readonly StringBuilder _line = new();
     private int _cursor;
 
@@ -22,8 +24,13 @@ public sealed class LineEditor(ILineScreen screen)
     /// <param name="writePrompt">Writes what stands before the line. It is written again after a list of completions.</param>
     /// <param name="history">Earlier commands, oldest first.</param>
     /// <param name="complete">Finds completions for a line and a cursor position.</param>
+    /// <param name="takeMessage">Returns text that has to be shown now, above the line, or <see langword="null"/>.</param>
     /// <returns>The line, or <see langword="null"/> after Ctrl+C.</returns>
-    public string? ReadLine(Action writePrompt, IReadOnlyList<string> history, Func<string, int, Completion?>? complete = null)
+    public string? ReadLine(
+        Action writePrompt,
+        IReadOnlyList<string> history,
+        Func<string, int, Completion?>? complete = null,
+        Func<string?>? takeMessage = null)
     {
         ArgumentNullException.ThrowIfNull(writePrompt);
         ArgumentNullException.ThrowIfNull(history);
@@ -37,6 +44,14 @@ public sealed class LineEditor(ILineScreen screen)
         bool isListWanted = false;
         while (true)
         {
+            while (takeMessage is not null && !screen.WaitForKey(s_messageInterval))
+            {
+                if (takeMessage() is { } message)
+                {
+                    ShowAbove(message, writePrompt);
+                }
+            }
+
             ConsoleKeyInfo key = screen.ReadKey();
             bool isControl = key.Modifiers.HasFlag(ConsoleModifiers.Control) && !key.Modifiers.HasFlag(ConsoleModifiers.Alt);
             bool isTab = key.Key == ConsoleKey.Tab;
@@ -155,6 +170,19 @@ public sealed class LineEditor(ILineScreen screen)
         _left = screen.CursorLeft;
         _top = screen.CursorTop;
         _drawnLength = 0;
+    }
+
+    /// <summary>Writes a message where the line is, and the line again below it.</summary>
+    private void ShowAbove(string message, Action writePrompt)
+    {
+        int cursor = _cursor;
+        screen.SetCursor(0, _top);
+        screen.Write(new string(' ', _left + _drawnLength));
+        FollowScrolling(_drawnLength);
+        screen.SetCursor(0, _top);
+        screen.Write(message.TrimEnd('\n') + "\n", ConsoleColor.Cyan);
+        Begin(writePrompt);
+        Draw(cursor);
     }
 
     private void Insert(char character)

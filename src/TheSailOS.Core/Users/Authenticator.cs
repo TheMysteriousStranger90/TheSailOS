@@ -14,6 +14,7 @@ public sealed class Authenticator(
 
     /// <summary>Names that do not exist get the same delays and locks, so that trying them reveals nothing.</summary>
     private readonly Dictionary<string, (int Failures, DateTimeOffset LockedUntil)> _strangers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _lock = new();
     private readonly Lazy<string> _decoyHash = new(() => hasher.Hash("a password nobody has"));
 
     public LoginResult Login(string name, string password)
@@ -21,6 +22,15 @@ public sealed class Authenticator(
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(password);
 
+        // One attempt at a time: with several consoles, guesses made at once would be counted as one.
+        lock (_lock)
+        {
+            return Check(name, password);
+        }
+    }
+
+    private LoginResult Check(string name, string password)
+    {
         DateTimeOffset now = clock.GetUtcNow();
         UserAccount? account = users.Find(name);
         (int failures, DateTimeOffset lockedUntil) = account is null

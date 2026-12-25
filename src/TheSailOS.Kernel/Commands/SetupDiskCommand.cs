@@ -12,6 +12,8 @@ internal sealed class SetupDiskCommand(SailSystem system) : IShellCommand
 {
     public string Name => "setupdisk";
 
+    public IReadOnlyList<string> OtherNames => ["format", "partition"];
+
     public string Summary => "Erases a disk and prepares it for TheSailOS";
 
     public string Usage => "setupdisk <disk>, for example setupdisk sata0; 'disks' lists them";

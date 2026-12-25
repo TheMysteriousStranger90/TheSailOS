@@ -1,3 +1,4 @@
+using Cosmos.Kernel.System.Sessions;
 using TheSailOS.Core.Shell.Editing;
 
 namespace TheSailOS.Kernel;
@@ -9,6 +10,7 @@ namespace TheSailOS.Kernel;
 internal sealed class ConsoleScreen : ILineScreen
 {
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromMilliseconds(10);
+    private static readonly TimeSpan s_hiddenPollInterval = TimeSpan.FromMilliseconds(100);
 
     private readonly Queue<ConsoleKeyInfo> _typedAhead = new();
 
@@ -22,18 +24,28 @@ internal sealed class ConsoleScreen : ILineScreen
 
     public ConsoleKeyInfo ReadKey()
     {
-        if (_typedAhead.TryDequeue(out ConsoleKeyInfo key))
+        while (!WaitForKey(TimeSpan.FromMinutes(1)))
         {
-            return key;
         }
 
-        // Sleeping leaves the processor to background jobs.
-        while (!Console.KeyAvailable)
+        return _typedAhead.TryDequeue(out ConsoleKeyInfo key) ? key : Console.ReadKey(intercept: true);
+    }
+
+    public bool WaitForKey(TimeSpan timeout)
+    {
+        long end = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (_typedAhead.Count == 0 && !Console.KeyAvailable)
         {
-            Thread.Sleep(s_pollInterval);
+            if (Environment.TickCount64 >= end)
+            {
+                return false;
+            }
+
+            // Sleeping leaves the processor to the others. Nobody types on a console that is not shown.
+            Thread.Sleep(SessionManager.Current?.IsActive ?? true ? s_pollInterval : s_hiddenPollInterval);
         }
 
-        return Console.ReadKey(intercept: true);
+        return true;
     }
 
     /// <summary>Whether Ctrl+C was pressed since the last call. It also discards what was typed before it.</summary>
@@ -62,6 +74,15 @@ internal sealed class ConsoleScreen : ILineScreen
         Console.ForegroundColor = ConsoleColor.White;
         Console.Write(text);
     }
+
+    public void Write(string text, ConsoleColor color)
+    {
+        Console.ForegroundColor = color;
+        Console.Write(text);
+        Console.ForegroundColor = ConsoleColor.White;
+    }
+
+    public void SetCursorVisible(bool isVisible) => Console.CursorVisible = isVisible;
 
     public static void WritePrompt(string text)
     {

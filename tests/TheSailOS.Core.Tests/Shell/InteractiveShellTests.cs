@@ -98,14 +98,50 @@ public sealed class InteractiveShellTests : IDisposable
     public void RunOne_FinishedJob_IsReportedOnce()
     {
         InteractiveShell shell = Create();
-        _screen.Type("echo from the job &\n\n\n");
+        _screen.Type("echo from the job &\n");
         shell.RunOne(_shell.Session!);
         Assert.True(SpinWait.SpinUntil(() => _shell.Session!.Jobs.Jobs[0].IsFinished, TimeSpan.FromSeconds(5)));
+        int waited = 0;
+        _screen.WhenIdle = () =>
+        {
+            if (++waited == 3)
+            {
+                _screen.Type("\n");
+            }
+        };
 
         Assert.Null(shell.RunOne(_shell.Session!));
-        Assert.Null(shell.RunOne(_shell.Session!));
 
-        Assert.Equal("[1] echo from the job\n[1] finished with 0: echo from the job\nfrom the job\n", _shell.Output);
+        Assert.Equal("[1] echo from the job\n", _shell.Output);
+        Assert.Equal("anna ~> echo from the job &\n[1] finished with 0: echo from the job\nfrom the job\nanna ~>", _screen.Text);
+    }
+
+    [Fact]
+    public void RunOne_MessageWhileTyping_AppearsAboveTheLine()
+    {
+        InteractiveShell shell = Create();
+        _screen.Type("echo ab").Press(ConsoleKey.LeftArrow);
+        _screen.WhenIdle = () =>
+        {
+            _shell.Session!.Messages.Enqueue("tea is ready");
+            _screen.WhenIdle = () => _screen.Type("-\n");
+        };
+
+        shell.RunOne(_shell.Session!);
+
+        Assert.Equal("a-b\n", _shell.Output);
+        Assert.Equal("tea is ready\nanna ~> echo a-b", _screen.Text);
+    }
+
+    [Fact]
+    public void RunOne_SessionEndedBySomebodyElse_ReturnsWithoutRunningTheLine()
+    {
+        InteractiveShell shell = Create();
+        _screen.Type("write x.txt");
+        _screen.WhenIdle = () => _shell.Session!.End();
+
+        Assert.Null(shell.RunOne(_shell.Session!));
+        Assert.False(_shell.Session!.IsActive);
     }
 
     private InteractiveShell Create() =>
