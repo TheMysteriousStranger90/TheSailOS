@@ -5,6 +5,7 @@
     <CosmosKernelClass>TheSailOS.Kernel.SailKernel</CosmosKernelClass>
     <!-- IRemovableMedia, which tells a CD from a disk, is marked experimental. -->
     <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +17,8 @@
     <ProjectReference Include="..\TheSailOS.AvaloniaBackend\TheSailOS.AvaloniaBackend.csproj" />
     <ProjectReference Include="..\TheSailOS.Core\TheSailOS.Core.csproj" />
     <ProjectReference Include="..\TheSailOS.Desktop\TheSailOS.Desktop.csproj" />
+    <ProjectReference Include="..\TheSailOS.Kernel.Plugs\TheSailOS.Kernel.Plugs.csproj" />
+    <PlugReference Include="TheSailOS.Kernel.Plugs" />
   </ItemGroup>
 
   <!--

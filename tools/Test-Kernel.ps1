@@ -8,13 +8,13 @@
        The script types commands on the virtual keyboard, compares the exit codes the kernel
        reports on the serial port, saves two screenshots and turns the machine off.
        It also types in the Russian and the Italian keyboard layout.
-    3. In another machine it starts the desktop and uses it with the virtual mouse and keyboard, then
-       a gallery with popups, clipboard, animation and scaling.
+    3. In another machine it uses the desktop with the virtual mouse and keyboard: menu, dock, windows,
+       panels, notifications, lock, and a gallery with popups and the clipboard.
     4. In a third one it sets up an empty disk image, creates two users and checks after a restart
        that passwords stay hidden and that nobody gets around the permissions.
     5. In a fourth one it uses the network against small servers in this script, records the sound card
        into a file and measures it, and works on two consoles.
-    The parts run at the same time, each in its own process and machine.
+    The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
     tools/Test-Kernel.ps1 -Show
@@ -29,10 +29,10 @@ param(
     [ValidateSet('tcg', 'whpx')]
     [string] $Accelerator = 'tcg',
     [int] $TimeoutSeconds = 90,
-    # Runs only a long session on the desktop: constant clicks, typing, scrolling and theme changes.
+    # Runs only a long session on the desktop: windows open, move and close, the menu searches, the colours change.
     [int] $SoakMinutes = 0,
-    # Little memory makes the garbage collector work.
-    [int] $MemoryMB = 1024
+    # Four machines run at once, so not too much for each. Even less makes the garbage collector work.
+    [int] $MemoryMB = 512
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +69,9 @@ function Test-Boot {
     try {
         $seconds = Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process
         'PASS  cosmos run: ready in {0:F1} s' -f $seconds
+        $check = [regex]::Match((Get-Content $log -Raw), 'heap check: (\d+) unclean objects')
+        if ($check.Groups[1].Value -ne '0') { throw "The repair of the collector does not work: '$($check.Value)'. See src/TheSailOS.Kernel.Plugs" }
+        'PASS  the memory of dead objects is given out clean'
     }
     finally {
         # Ends QEMU too: it is a child of this "cosmos run".
@@ -148,7 +151,8 @@ function Save-Screenshot($Qmp, [string] $PngPath) {
 }
 
 # Starts the ISO in its own machine and waits until the kernel is ready and, without a disk, logged in.
-function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()) {
+# The first console shows the desktop, so text is typed on the second one unless another is asked for.
+function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @(), [int] $Console = 2) {
     $log = Join-Path $artifacts "$Name.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -164,17 +168,34 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
         '-L', "`"$qemuHome/share/qemu`"", '-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-m', "${MemoryMB}M"
         '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on", '-device', 'ide-cd,drive=cd,bootindex=0'
         '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive + $Devices)
-    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = 1; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
+    $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = $Console; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
         $machine.Qmp = Connect-Qmp $port
         [void](Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process)
-        if ((Get-Content $log -Raw) -match "$readyPattern, live") { [void](Wait-Event $machine 'the live session') }
+        if ($Console -gt 1) {
+            Show-Console $machine $Console
+            if ((Get-Content $log -Raw) -match "$readyPattern, live") { [void](Wait-Event $machine 'the live session') }
+        }
         $machine
     }
     catch {
         Stop-Machine $machine
         throw
     }
+}
+
+function Show-Console($Machine, [int] $Console) {
+    $Machine.Console = $Console
+    Send-Key $Machine.Qmp 'alt', "f$Console"
+    Start-Sleep -Milliseconds 300
+}
+
+# Waits for a line of the kernel that was not there before the last call.
+function Wait-Line($Machine, [string] $Pattern, [string] $What = $Pattern) {
+    $start = [int] $Machine.Position
+    $seconds = Wait-SerialLog $Machine.Log { param($text) $text.Length -gt $start -and $text.Substring($start) -match $Pattern }.GetNewClosure() $What $Machine.Process
+    $text = Get-Content $Machine.Log -Raw
+    $Machine.Position = $start + [regex]::Match($text.Substring($start), $Pattern).Index + [regex]::Match($text.Substring($start), $Pattern).Length
 }
 
 function Stop-Machine($Machine) {
@@ -318,106 +339,168 @@ function Send-Click($Machine, [int] $X, [int] $Y, [string] $Button = 'left', [in
     }
 }
 
-# Popups, clipboard, layouts, animation and scale on the page that shows what the renderer can do.
-function Test-Gallery($Machine, [scriptblock] $Wait) {
+# Presses the button at one place and lets it go at another.
+function Send-Drag($Machine, [int] $FromX, [int] $FromY, [int] $ToX, [int] $ToY) {
+    Move-Pointer $Machine $FromX $FromY
+    Invoke-Qmp $Machine.Qmp 'input-send-event' @{ events = @(@{ type = 'btn'; data = @{ button = 'left'; down = $true } }) }
+    Start-Sleep -Milliseconds 80
+    Move-Pointer $Machine $ToX $ToY
+    Invoke-Qmp $Machine.Qmp 'input-send-event' @{ events = @(@{ type = 'btn'; data = @{ button = 'left'; down = $false } }) }
+    Start-Sleep -Milliseconds 80
+}
+
+# Opens the menu, searches and presses Enter.
+function Open-FromMenu($Machine, [string] $Search) {
+    Send-Key $Machine.Qmp 'meta_l'
+    Wait-Line $Machine 'desktop menu' 'the menu'
+    Start-Sleep -Milliseconds 400
+    Send-Text $Machine.Qmp "$Search`n"
+}
+
+# The page that shows what the renderer can do: popups, clipboard and layouts.
+function Test-Gallery($Machine) {
     $qmp = $Machine.Qmp
-    Send-Text $qmp "desktop gallery`n"
-    [void](& $Wait '(?s)desktop started in \d+ ms.*desktop started in \d+ ms' 'the gallery')
+    Open-FromMenu $Machine 'rend'
+    Wait-Line $Machine 'active=gallery' 'the gallery'
+    Send-Key $qmp 'alt', 'w'
+    Wait-Line $Machine 'active=gallery placement=Maximized' 'the maximized gallery'
     Start-Sleep -Milliseconds 1500
     Save-Screenshot $qmp (Join-Path $artifacts 'gallery.png')
 
-    Send-Click $Machine 899 333
+    Send-Click $Machine 899 446
     Start-Sleep -Milliseconds 700
     Save-Screenshot $qmp (Join-Path $artifacts 'gallery-list.png')
     Send-Key $qmp 'down'; Send-Key $qmp 'ret'
-    [void](& $Wait 'gallery port=Venezia' 'the choice from the list')
+    Wait-Line $Machine 'gallery port=Venezia' 'the choice from the list'
     Start-Sleep -Milliseconds 500
-    Send-Click $Machine 1005 333
+    Send-Click $Machine 1005 446
     Start-Sleep -Milliseconds 700
     Send-Key $qmp 'ret'
-    [void](& $Wait 'gallery choice=raise' 'the choice from the menu')
+    Wait-Line $Machine 'gallery choice=raise' 'the choice from the menu'
     Start-Sleep -Milliseconds 500
-    Send-Click $Machine 1086 332 -Button right
+    Send-Click $Machine 1086 446 -Button right
     Start-Sleep -Milliseconds 700
-    Send-Click $Machine 1116 356
-    [void](& $Wait 'gallery choice=context' 'the choice from the context menu')
+    Send-Click $Machine 1116 470
+    Wait-Line $Machine 'gallery choice=context' 'the choice from the context menu'
     'PASS  list, menu and context menu open and close'
 
-    Start-Sleep -Milliseconds 500
-    Send-Click $Machine 1005 373
+    Send-Click $Machine 1005 486
     Switch-Layout $Machine 'ru'
     Send-Text $qmp 'gfhec'
-    Start-Sleep -Milliseconds 300
+    # Tab and not a click: on a busy computer QEMU delivers the mouse before keys that were pressed earlier.
+    foreach ($keys in ('ctrl', 'a'), ('ctrl', 'c'), @('tab'), ('ctrl', 'v')) { Send-Key $qmp $keys }
+    Start-Sleep -Milliseconds 500
     Save-Screenshot $qmp (Join-Path $artifacts 'gallery-typed.png')
-    Send-Key $qmp 'ctrl', 'a'; Send-Key $qmp 'ctrl', 'c'
-    Send-Click $Machine 1005 413
-    Send-Key $qmp 'ctrl', 'v'
-    [void](& $Wait 'gallery pasted 5 letters, same=True' 'the text from the clipboard')
+    Wait-Line $Machine 'gallery pasted 5 letters, same=True' 'the text from the clipboard'
     Switch-Layout $Machine 'it'; Switch-Layout $Machine 'en'
     'PASS  Russian text goes through the clipboard'
 
-    Send-Click $Machine 452 32
+    Send-Click $Machine 251 144
     Start-Sleep -Seconds 6
-    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-moving.png')
-    Send-Click $Machine 452 32
-
-    Send-Click $Machine 341 31
-    [void](& $Wait 'gallery scale=125' '125 %')
-    Start-Sleep -Milliseconds 700
-    Send-Click $Machine 426 39
-    [void](& $Wait 'gallery scale=150' '150 %')
-    Start-Sleep -Milliseconds 1000
-    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-150.png')
-    Send-Click $Machine 400 47
-    Start-Sleep -Milliseconds 700
-    Send-Click $Machine 334 39
-    [void](& $Wait 'gallery scale=100' '100 %')
-    'PASS  the scale changes to 150 % and back'
-    Start-Sleep -Milliseconds 700
-    Send-Click $Machine 607 32
-    [void](& $Wait '(?s)exit code 0.*exit code 0' 'the return from the gallery')
-    'PASS  the desktop starts a second time'
+    Send-Click $Machine 251 144
+    Send-Key $qmp 'alt', 'q'
+    Wait-Line $Machine 'active=(?!gallery)' 'the closed gallery'
 }
 
 function Test-Desktop {
-    $machine = Start-Machine 'desktop'
-    $wait = { param($pattern, $what) Wait-SerialLog $machine.Log { param($text) $text -match $pattern }.GetNewClosure() $what $machine.Process }
+    $machine = Start-Machine 'desktop' -Console 1
+    $qmp = $machine.Qmp
     try {
-        Send-Text $machine.Qmp "desktop`n"
-        $seconds = & $wait 'desktop started in \d+ ms' 'the desktop'
-        "PASS  desktop started in {0:F1} s" -f $seconds
+        Wait-Line $machine 'desktop session started' 'the live session'
+        Wait-Line $machine 'desktop started in \d+ ms' 'the desktop'
+        "PASS  the desktop starts by itself: $([regex]::Match((Get-Content $machine.Log -Raw), 'desktop started in \d+ ms').Value)"
         Start-Sleep -Seconds 2
-        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'desktop-start.png')
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-start.png')
 
         # The kernel puts the pointer in the middle of the 1280x800 screen.
         $machine.X = 640; $machine.Y = 400
-        Send-Click $machine 322 154
-        [void](& $wait 'desktop clicks=1 ' 'the first click')
-        Send-Click $machine 322 154
-        [void](& $wait 'desktop clicks=2 ' 'the second click')
-        'PASS  the button reacts to the mouse'
+        Open-FromMenu $machine 'shor'
+        Wait-Line $machine 'windows=1 active=shortcuts placement=Normal' 'the window from the menu'
+        Send-Click $machine 640 738
+        Wait-Line $machine 'windows=2 active=about' 'the window from the dock'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-windows.png')
+        'PASS  windows open from the menu and the dock'
 
-        # Faster than frames are drawn: every press and release has to be kept.
-        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 322 154 -Milliseconds 25 }
-        [void](& $wait 'desktop clicks=12 ' 'ten quick clicks')
+        Send-Drag $machine 322 180 3 400
+        Wait-Line $machine 'active=about placement=Left' 'the window at the left edge'
+        Send-Drag $machine 322 92 600 200
+        Wait-Line $machine 'active=about placement=Normal' 'the window pulled away from the edge'
+        Send-Key $qmp 'alt', 'd'
+        Wait-Line $machine 'placement=Right' 'the window on the right half'
+        Send-Key $qmp 'alt', 'tab'
+        Wait-Line $machine 'active=shortcuts' 'the other window after Alt+Tab'
+        Send-Key $qmp 'alt', '2'
+        Wait-Line $machine 'active=none placement= workspace=2' 'the second virtual desktop'
+        Send-Key $qmp 'alt', '1'
+        Wait-Line $machine 'active=shortcuts placement=Normal workspace=1' 'the first virtual desktop'
+        'PASS  windows move, snap, switch and stay on their virtual desktop'
+
+        # Ten clicks in a second, faster than the windows are drawn: each one shows or hides the window.
+        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 714 738 -Milliseconds 50 }
+        $start = $machine.Position
+        [void](Wait-SerialLog $machine.Log { param($text) [regex]::Matches($text.Substring($start), 'desktop windows=2').Count -ge 10 }.GetNewClosure() 'ten quick clicks' $machine.Process)
         'PASS  no quick click is lost'
 
-        Send-Click $machine 640 202
-        Send-Text $machine.Qmp 'captain nemo'
-        Start-Sleep -Seconds 1
-        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'desktop-typed.png')
+        Send-Click $machine 1066 38
+        Wait-Line $machine 'panel=language'
+        Start-Sleep -Milliseconds 500
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-language.png')
+        Send-Click $machine 1000 168
+        Wait-Line $machine 'language=Russian'
+        Start-Sleep -Milliseconds 800
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-russian.png')
+        Send-Click $machine 1000 124
+        Wait-Line $machine 'language=English'
+        Send-Click $machine 1122 38
+        Wait-Line $machine 'panel=appearance'
+        Start-Sleep -Milliseconds 500
+        Send-Click $machine 1166 148
+        Wait-Line $machine 'night=False'
+        Start-Sleep -Milliseconds 800
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-day.png')
+        Send-Click $machine 1215 248
+        Wait-Line $machine 'scale=125'
+        Start-Sleep -Milliseconds 1000
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-125.png')
+        Send-Click $machine 890 308
+        Wait-Line $machine 'scale=100'
+        Start-Sleep -Milliseconds 800
+        Send-Click $machine 1015 148
+        Wait-Line $machine 'night=True'
+        'PASS  language, colours and scale change at once'
 
-        Send-Click $machine 536 154
-        [void](& $wait 'desktop clicks=12 dark=False' 'the light theme')
-        'PASS  the theme switches'
-        Start-Sleep -Seconds 1
-        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'desktop-light.png')
+        # A text console next to the desktop, and a timer from there.
+        Open-FromMenu $machine 'cons'
+        $machine.Console = 2
+        [void](Wait-Event $machine 'the session on the text console')
+        Invoke-Line $machine 'timer 3s the tea is ready' 0
+        Invoke-Line $machine 'desktop' 0 'the command that leads back to the desktop'
+        Wait-Line $machine 'desktop notification'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-notification.png')
+        'PASS  a timer of the text console reports on the desktop'
 
-        [void](& $wait 'desktop frames=\d+' 'the frame statistics')
-        Send-Click $machine 440 154
-        [void](& $wait 'exit code 0' 'the return to the shell')
-        'PASS  the desktop returns to the shell'
-        Test-Gallery $machine $wait
+        Send-Key $qmp 'alt', 'l'
+        Wait-Line $machine 'desktop locked'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-locked.png')
+        Send-Key $qmp 'alt', 'q'
+        Send-Key $qmp 'ret'
+        Wait-Line $machine 'desktop unlocked'
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=1' 'one window left after the lock'
+        'PASS  the locked desktop ignores its shortcuts'
+
+        Test-Gallery $machine
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])'" }
+
+        Open-FromMenu $machine 'shut'
+        Wait-Line $machine 'desktop asks' 'the question before the shutdown'
+        Start-Sleep -Milliseconds 500
+        Send-Key $qmp 'ret'
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'The desktop did not turn the machine off' }
+        'PASS  the desktop turns the machine off'
         Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | ForEach-Object { "      $($_.Matches[0].Value)" }
     }
     finally {
@@ -492,6 +575,47 @@ function Test-Security {
         Invoke-Line $machine 'setupdisk sata0' 1 'setupdisk on the running system'
         Invoke-Line $machine 'log 40' 0
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-log.png')
+
+        # The login of the desktop on the same accounts.
+        Show-Console $machine 1
+        Wait-Line $machine 'desktop login'
+        Start-Sleep -Milliseconds 500
+        Send-Text $machine.Qmp "captain`twrong again`n"
+        Start-Sleep -Seconds 3
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'security-desktop-login.png')
+        if ((Get-Content $machine.Log -Raw) -match 'desktop session started') { throw 'The desktop accepted a wrong password' }
+        Send-Text $machine.Qmp "$admin`n"
+        Wait-Line $machine 'desktop session started'
+        Start-Sleep -Seconds 1
+        Send-Key $machine.Qmp 'alt', 'l'
+        Wait-Line $machine 'desktop locked'
+        Start-Sleep -Milliseconds 700
+        Send-Text $machine.Qmp "$admin`n"
+        Wait-Line $machine 'desktop unlocked'
+        'PASS  the desktop logs in and unlocks with the password only'
+        Show-Console $machine 2
+        Invoke-Line $machine 'settings desktop.start 0' 0
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    finally { Stop-Machine $machine }
+
+    # Without the desktop the first console is a text console, and "desktop" starts it for the user of the shell.
+    $machine = Start-Machine 'security-4-text' $disk -Console 1
+    try {
+        Start-Sleep -Milliseconds 500
+        Invoke-Line $machine 'captain', $admin started 'login on the first console'
+        Send-Text $machine.Qmp "desktop`n"
+        Wait-Line $machine 'desktop session started'
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 1
+        Open-FromMenu $machine 'log'
+        Wait-Line $machine 'desktop asks'
+        Start-Sleep -Milliseconds 500
+        Send-Key $machine.Qmp 'ret'
+        $result = Wait-Event $machine 'the return to the shell'
+        if ($result -ne 0) { throw "desktop gave '$result'" }
+        Invoke-Line $machine 'whoami' 0 'the shell goes on after the desktop'
         Send-Text $machine.Qmp "shutdown`n"
         if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
     }
@@ -590,11 +714,9 @@ function Test-Services {
         Invoke-Line $machine 'freespace' 0
 
         # Another console with a session of its own; the first one keeps its picture.
-        $machine.Console = 2
-        Send-Key $machine.Qmp 'alt', 'f2'
-        [void](Wait-Event $machine 'the session on the second console')
-        Invoke-Line $machine 'sleep 3; session' 0 'a session on the second console'
-        Invoke-Line $machine 'desktop' 1 'the desktop is refused on the second console'
+        Show-Console $machine 3
+        [void](Wait-Event $machine 'the session on the third console')
+        Invoke-Line $machine 'sleep 3; session' 0 'a session on the third console'
         Send-Text $machine.Qmp "textedit letter`n"
         Start-Sleep -Milliseconds 500
         Send-Text $machine.Qmp "Dear crew,`nahoy"
@@ -608,10 +730,8 @@ function Test-Services {
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services-tetris.png')
         Send-Key $machine.Qmp 'esc'
         if ((Wait-Event $machine 'the end of the game') -ne 0) { throw 'tetris failed' }
-        'PASS  a game on the second console'
-        $machine.Console = 1
-        Send-Key $machine.Qmp 'alt', 'f1'
-        Start-Sleep -Milliseconds 300
+        'PASS  a game on the third console'
+        Show-Console $machine 2
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services.png')
         Invoke-Line $machine 'grep tick ticks' 0 'the scheduled task has run'
         Invoke-Line $machine 'service stop scheduler; service stop network; netshutdown; netstatus' 1 'services stop and the network goes off'
@@ -635,42 +755,59 @@ function Test-Services {
 }
 
 function Test-Soak {
-    $machine = Start-Machine "soak-$Accelerator"
+    $machine = Start-Machine "soak-$Accelerator" -Console 1
+    $qmp = $machine.Qmp
     try {
-        Send-Text $machine.Qmp "desktop`n"
-        [void](Wait-SerialLog $machine.Log { param($text) $text -match 'desktop started' } 'the desktop' $machine.Process)
+        Wait-Line $machine 'desktop started in' 'the desktop'
         Start-Sleep -Seconds 2
         $machine.X = 640; $machine.Y = 400
-        $clicks = 0
+        $menus = 0
         $end = (Get-Date).AddMinutes($SoakMinutes)
 
         for ($round = 1; (Get-Date) -lt $end; $round++) {
-            Send-Click $machine 322 154; $clicks++
-            Send-Click $machine 640 202
-            Send-Text $machine.Qmp 'sail '
-            Move-Pointer $machine 640 (380 + ($round % 4) * 30)
-            foreach ($button in 'wheel-down', 'wheel-down', 'wheel-up') {
-                foreach ($down in $true, $false) {
-                    Invoke-Qmp $machine.Qmp 'input-send-event' @{ events = @(@{ type = 'btn'; data = @{ button = $button; down = $down } }) }
-                }
-                Start-Sleep -Milliseconds 100
-            }
-            if ($round % 5 -eq 0) { Send-Click $machine 536 154 }
+            # Two windows from the dock: open, drag to an edge and away again, switch, close.
+            Send-Click $machine 640 738
+            Send-Click $machine 714 738
+            Send-Key $qmp 'alt', 'w'
+            Send-Key $qmp 'alt', 's'
+            Send-Drag $machine 640 200 3 (300 + ($round % 4) * 40)
+            Send-Drag $machine 200 92 (400 + ($round % 5) * 30) 200
+            Send-Key $qmp 'alt', 'tab'
 
+            Send-Key $qmp 'meta_l'; $menus++
+            Start-Sleep -Milliseconds 300
+            Send-Text $qmp 'rend'
+            Send-Key $qmp 'esc'
+            Send-Key $qmp 'alt', "$(1 + $round % 4)"
+            Send-Key $qmp 'alt', '1'
+            if ($round % 5 -eq 0) {
+                # Day and night draw everything anew.
+                Send-Click $machine 1122 38
+                Start-Sleep -Milliseconds 500
+                Send-Click $machine $(if ($round % 10) { 1166 } else { 1015 }) 148
+                Send-Key $qmp 'esc'
+            }
+
+            Send-Key $qmp 'alt', 'q'
+            Send-Key $qmp 'alt', 'q'
             $log = Get-Content $machine.Log -Raw
             if ($log -cmatch $faultPattern) { throw "Kernel fault after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
+            if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])' after $round rounds. See $($machine.Log)" }
             if ($machine.Process.HasExited) { throw "The virtual machine exited after $round rounds. See $($machine.Log)" }
         }
 
         Start-Sleep -Seconds 6
-        Save-Screenshot $machine.Qmp (Join-Path $artifacts "soak-$Accelerator.png")
+        Save-Screenshot $qmp (Join-Path $artifacts "soak-$Accelerator.png")
         $log = Get-Content $machine.Log -Raw
-        $counted = [int] [regex]::Matches($log, 'desktop clicks=(\d+)')[-1].Groups[1].Value
+        $counted = [regex]::Matches($log, 'desktop menu').Count
         $reports = [regex]::Matches($log, 'desktop frames=(\d+) average=([\d.]+) ms max=([\d.]+) ms memory=(\d+) MiB collections=(\d+)')
         $frames = ($reports | ForEach-Object { [int] $_.Groups[1].Value } | Measure-Object -Sum).Sum
-        "PASS  $SoakMinutes min ($Accelerator, $MemoryMB MB): $round rounds, $frames frames, $counted of $clicks clicks counted"
-        '      first: ' + $reports[0].Value
-        '      last:  ' + $reports[-1].Value
+        if ($counted -ne $menus) { throw "The menu was asked for $menus times and opened $counted times. See $($machine.Log)" }
+        "PASS  $SoakMinutes min ($Accelerator, $MemoryMB MB): $round rounds, $frames frames, the menu opened $counted of $menus times"
+        # The least memory between two collections is what is really in use.
+        $floor = $reports | Group-Object { $_.Groups[5].Value } | ForEach-Object { ($_.Group | ForEach-Object { [int] $_.Groups[4].Value } | Measure-Object -Minimum).Minimum }
+        "      memory after each collection: $($floor -join ', ') MiB"
+        if ($floor.Count -ge 6 -and $floor[-1] -gt 1.2 * $floor[2]) { throw "The memory in use grows from $($floor[2]) to $($floor[-1]) MiB" }
         '      slowest frame: {0} ms, most memory: {1} MiB' -f `
             ($reports | ForEach-Object { [double]::Parse($_.Groups[3].Value, [cultureinfo]::InvariantCulture) } | Measure-Object -Maximum).Maximum,
             ($reports | ForEach-Object { [int] $_.Groups[4].Value } | Measure-Object -Maximum).Maximum
@@ -687,7 +824,10 @@ elseif ($Test -ne 'All') {
     & "Test-$Test"
 }
 else {
-    $jobs = foreach ($name in 'Boot', 'Shell', 'Desktop', 'Security', 'Services') {
+    # Alone, because "cosmos run" lets QEMU reserve 1 GB more than the other machines need.
+    '--- Boot'
+    Test-Boot
+    $jobs = foreach ($name in 'Shell', 'Desktop', 'Security', 'Services') {
         $output = Join-Path $artifacts "test-$name.txt"
         $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $name, '-Accelerator', $Accelerator,
             '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB

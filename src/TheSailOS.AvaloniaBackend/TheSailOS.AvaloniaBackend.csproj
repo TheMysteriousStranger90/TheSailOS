@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TheSailOS.AvaloniaBackend.Tests" />
+    <InternalsVisibleTo Include="TheSailOS.Desktop.Tests" />
   </ItemGroup>
 
 </Project>

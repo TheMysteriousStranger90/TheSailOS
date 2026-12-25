@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.AppearancePanel"
+             x:DataType="vm:AppearancePanelViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="heading" Text="{Binding L.Current.Colours}" />
+    <UniformGrid Rows="1" ColumnSpacing="8">
+      <Button x:Name="NightButton" Classes="sail row" Classes.selected="{Binding Night.IsSelected}" Command="{Binding Night.SelectCommand}">
+        <TextBlock Text="{Binding L.Current.Night}" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Center" />
+      </Button>
+      <Button x:Name="DayButton" Classes="sail row" Classes.selected="{Binding Day.IsSelected}" Command="{Binding Day.SelectCommand}">
+        <TextBlock Text="{Binding L.Current.Day}" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Center" />
+      </Button>
+    </UniformGrid>
+    <TextBlock Classes="heading" Text="{Binding L.Current.Scale}" Margin="0,8,0,0" />
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Button x:Name="SmallerButton" Classes="sail square" Content="−" Command="{Binding ShrinkCommand}" />
+      <TextBlock Grid.Column="1" Text="{Binding ScaleText}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Button x:Name="LargerButton" Grid.Column="2" Classes="sail square" Content="+" Command="{Binding EnlargeCommand}" />
+    </Grid>
+  </StackPanel>
+</UserControl>

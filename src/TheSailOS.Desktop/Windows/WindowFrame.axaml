@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:w="using:TheSailOS.Desktop.Windows"
+             x:Class="TheSailOS.Desktop.Windows.WindowFrame"
+             x:DataType="w:WindowViewModel">
+  <UserControl.Styles>
+    <Style Selector="DockPanel.title">
+      <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Sail.Muted}" />
+    </Style>
+    <Style Selector="DockPanel.title.active">
+      <Setter Property="Background" Value="{DynamicResource Sail.Accent}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Sail.OnAccent}" />
+    </Style>
+    <Style Selector="DockPanel.title Button.sail">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Foreground" Value="{Binding $parent[DockPanel].(TextElement.Foreground)}" />
+    </Style>
+    <Style Selector="DockPanel.title.active Button.sail:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Sail.AccentHover}" />
+    </Style>
+    <Style Selector="Border.grip">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Background="{DynamicResource Sail.Surface}" BoxShadow="{DynamicResource Sail.WindowShadow}">
+    <Panel>
+      <DockPanel>
+        <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Classes="title" Classes.active="{Binding IsActive}">
+          <DockPanel.ContextMenu>
+            <ContextMenu x:Name="TitleMenu" ItemsSource="{Binding OtherDesktops}">
+              <ContextMenu.ItemContainerTheme>
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="w:WorkspaceChoice">
+                  <Setter Property="Header" Value="{Binding Text}" />
+                  <Setter Property="Command" Value="{Binding Command}" />
+                </ControlTheme>
+              </ContextMenu.ItemContainerTheme>
+            </ContextMenu>
+          </DockPanel.ContextMenu>
+          <Button x:Name="CloseButton" DockPanel.Dock="Right" Classes="sail" Command="{Binding CloseCommand}" ToolTip.Tip="{Binding L.Current.Close}">
+            <c:IconView Icon="Close" Width="15" Height="15" />
+          </Button>
+          <Button x:Name="MaximizeButton" DockPanel.Dock="Right" Classes="sail" Command="{Binding ToggleMaximizedCommand}" ToolTip.Tip="{Binding MaximizeText}">
+            <c:IconView Icon="{Binding MaximizeIcon}" Width="15" Height="15" />
+          </Button>
+          <Button x:Name="MinimizeButton" DockPanel.Dock="Right" Classes="sail" Command="{Binding MinimizeCommand}" ToolTip.Tip="{Binding L.Current.Minimize}">
+            <c:IconView Icon="Minimize" Width="15" Height="15" />
+          </Button>
+          <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="16,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ContentControl x:Name="Client" Content="{Binding Content}" ClipToBounds="True"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+
+      <!-- Two dark windows over each other need a line between them. -->
+      <Border BorderBrush="{DynamicResource Sail.Hover}" BorderThickness="1" IsHitTestVisible="False" />
+
+      <!-- The edges for the mouse. They lie over the content, a few units wide. -->
+      <Panel x:Name="Grips">
+        <Border Classes="grip" Tag="{x:Static w:Edges.Left}" Width="5" HorizontalAlignment="Left" Cursor="SizeWestEast" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.Right}" Width="5" HorizontalAlignment="Right" Cursor="SizeWestEast" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.Top}" Height="4" VerticalAlignment="Top" Cursor="SizeNorthSouth" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.Bottom}" Height="5" VerticalAlignment="Bottom" Cursor="SizeNorthSouth" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.TopLeft}" Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="TopLeftCorner" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.TopRight}" Width="10" Height="6" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="TopRightCorner" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.BottomLeft}" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="BottomLeftCorner" />
+        <Border Classes="grip" Tag="{x:Static w:Edges.BottomRight}" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="BottomRightCorner" />
+      </Panel>
+    </Panel>
+  </Border>
+</UserControl>

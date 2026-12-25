@@ -5,6 +5,7 @@ using Avalonia.Controls.Embedding;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Media.Fonts;
 using Avalonia.Platform;
 using Avalonia.Rendering;
 using Avalonia.Rendering.Composition;
@@ -22,6 +23,9 @@ namespace TheSailOS.AvaloniaBackend;
 /// </summary>
 public sealed class SailAvaloniaHost
 {
+    private const string InterFamily = "fonts:Inter#Inter";
+    private const string OwnFonts = "fonts:Sail";
+
     private readonly EventLoop _loop;
     private readonly FrameSurface _surface;
     private readonly IFrameSink _sink;
@@ -73,7 +77,10 @@ public sealed class SailAvaloniaHost
     public PixelBuffer Frame => _surface.Buffer;
 
     /// <summary>Starts <typeparamref name="TApp"/> and shows the view from <paramref name="createView"/>.</summary>
-    public static SailAvaloniaHost Start<TApp>(IFrameSink sink, Func<Control> createView)
+    /// <param name="sink">The display.</param>
+    /// <param name="createView">Called when Avalonia is ready.</param>
+    /// <param name="font">The font of all texts. Characters it does not have come from Inter.</param>
+    public static SailAvaloniaHost Start<TApp>(IFrameSink sink, Func<Control> createView, EmbeddedFont? font = null)
         where TApp : Application, new()
     {
         ArgumentNullException.ThrowIfNull(sink);
@@ -106,11 +113,25 @@ public sealed class SailAvaloniaHost
                     .Bind<KeyGestureFormatInfo>().ToConstant(new KeyGestureFormatInfo(new Dictionary<Key, string>(), meta: "Super"));
                 compositor = new Compositor(null);
             }, "Sail")
-            .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = font is null ? InterFamily : $"{OwnFonts}#{font.Family}",
+                FontFallbacks = [new FontFallback { FontFamily = new FontFamily(InterFamily) }],
+            })
             .WithInterFont()
+            .ConfigureFonts(manager =>
+            {
+                if (font is not null)
+                {
+                    manager.AddFontCollection(new EmbeddedFontCollection(new Uri(OwnFonts), font.Folder));
+                }
+            })
             .SetupWithoutStarting();
 
         var surface = new FrameSurface(new PixelBuffer(sink.Width, sink.Height));
+
+        // For the first fading of the whole screen. Later the kernel may not have so much memory in one piece.
+        BufferPool.Return(new PixelBuffer(sink.Width, sink.Height));
         var topLevel = new TopLevelImpl(compositor!, surface);
         var root = new EmbeddableControlRoot(topLevel);
         var host = new SailAvaloniaHost(loop, surface, sink, root, topLevel, new InputRouter(topLevel, keyboard, new MouseDevice()));
@@ -135,6 +156,9 @@ public sealed class SailAvaloniaHost
         _root.InvalidateVisual();
         Dispatcher.UIThread.MainLoop(token);
     }
+
+    /// <summary>The root of everything on the screen, popups included. For tests.</summary>
+    internal Control View => _root;
 
     /// <summary>Runs until nothing has happened for a moment, or for at most <paramref name="milliseconds"/>. For tests.</summary>
     internal void RunUntilIdle(int milliseconds = 1000)

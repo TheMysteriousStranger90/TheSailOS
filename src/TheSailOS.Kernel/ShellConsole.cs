@@ -1,6 +1,7 @@
 using TheSailOS.Core;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Shell;
+using TheSailOS.Kernel.Graphics;
 
 namespace TheSailOS.Kernel;
 
@@ -12,11 +13,14 @@ internal sealed class ShellConsole
     private readonly ShellTerminal _terminal;
     private readonly LoginFlow _login;
     private readonly InteractiveShell _shell;
+    private readonly DesktopScreen? _desktop;
 
     /// <param name="runtime">The running system.</param>
     /// <param name="number">1 is Alt+F1.</param>
-    public ShellConsole(SystemRuntime runtime, int number)
+    /// <param name="desktop">The desktop, if this console can show it.</param>
+    public ShellConsole(SystemRuntime runtime, int number, DesktopScreen? desktop = null)
     {
+        _desktop = desktop;
         _runtime = runtime;
         _number = number;
 
@@ -34,6 +38,13 @@ internal sealed class ShellConsole
     /// <summary>Does not return.</summary>
     public void Run()
     {
+        if (_desktop is { } desktop && _runtime.System.Settings.StartsDesktop)
+        {
+            // It has its own login and does not end. If it fails, there is still the shell.
+            Guard(() => desktop.Run(session: null));
+            ShowBanner();
+        }
+
         while (true)
         {
             Guard(LogIn);

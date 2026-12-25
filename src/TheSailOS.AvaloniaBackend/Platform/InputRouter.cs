@@ -12,6 +12,10 @@ public sealed class InputRouter
     private readonly IMouseDevice _mouse;
     private Point _position;
     private RawInputModifiers _buttons;
+    private KeyModifiers _modifiers;
+
+    private static readonly (KeyModifiers Modifier, Key Key)[] s_modifierKeys =
+        [(KeyModifiers.Shift, Key.LeftShift), (KeyModifiers.Control, Key.LeftCtrl), (KeyModifiers.Alt, Key.LeftAlt)];
 
     internal InputRouter(TopLevelImpl topLevel, IKeyboardDevice keyboard, IMouseDevice mouse)
     {
@@ -52,6 +56,25 @@ public sealed class InputRouter
         if (_topLevel.InputRoot is { } root)
         {
             Send(new RawMouseWheelEventArgs(_mouse, Timestamp, root, _position, new Vector(0, lines), Combine(modifiers)));
+        }
+    }
+
+    /// <summary>Presses and releases Shift, Control and Alt themselves. Which side of the keyboard they are on is not known.</summary>
+    public void SetModifiers(KeyModifiers modifiers)
+    {
+        if (_topLevel.InputRoot is not { } root)
+        {
+            return;
+        }
+
+        foreach ((KeyModifiers modifier, Key key) in s_modifierKeys)
+        {
+            if (((modifiers ^ _modifiers) & modifier) != 0)
+            {
+                _modifiers ^= modifier;
+                RawKeyEventType type = modifiers.HasFlag(modifier) ? RawKeyEventType.KeyDown : RawKeyEventType.KeyUp;
+                Send(new RawKeyEventArgs(_keyboard, Timestamp, root, type, key, Combine(_modifiers), PhysicalKey.None, null));
+            }
         }
     }
 

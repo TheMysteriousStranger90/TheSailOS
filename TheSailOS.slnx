@@ -3,6 +3,7 @@
     <Project Path="src/TheSailOS.AvaloniaBackend/TheSailOS.AvaloniaBackend.csproj" />
     <Project Path="src/TheSailOS.Core/TheSailOS.Core.csproj" />
     <Project Path="src/TheSailOS.Desktop/TheSailOS.Desktop.csproj" />
+    <Project Path="src/TheSailOS.Kernel.Plugs/TheSailOS.Kernel.Plugs.csproj" />
     <!-- Built by "cosmos build", which also makes the bootable ISO. -->
     <Project Path="src/TheSailOS.Kernel/TheSailOS.Kernel.csproj">
       <Build Project="false" />
@@ -11,5 +12,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/TheSailOS.AvaloniaBackend.Tests/TheSailOS.AvaloniaBackend.Tests.csproj" />
     <Project Path="tests/TheSailOS.Core.Tests/TheSailOS.Core.Tests.csproj" />
+    <Project Path="tests/TheSailOS.Desktop.Tests/TheSailOS.Desktop.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,11 +1,9 @@
-using Cosmos.Kernel.System;
 using TheSailOS.Core;
 using TheSailOS.Core.Shell;
-using TheSailOS.Kernel.Storage;
 
 namespace TheSailOS.Kernel.Commands;
 
-internal sealed class RebootCommand(SailSystem system) : IShellCommand
+internal sealed class RebootCommand(IPowerControl power) : IShellCommand
 {
     public string Name => "reboot";
 
@@ -15,9 +13,7 @@ internal sealed class RebootCommand(SailSystem system) : IShellCommand
 
     public int Execute(CommandContext context)
     {
-        SystemDisk.Close(system);
-        SerialLog.WriteLine("rebooting");
-        Power.Reboot();
+        power.Restart();
         return ExitCode.Success;
     }
 }

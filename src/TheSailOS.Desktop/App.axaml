@@ -1,8 +1,40 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="TheSailOS.Desktop.App"
+             xmlns:a="using:TheSailOS.Desktop.Apps"
+             xmlns:p="using:TheSailOS.Desktop.Panels"
              RequestedThemeVariant="Dark">
+  <!-- The views of the applications and panels. -->
+  <Application.DataTemplates>
+    <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
+    <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>
+    <DataTemplate x:DataType="a:GalleryViewModel"><a:GalleryView /></DataTemplate>
+    <DataTemplate x:DataType="p:NetworkPanelViewModel"><p:NetworkPanel /></DataTemplate>
+    <DataTemplate x:DataType="p:SoundPanelViewModel"><p:SoundPanel /></DataTemplate>
+    <DataTemplate x:DataType="p:LanguagePanelViewModel"><p:LanguagePanel /></DataTemplate>
+    <DataTemplate x:DataType="p:AppearancePanelViewModel"><p:AppearancePanel /></DataTemplate>
+    <DataTemplate x:DataType="p:NotificationsPanelViewModel"><p:NotificationsPanel /></DataTemplate>
+    <DataTemplate x:DataType="p:SessionPanelViewModel"><p:SessionPanel /></DataTemplate>
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://TheSailOS.Desktop/Theme/Colors.axaml" />
+        <ResourceInclude Source="avares://TheSailOS.Desktop/Theme/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- The theme asks for Inter; the host decides on the default font. -->
+      <FontFamily x:Key="ContentControlThemeFontFamily">$Default</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#8E3BA3" RegionColor="#1A1A1E" />
+        <ColorPaletteResources x:Key="Light" Accent="#1363D2" RegionColor="#FFFFFF" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://TheSailOS.Desktop/Theme/Styles.axaml" />
   </Application.Styles>
 </Application>

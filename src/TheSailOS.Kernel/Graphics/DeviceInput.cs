@@ -45,6 +45,7 @@ internal sealed class DeviceInput
         PointerButtons buttons = (MouseManager.LeftButton ? PointerButtons.Left : 0)
             | (MouseManager.RightButton ? PointerButtons.Right : 0)
             | (MouseManager.MiddleButton ? PointerButtons.Middle : 0);
+        _events.SetModifiers(modifiers);
         _events.SetPointer(MouseManager.X, MouseManager.Y, buttons, modifiers);
 
         int scroll = MouseManager.ScrollDelta;

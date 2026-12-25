@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             x:Class="TheSailOS.Desktop.Shell.RootView"
+             x:DataType="vm:RootViewModel">
+  <Panel>
+    <c:Wallpaper />
+    <ContentControl Content="{Binding SignIn}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:SignInViewModel"><vm:SignInView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Content="{Binding Desktop}" IsVisible="{Binding IsDesktopVisible}" IsEnabled="{Binding IsDesktopEnabled}"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:DesktopViewModel"><vm:DesktopView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Content="{Binding Lock}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:LockViewModel"><vm:LockView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Content="{Binding Dialog}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:DialogViewModel"><vm:DialogView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <Border Background="{DynamicResource Sail.Surface}" IsVisible="{Binding Farewell, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Text="{Binding Farewell}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Border>
+  </Panel>
+</UserControl>

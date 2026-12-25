@@ -14,6 +14,7 @@ public sealed class InputBuffer
     private int _x;
     private int _y;
     private PointerButtons _buttons;
+    private KeyModifiers _modifiers;
 
     /// <summary>Reports the state of the mouse. Only changes become events.</summary>
     public void SetPointer(int x, int y, PointerButtons buttons, KeyModifiers modifiers)
@@ -59,6 +60,19 @@ public sealed class InputBuffer
         }
     }
 
+    /// <summary>Reports which of Shift, Control and Alt are held down. Only changes become events.</summary>
+    public void SetModifiers(KeyModifiers modifiers)
+    {
+        lock (_lock)
+        {
+            if (modifiers != _modifiers)
+            {
+                _modifiers = modifiers;
+                _events.Add(new InputEvent(InputEventKind.Modifiers, Environment.TickCount64, modifiers));
+            }
+        }
+    }
+
     public void PressKey(Key key, KeyModifiers modifiers, string? text)
     {
         lock (_lock)
@@ -85,6 +99,9 @@ public sealed class InputBuffer
                     break;
                 case InputEventKind.Scroll:
                     router.Scroll(item.Lines, item.Modifiers);
+                    break;
+                case InputEventKind.Modifiers:
+                    router.SetModifiers(item.Modifiers);
                     break;
                 case InputEventKind.Key:
                     router.PressKey(item.Key, item.Modifiers, item.Text);

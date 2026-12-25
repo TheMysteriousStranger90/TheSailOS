@@ -15,7 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TheSailOS.AvaloniaBackend\TheSailOS.AvaloniaBackend.csproj" />
-    <ProjectReference Include="..\..\src\TheSailOS.Desktop\TheSailOS.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

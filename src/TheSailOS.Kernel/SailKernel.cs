@@ -1,6 +1,8 @@
 using Cosmos.Kernel.System.Sessions;
 using TheSailOS.Core;
+using TheSailOS.Core.Processes;
 using TheSailOS.Kernel.Commands;
+using TheSailOS.Kernel.Graphics;
 using TheSailOS.Kernel.Hardware;
 using TheSailOS.Kernel.Storage;
 using Sys = Cosmos.Kernel.System;
@@ -13,24 +15,33 @@ public sealed class SailKernel : Sys.Kernel
     /// <summary>The desktop runs on the first console too. A stack has no guard at its end, so there is plenty of room.</summary>
     private const int FirstConsoleStackSize = 4 * 1024 * 1024;
 
+    /// <summary>For the services and what usually runs next to them.</summary>
+    private const int SpareThreads = 8;
+
     protected override void BeforeRun()
     {
         ConsoleFont.Install();
         ShellConsole.ShowBanner();
-        SystemRuntime runtime = SystemDisk.Open(new ConsoleWriter(ConsoleColor.Red), CreateRuntime);
+        DesktopScreen? desktop = null;
+        SystemRuntime runtime = SystemDisk.Open(new ConsoleWriter(ConsoleColor.Red), system => CreateRuntime(system, out desktop));
+        ProcessTable.Prepare(SpareThreads);
         runtime.Services.StartAll();
 
-        // tools/Test-Kernel.ps1 waits for this line.
+        // tools/Test-Kernel.ps1 looks for this line.
+        SerialLog.WriteLine($"heap check: {HeapCheck.CountUncleanObjects()} unclean objects");
+
         SailSystem system = runtime.System;
-        SerialLog.WriteLine($"{ProductInfo.Name} {ProductInfo.Version} ready, {(system.IsLive ? "live" : system.NeedsSetup ? "new" : "installed")}");
 
         // The main thread of Cosmos is the idle thread: it gets no time while any other thread works, so with the
         // shell on it a background job would stop the keyboard.
-        new Thread(new ShellConsole(runtime, number: 1).Run, FirstConsoleStackSize).Start();
+        new Thread(new ShellConsole(runtime, number: 1, desktop).Run, FirstConsoleStackSize).Start();
         for (int number = 2; number <= system.Settings.ConsoleCount; number++)
         {
             StartVirtualConsole(runtime, number);
         }
+
+        // tools/Test-Kernel.ps1 waits for this line. Alt+F2 works from here on.
+        SerialLog.WriteLine($"{ProductInfo.Name} {ProductInfo.Version} ready, {(system.IsLive ? "live" : system.NeedsSetup ? "new" : "installed")}");
     }
 
     protected override void Run() => Thread.Sleep(Timeout.Infinite);
@@ -51,17 +62,19 @@ public sealed class SailKernel : Sys.Kernel
         });
     }
 
-    private static SystemRuntime CreateRuntime(SailSystem system)
+    private static SystemRuntime CreateRuntime(SailSystem system, out DesktopScreen desktop)
     {
         var runtime = new SystemRuntime(system, TimeProvider.System, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl());
+        var power = new PowerControl(system);
+        desktop = new DesktopScreen(runtime, power);
         runtime.Commands.Register(new ClearCommand());
         runtime.Commands.Register(new MemoryCommand());
-        runtime.Commands.Register(new DesktopCommand(runtime.Processes));
+        runtime.Commands.Register(new DesktopCommand(desktop));
         runtime.Commands.Register(new DisksCommand(system));
         runtime.Commands.Register(new FreeSpaceCommand(system));
         runtime.Commands.Register(new SetupDiskCommand(system));
-        runtime.Commands.Register(new RebootCommand(system));
-        runtime.Commands.Register(new ShutdownCommand(system));
+        runtime.Commands.Register(new RebootCommand(power));
+        runtime.Commands.Register(new ShutdownCommand(power));
         return runtime;
     }
 }

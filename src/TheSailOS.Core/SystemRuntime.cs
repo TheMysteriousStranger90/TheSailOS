@@ -33,6 +33,7 @@ public sealed class SystemRuntime
         Timers = new TimerTable(clock);
         Sound = new SoundPlayer(sound, system.Settings);
         Network = new NetworkService(network, system.Store, system.Log);
+        Memory = new MemoryService(probe, () => Sound.IsPlaying, GC.Collect);
         Keyboard = new KeyboardService(keyboard, system.Settings);
         Commands = new CommandRegistry();
         Interpreter = new CommandInterpreter(Commands, system.Files, Processes);
@@ -42,6 +43,7 @@ public sealed class SystemRuntime
         Services.Register(_scheduler);
         Services.Register(Network);
         Services.Register(Keyboard);
+        Services.Register(Memory);
         CoreCommands.Register(this);
     }
 
@@ -64,6 +66,8 @@ public sealed class SystemRuntime
     public NetworkService Network { get; }
 
     public KeyboardService Keyboard { get; }
+
+    public MemoryService Memory { get; }
 
     public ServiceManager Services { get; }
 

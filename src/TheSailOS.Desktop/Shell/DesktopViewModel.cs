@@ -1,0 +1,485 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TheSailOS.Core.Notifications;
+using TheSailOS.Core.Preferences;
+using TheSailOS.Core.Shell;
+using TheSailOS.Core.Windowing;
+using TheSailOS.Desktop.Apps;
+using TheSailOS.Desktop.Localization;
+using TheSailOS.Desktop.Panels;
+using TheSailOS.Desktop.Windows;
+
+namespace TheSailOS.Desktop.Shell;
+
+/// <summary>The desktop of one session: windows, dock, menu, panels and notifications.</summary>
+public sealed partial class DesktopViewModel : ObservableObject, IDisposable
+{
+    private const int MaximumToasts = 3;
+    private const long ToastMilliseconds = 6000;
+
+    private readonly DesktopContext _context;
+    private readonly RootViewModel _root;
+    private readonly PreferencesFile _preferencesFile;
+    private DesktopPreferences? _unsaved;
+    private bool _isSaving;
+    private string _loggedState = "";
+
+    public DesktopViewModel(DesktopContext context, ShellSession session, RootViewModel root)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        _context = context;
+        _root = root;
+        Session = session;
+        _preferencesFile = new PreferencesFile(context.Runtime.System.Files);
+        Preferences = _preferencesFile.Load(session, context.DefaultPreferences);
+        context.Apply(Preferences);
+
+        Notifications = new NotificationCenter(context.Runtime.Clock) { IsQuiet = Preferences.IsQuiet };
+        Notifications.Changed += (_, _) => OnPropertyChanged(nameof(UnreadText));
+        Notifications.Shown += ShowToast;
+        Switcher = new WindowSwitcher(Manager);
+        Workspaces = [.. Enumerable.Range(0, WindowManager.WorkspaceCount).Select(number => new WorkspaceViewModel(Manager, number, L))];
+        Manager.Changed += OnWindowsChanged;
+        L.PropertyChanged += OnLanguageChanged;
+        UpdateDock();
+        Refresh();
+        if (context.SignIn.IsLive)
+        {
+            Notifications.Add(context.Texts.LiveNotice);
+        }
+    }
+
+    /// <summary>Raised when <see cref="Windows"/> agrees with the manager again.</summary>
+    public event EventHandler? WindowsChanged;
+
+    public Localizer L => _context.Localizer;
+
+    public ShellSession Session { get; }
+
+    public DesktopPreferences Preferences { get; private set; }
+
+    /// <summary>The view sets the real size of the desktop.</summary>
+    public WindowManager Manager { get; } = new(new WindowBounds(0, 0, 1280, 800));
+
+    public WindowSwitcher Switcher { get; }
+
+    public NotificationCenter Notifications { get; }
+
+    public ObservableCollection<WindowViewModel> Windows { get; } = [];
+
+    public ObservableCollection<DockItemViewModel> Dock { get; } = [];
+
+    public ObservableCollection<ToastViewModel> Toasts { get; } = [];
+
+    public IReadOnlyList<WorkspaceViewModel> Workspaces { get; }
+
+    public IReadOnlyList<string> PinnedApps => Preferences.Dock ?? [.. AppCatalog.All.Where(app => app.IsPinned).Select(app => app.Id)];
+
+    [ObservableProperty]
+    public partial string Time { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Date { get; private set; } = "";
+
+    /// <summary>The keyboard layout, on the button in the corner.</summary>
+    [ObservableProperty]
+    public partial string KeyboardCode { get; private set; } = "";
+
+    /// <summary>The number on the bell, or nothing.</summary>
+    public string? UnreadText => Notifications.UnreadCount switch
+    {
+        0 => null,
+        > 9 => "9+",
+        int count => count.ToString(CultureInfo.InvariantCulture),
+    };
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSomethingOpen))]
+    public partial MenuViewModel? Menu { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSomethingOpen))]
+    public partial PanelViewModel? Panel { get; private set; }
+
+    /// <summary>Whether a click beside the menu or the panel should close it.</summary>
+    public bool IsSomethingOpen => Menu is not null || Panel is not null;
+
+    /// <summary>The windows of Alt+Tab, the chosen one marked; empty when it is not used.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSwitching))]
+    public partial IReadOnlyList<SwitcherItem> SwitcherItems { get; private set; } = [];
+
+    public bool IsSwitching => SwitcherItems.Count > 0;
+
+    public void Dispose()
+    {
+        Panel?.OnClosed();
+        L.PropertyChanged -= OnLanguageChanged;
+        Manager.Changed -= OnWindowsChanged;
+        foreach (WindowViewModel window in Windows)
+        {
+            (window.Content as IDisposable)?.Dispose();
+        }
+    }
+
+    /// <summary>Called twice a second.</summary>
+    public void Refresh()
+    {
+        // The hardware clock as it is; there are no time zones yet.
+        DateTimeOffset now = _context.Runtime.Clock.GetUtcNow();
+        Time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        Date = _context.Texts.FormatDate(now);
+        KeyboardCode = _context.Runtime.Keyboard.Current.Code.ToUpperInvariant();
+
+        while (Session.Messages.TryDequeue(out string? message))
+        {
+            _context.Host.Log("desktop notification");
+            Notifications.Add(message);
+        }
+
+        for (int i = Toasts.Count - 1; i >= 0; i--)
+        {
+            if (Environment.TickCount64 >= Toasts[i].EndsAt)
+            {
+                Toasts.RemoveAt(i);
+            }
+        }
+
+        Panel?.Refresh();
+        foreach (WindowViewModel window in Windows.Where(window => Manager.IsVisible(window.Window)))
+        {
+            (window.Content as IRefreshable)?.Refresh();
+        }
+    }
+
+    /// <summary>Uses new preferences at once and saves them in the background.</summary>
+    public async void Change(DesktopPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+
+        Preferences = preferences;
+        Notifications.IsQuiet = preferences.IsQuiet;
+        _context.Apply(preferences);
+        _context.Host.Log($"desktop language={preferences.Language} night={preferences.IsNight} scale={preferences.Scale}");
+
+        // Only the last state matters, so changes made during a save are written together after it.
+        _unsaved = preferences;
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            while (_unsaved is { } next)
+            {
+                _unsaved = null;
+                await _context.RunAsync("preferences", () =>
+                {
+                    _preferencesFile.Save(Session, next);
+                    return true;
+                });
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            Notifications.Add(TextSet.Format(_context.Texts.PreferencesNotSaved, exception.Message), isImportant: true);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    /// <summary>The dock: opens the application, or shows and hides its windows.</summary>
+    public void ShowApplication(AppDefinition app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        CloseAll();
+        if (!Manager.ShowApplication(app.Id))
+        {
+            Open(app);
+        }
+    }
+
+    public void CloseWindows(AppDefinition app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        foreach (WindowViewModel window in Windows.Where(window => window.App == app).ToArray())
+        {
+            Manager.Close(window.Window);
+        }
+    }
+
+    public void TogglePinned(AppDefinition app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        Change(Preferences with
+        {
+            Dock = PinnedApps.Contains(app.Id) ? [.. PinnedApps.Where(id => id != app.Id)] : [.. PinnedApps, app.Id],
+        });
+        UpdateDock();
+    }
+
+    [RelayCommand]
+    public void ToggleMenu()
+    {
+        bool isOpen = Menu is not null;
+        CloseAll();
+        if (!isOpen)
+        {
+            Menu = CreateMenu();
+            _context.Host.Log("desktop menu");
+        }
+    }
+
+    /// <summary>Opens the panel of a button in the corner, or closes it if it is open.</summary>
+    [RelayCommand]
+    public void TogglePanel(string id)
+    {
+        bool isOpen = Panel?.Id == id;
+        CloseAll();
+        if (!isOpen)
+        {
+            Panel = id switch
+            {
+                "network" => new NetworkPanelViewModel(_context, _root),
+                "sound" => new SoundPanelViewModel(_context),
+                "language" => new LanguagePanelViewModel(_context, this),
+                "appearance" => new AppearancePanelViewModel(_context, this),
+                "notifications" => new NotificationsPanelViewModel(_context, this),
+                _ => new SessionPanelViewModel(_context, this),
+            };
+            Panel.Refresh();
+            if (id == "notifications")
+            {
+                Toasts.Clear();
+            }
+
+            _context.Host.Log($"desktop panel={Panel.Id}");
+        }
+    }
+
+    /// <summary>Closes the menu and the panel.</summary>
+    [RelayCommand]
+    public void CloseAll()
+    {
+        Menu = null;
+        PanelViewModel? panel = Panel;
+        Panel = null;
+        panel?.OnClosed();
+    }
+
+    /// <summary>Alt+Tab, and the key above Tab for the other direction.</summary>
+    public void SwitchWindow(int step)
+    {
+        CloseAll();
+        Switcher.Move(step);
+        UpdateSwitcher();
+    }
+
+    /// <summary>Alt was let go.</summary>
+    public void AcceptSwitch()
+    {
+        if (Switcher.IsOpen)
+        {
+            Switcher.Accept();
+            UpdateSwitcher();
+        }
+    }
+
+    public void CancelSwitch()
+    {
+        Switcher.Cancel();
+        UpdateSwitcher();
+    }
+
+    public void Lock()
+    {
+        CloseAll();
+        CancelSwitch();
+        _root.LockNow();
+    }
+
+    public void ShowTextConsole()
+    {
+        CloseAll();
+        _context.Host.ShowTextConsole();
+    }
+
+    public async Task LogOutAsync()
+    {
+        CloseAll();
+        if (await _root.AskAsync(_context.Texts.LogOutQuestion, Windows.Count > 0 ? _context.Texts.WindowsWillClose : "", _context.Texts.LogOut))
+        {
+            _root.SignOut();
+        }
+    }
+
+    public async Task TurnOffAsync(bool isRestart)
+    {
+        CloseAll();
+        TextSet texts = _context.Texts;
+        if (await _root.AskAsync(
+            isRestart ? texts.RestartQuestion : texts.ShutDownQuestion,
+            Windows.Count > 0 ? texts.WindowsWillClose : "",
+            isRestart ? texts.Restart : texts.ShutDown))
+        {
+            await _root.TurnOffAsync(isRestart);
+        }
+    }
+
+    private void Open(AppDefinition app)
+    {
+        object content;
+        try
+        {
+            content = app.Create(_context, Session.UserName);
+        }
+#pragma warning disable CA1031 // An application that does not start must not take the desktop with it.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            _context.Host.Log($"desktop {app.Id} failed: {exception.GetType().Name}");
+            Notifications.Add(TextSet.Format(_context.Texts.AppFailed, app.Title(_context.Texts), exception.Message), isImportant: true);
+            return;
+        }
+
+        // The view model has to exist before the manager reports the window.
+        Manager.Changed -= OnWindowsChanged;
+        ManagedWindow window = Manager.Open(app.Id, app.Width, app.Height);
+        Manager.Changed += OnWindowsChanged;
+        Windows.Add(new WindowViewModel(Manager, window, app, content, L));
+        OnWindowsChanged(this, EventArgs.Empty);
+    }
+
+    private MenuViewModel CreateMenu()
+    {
+        TextSet texts = _context.Texts;
+        TextSet[] all = [.. Enum.GetValues<InterfaceLanguage>().Select(TextSet.For)];
+        var actions = new List<MenuEntry>
+        {
+            Create("lock", "Lock", static set => set.Lock, Lock),
+            Create("logout", "Leave", static set => set.LogOut, () => _ = LogOutAsync()),
+            Create("restart", "Restart", static set => set.Restart, () => _ = TurnOffAsync(isRestart: true)),
+            Create("shutdown", "Power", static set => set.ShutDown, () => _ = TurnOffAsync(isRestart: false)),
+            CreatePanel("network", "Network", static set => set.Network),
+            CreatePanel("sound", "Sound", static set => set.Sound),
+            CreatePanel("language", "Keyboard", static set => set.Language),
+            CreatePanel("appearance", "Moon", static set => set.Appearance),
+            CreatePanel("notifications", "Bell", static set => set.Notifications),
+        };
+        if (_context.Host.HasTextConsole)
+        {
+            actions.Add(Create("console", "Console", static set => set.TextConsole, ShowTextConsole));
+        }
+
+        return new MenuViewModel(
+            [
+                .. AppCatalog.All.Select(app => new MenuEntry(
+                    app.Id, app.Icon, app.Title(texts), app.Description(texts), [.. all.Select(app.Title), app.Id], () => ShowApplication(app))),
+            ],
+            actions,
+            L);
+
+        MenuEntry Create(string id, string icon, Func<TextSet, string> title, Action run) =>
+            new(id, icon, title(texts), texts.Action, [.. all.Select(title), id], run);
+
+        MenuEntry CreatePanel(string id, string icon, Func<TextSet, string> title) => Create(id, icon, title, () => TogglePanel(id));
+    }
+
+    private void ShowToast(Notification notification)
+    {
+        // The list of notifications shows it already.
+        if (Panel is NotificationsPanelViewModel)
+        {
+            return;
+        }
+
+        if (Toasts.Count == MaximumToasts)
+        {
+            Toasts.RemoveAt(0);
+        }
+
+        Toasts.Add(new ToastViewModel(
+            notification, Environment.TickCount64 + ToastMilliseconds, toast => Toasts.Remove(toast), () => TogglePanel("notifications")));
+    }
+
+    private void OnWindowsChanged(object? sender, EventArgs args)
+    {
+        for (int i = Windows.Count - 1; i >= 0; i--)
+        {
+            WindowViewModel window = Windows[i];
+            if (Manager.Windows.Contains(window.Window))
+            {
+                window.Refresh();
+            }
+            else
+            {
+                Windows.RemoveAt(i);
+                (window.Content as IDisposable)?.Dispose();
+            }
+        }
+
+        foreach (WorkspaceViewModel workspace in Workspaces)
+        {
+            workspace.Refresh();
+        }
+
+        UpdateDock();
+        LogWindows();
+        WindowsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs change)
+    {
+        Refresh();
+        OnWindowsChanged(sender, EventArgs.Empty);
+    }
+
+    /// <summary>The kept applications first, then the others that are open.</summary>
+    private void UpdateDock()
+    {
+        AppDefinition[] apps =
+        [
+            .. PinnedApps.Select(AppCatalog.Find).OfType<AppDefinition>(),
+            .. Windows.Select(window => window.App).Where(app => !PinnedApps.Contains(app.Id)).Distinct(),
+        ];
+        if (!Dock.Select(item => item.App).SequenceEqual(apps))
+        {
+            Dock.Clear();
+            foreach (AppDefinition app in apps)
+            {
+                Dock.Add(new DockItemViewModel(this, app, L));
+            }
+        }
+
+        foreach (DockItemViewModel item in Dock)
+        {
+            item.Refresh();
+        }
+    }
+
+    private void UpdateSwitcher() => SwitcherItems =
+    [
+        .. Switcher.Choices.Select(choice => Windows.First(window => window.Window == choice))
+            .Select(window => new SwitcherItem(window.Icon, window.Title, window.Window == Switcher.Selected)),
+    ];
+
+    /// <summary>One line for each new state, not for each step of a movement. tools/Test-Kernel.ps1 waits for them.</summary>
+    private void LogWindows()
+    {
+        ManagedWindow? active = Manager.Active;
+        string state = $"desktop windows={Windows.Count} active={active?.AppId ?? "none"} placement={active?.Placement} workspace={Manager.CurrentWorkspace + 1}";
+        if (state != _loggedState)
+        {
+            _loggedState = state;
+            _context.Host.Log(state);
+        }
+    }
+}

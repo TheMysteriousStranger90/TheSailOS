@@ -26,7 +26,7 @@ public sealed class UdpClientCommand : IShellCommand
 
         IPAddress address = HostName.Resolve(options.Operands[0]);
         byte[] message = Encoding.UTF8.GetBytes(string.Join(' ', options.Operands.Skip(2)));
-        using var client = new UdpClient(LocalPort.Take());
+        using var client = LocalPort.Open();
         client.Send(message, message.Length, new IPEndPoint(address, port));
 
         bool isAnswered = false;

@@ -8,6 +8,7 @@
   <ItemGroup Label="Cosmos kernel">
     <PackageVersion Include="Cosmos.Kernel" Version="$(CosmosVersion)" />
     <PackageVersion Include="Cosmos.Kernel.System" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.API" Version="$(CosmosVersion)" />
   </ItemGroup>
 
   <!-- Referenced implicitly by Cosmos.Sdk, which needs the versions here under central management. -->

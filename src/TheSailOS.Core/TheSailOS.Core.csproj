@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TheSailOS.Core.Tests" />
+    <InternalsVisibleTo Include="TheSailOS.Desktop.Tests" />
   </ItemGroup>
 
 </Project>

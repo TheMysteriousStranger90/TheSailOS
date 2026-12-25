@@ -109,6 +109,24 @@ internal sealed class FlatPath
         return left <= right ? (left, right) : null;
     }
 
+    /// <summary>The area, negative if the contours turn the other way. Holes count against it.</summary>
+    public double GetSignedArea()
+    {
+        double area = 0;
+        foreach (Contour contour in _contours)
+        {
+            ReadOnlySpan<Point> points = PointsOf(contour);
+            Point previous = points[^1];
+            foreach (Point point in points)
+            {
+                area += ((previous.X * point.Y) - (point.X * previous.Y)) / 2;
+                previous = point;
+            }
+        }
+
+        return area;
+    }
+
     public Rect GetBounds()
     {
         if (_points.Count == 0)

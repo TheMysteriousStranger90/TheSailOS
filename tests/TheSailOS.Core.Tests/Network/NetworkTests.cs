@@ -82,9 +82,9 @@ public sealed class NetworkTests : IDisposable
     {
         int port = FreePort();
         _shell.Execute($"udpserver -n 1 {port} &");
-        Thread.Sleep(300);
 
-        Assert.Equal(ExitCode.Success, _shell.Execute($"udpclient 127.0.0.1 {port} ahoy"));
+        int exitCode = ConnectWithRetries($"udpclient 127.0.0.1 {port} ahoy");
+        Assert.True(exitCode == ExitCode.Success, $"{exitCode}: {_shell.Error}");
         Assert.Equal("127.0.0.1: ahoy\n", _shell.Output);
         _shell.Execute("wait");
         Assert.Contains("127.0.0.1: ahoy\n", _shell.Output, StringComparison.Ordinal);

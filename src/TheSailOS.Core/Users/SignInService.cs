@@ -1,0 +1,136 @@
+using TheSailOS.Core.Logging;
+using TheSailOS.Core.Security;
+using TheSailOS.Core.Shell;
+
+namespace TheSailOS.Core.Users;
+
+/// <summary>
+/// The ways to a session, used by the login of the console and by the one of the desktop. Hashing a password
+/// takes a while on purpose, so the desktop calls the methods with passwords on another thread.
+/// </summary>
+public sealed class SignInService(SailSystem system)
+{
+    private const string LiveUser = "live";
+
+    public bool IsLive => system.IsLive;
+
+    /// <summary>Nobody can log in yet: the first administrator has to be created.</summary>
+    public bool NeedsFirstUser => !system.IsLive && system.NeedsSetup;
+
+    /// <summary>A session on a live system, which has no passwords.</summary>
+    public ShellSession StartLiveSession()
+    {
+        if (!system.IsLive)
+        {
+            throw new InvalidOperationException("Only a live system logs in without a password.");
+        }
+
+        lock (system.Store.SyncRoot)
+        {
+            if (system.Users.Find(LiveUser) is null)
+            {
+                // This is not a hash, so no password fits.
+                system.Users.Add(new UserAccount
+                {
+                    Name = LiveUser,
+                    PasswordHash = "-",
+                    Groups = [Identity.UsersGroup, Identity.AdministratorsGroup],
+                    PasswordChanged = DateTimeOffset.UnixEpoch,
+                });
+            }
+        }
+
+        return Start(LiveUser);
+    }
+
+    /// <summary>Checks a password.</summary>
+    /// <returns>The session if there is nothing left to do, and what happened.</returns>
+    public (ShellSession? Session, LoginResult Result) SignIn(string name, string password)
+    {
+        LoginResult result = system.Authenticator.Login(name, password);
+        return (result.Status == LoginStatus.Success ? Start(result.Account!.Name) : null, result);
+    }
+
+    /// <summary>Replaces a password that has to be changed and starts the session.</summary>
+    /// <param name="account">The account <see cref="SignIn"/> has just returned: its owner knows the old password.</param>
+    /// <param name="password">The new password.</param>
+    /// <param name="repeated">The new password again.</param>
+    public (ShellSession? Session, AccountProblem? Problem) ChangePassword(UserAccount account, string password, string repeated)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (FindProblem(account, password) is { } problem)
+        {
+            return (null, problem);
+        }
+
+        if (password != repeated)
+        {
+            return (null, AccountProblem.PasswordsDiffer);
+        }
+
+        SetPassword(account.Name, password);
+        return (Start(account.Name), null);
+    }
+
+    public (ShellSession? Session, AccountProblem? Problem) CreateFirstUser(string name, string password, string repeated)
+    {
+        AccountProblem? problem = UserNames.Check(name)
+            ?? system.PasswordPolicy.Check(name, password)
+            ?? (password == repeated ? null : AccountProblem.PasswordsDiffer);
+        if (problem is not null)
+        {
+            return (null, problem);
+        }
+
+        CreateFirstUser(name, password);
+        return (Start(name), null);
+    }
+
+    /// <summary>Whether the password belongs to the user of a locked session.</summary>
+    public LoginResult Unlock(ShellSession session, string password)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return system.Authenticator.Login(session.UserName, password);
+    }
+
+    /// <summary>Whether an administrator allows something that the user of a session may not do.</summary>
+    /// <returns>The result of the login; <see cref="LoginStatus.Rejected"/> also if the account is no administrator.</returns>
+    public LoginResult Approve(ShellSession session, string name, string password, string action)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        LoginResult result = system.Authenticator.Login(name, password);
+        if (result.Status != LoginStatus.Success)
+        {
+            return result;
+        }
+
+        if (!result.Account!.Identity.IsAdministrator)
+        {
+            return new LoginResult(LoginStatus.Rejected);
+        }
+
+        system.Log.Write(EventLevel.Info, result.Account.Name, $"Allowed {session.UserName}: {action}");
+        return result;
+    }
+
+    internal AccountProblem? FindProblem(UserAccount account, string password) =>
+        PasswordHasher.Verify(password, account.PasswordHash) ? AccountProblem.PasswordUnchanged : system.PasswordPolicy.Check(account.Name, password);
+
+    internal void SetPassword(string name, string password)
+    {
+        system.Users.SetPassword(name, password);
+        system.Log.Write(EventLevel.Info, name, "Password changed");
+    }
+
+    internal void CreateFirstUser(string name, string password)
+    {
+        system.Users.CreateFirstAdministrator(name, password);
+        system.Log.Write(EventLevel.Info, name, "First administrator created");
+    }
+
+    internal ShellSession Start(string name)
+    {
+        system.Log.Write(EventLevel.Info, name, "Session started");
+        return new ShellSession(system.Users, name);
+    }
+}

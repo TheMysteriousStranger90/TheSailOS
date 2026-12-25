@@ -1,13 +1,13 @@
 namespace TheSailOS.Core.Processes;
 
-/// <summary>Everything that runs. Each process is a thread of the kernel.</summary>
+/// <summary>Everything that runs. Each process has a thread of the kernel for itself.</summary>
 public sealed class ProcessTable(ISystemProbe probe, TimeProvider clock)
 {
-    /// <summary>A stack of the kernel has no guard at its end, so there is more room than the usual 256 KiB.</summary>
-    private const int StackSize = 1024 * 1024;
-
     /// <summary>Cosmos has room for 256 threads, its own included.</summary>
     private const int MaximumProcesses = 100;
+
+    /// <summary>What has to be left for a new thread. Cosmos stops the machine if it cannot get a stack.</summary>
+    private const long MinimumFreeMemory = 16 * 1024 * 1024;
 
     private readonly Lock _lock = new();
     private readonly SortedDictionary<int, SailProcess> _processes = [];
@@ -26,15 +26,19 @@ public sealed class ProcessTable(ISystemProbe probe, TimeProvider clock)
         }
     }
 
-    /// <summary>Starts a process on a new thread.</summary>
+    /// <summary>Starts threads in advance, at a time when there is enough memory for them.</summary>
+    public static void Prepare(int threads) => WorkerThreads.Prepare(threads);
+
+    /// <summary>Starts a process on a thread of its own.</summary>
     /// <param name="name">Its name, visible to everybody.</param>
     /// <param name="owner">The user it belongs to.</param>
     /// <param name="kind">What it is.</param>
     /// <param name="body">What it does. It should look at <see cref="SailProcess.IsCancelled"/> regularly.</param>
     public SailProcess Start(string name, string owner, ProcessKind kind, Action<SailProcess> body)
     {
+        EnsureMemory();
         SailProcess process = Add(name, owner, kind, onCancel: null);
-        new Thread(() => Run(process, body), StackSize) { IsBackground = true }.Start();
+        WorkerThreads.Run(() => Run(process, body));
         return process;
     }
 
@@ -51,6 +55,20 @@ public sealed class ProcessTable(ISystemProbe probe, TimeProvider clock)
         if (process.Failure is { } failure)
         {
             throw new InvalidOperationException(failure.Message, failure);
+        }
+    }
+
+    private void EnsureMemory()
+    {
+        if (WorkerThreads.HasIdle || probe.FreeMemory >= MinimumFreeMemory)
+        {
+            return;
+        }
+
+        GC.Collect();
+        if (probe.FreeMemory < MinimumFreeMemory)
+        {
+            throw new InvalidOperationException("There is not enough memory for another process.");
         }
     }
 

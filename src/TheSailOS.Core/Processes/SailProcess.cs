@@ -8,6 +8,7 @@ public sealed class SailProcess
     private volatile bool _isCancelled;
     private volatile bool _isFinished;
     private uint _threadId;
+    private TimeSpan _startTime;
     private TimeSpan _finalTime;
 
     internal SailProcess(int id, string name, string owner, ProcessKind kind, DateTimeOffset started, ISystemProbe probe, Action? onCancel)
@@ -40,7 +41,7 @@ public sealed class SailProcess
     /// <summary>What ended the process if it was an unexpected exception.</summary>
     public Exception? Failure { get; private set; }
 
-    public TimeSpan ProcessorTime => _isFinished ? _finalTime : _probe.GetProcessorTime(_threadId) ?? TimeSpan.Zero;
+    public TimeSpan ProcessorTime => _isFinished ? _finalTime : GetThreadTime() - _startTime;
 
     public void Cancel()
     {
@@ -66,7 +67,9 @@ public sealed class SailProcess
     /// <summary>Runs the body on the thread of the process.</summary>
     internal void Run(Action<SailProcess> body)
     {
+        // The thread may have worked for other processes before.
         _threadId = _probe.CurrentThreadId;
+        _startTime = GetThreadTime();
         try
         {
             body(this);
@@ -83,8 +86,10 @@ public sealed class SailProcess
         }
         finally
         {
-            _finalTime = _probe.GetProcessorTime(_threadId) ?? TimeSpan.Zero;
+            _finalTime = GetThreadTime() - _startTime;
             _isFinished = true;
         }
     }
+
+    private TimeSpan GetThreadTime() => _probe.GetProcessorTime(_threadId) ?? _startTime;
 }

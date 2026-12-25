@@ -41,6 +41,9 @@ public sealed class SystemSettings
         new("sound.volume", 60, 0, 100, "Loudness in percent; the command 'volume' changes it too"),
         new("console.count", 3, 1, 6, "Consoles to log in at, Alt+F1 and so on; takes effect at the next start"),
         new("keyboard.layout", 0, 0, KeyboardLayouts.All.Count - 1, "Keyboard after a start: 0 English, 1 Russian, 2 Italian"),
+        new("desktop.start", 1, 0, 1, "1 starts the desktop on the first console, 0 the shell; takes effect at the next start"),
+        new("desktop.language", 0, 0, 2, "Language of the login screen and of new users: 0 English, 1 Russian, 2 Italian"),
+        new("desktop.lock-minutes", 10, 0, 240, "Minutes without input after which the desktop locks itself, 0 for never"),
     ];
 
     public int MinimumPasswordLength => this["password.min-length"];
@@ -56,6 +59,9 @@ public sealed class SystemSettings
     public int LogFiles => this["log.files"];
 
     public int ConsoleCount => this["console.count"];
+
+    /// <summary>Whether the first console shows the desktop after a start.</summary>
+    public bool StartsDesktop => this["desktop.start"] == 1;
 
     public int this[string name]
     {

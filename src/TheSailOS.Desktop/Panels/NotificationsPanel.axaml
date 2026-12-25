@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.NotificationsPanel"
+             x:DataType="vm:NotificationsPanelViewModel">
+  <StackPanel Spacing="10">
+    <TextBlock Classes="heading" Text="{Binding L.Current.Notifications}" />
+    <ToggleSwitch x:Name="QuietSwitch" IsChecked="{Binding IsQuiet}" OnContent="{Binding L.Current.Quiet}" OffContent="{Binding L.Current.Quiet}" />
+    <TextBlock Classes="muted" Text="{Binding L.Current.NoNotifications}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+    <ScrollViewer MaxHeight="300" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:NotificationItem">
+            <Border Background="{DynamicResource Sail.Raised}" CornerRadius="4" Margin="0,0,0,8" Padding="12,8,6,8">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="sail" Width="28" Height="28" VerticalAlignment="Top" Command="{Binding RemoveCommand}">
+                  <c:IconView Icon="Close" Width="14" Height="14" />
+                </Button>
+                <StackPanel>
+                  <TextBlock Classes="muted" Text="{Binding Time}" FontSize="12" />
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Button x:Name="ClearButton" Classes="sail text quiet" HorizontalAlignment="Left" Content="{Binding L.Current.ClearAll}" Command="{Binding ClearAllCommand}" IsVisible="{Binding !IsEmpty}" />
+  </StackPanel>
+</UserControl>

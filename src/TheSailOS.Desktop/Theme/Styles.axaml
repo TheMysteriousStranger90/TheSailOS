@@ -1,0 +1,104 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:TheSailOS.Desktop.Controls">
+
+  <Style Selector="c|IconView">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+  </Style>
+
+  <!-- Plain buttons: only a background that reacts. The shapes come from the classes. -->
+  <Style Selector="Button.sail">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Text}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter x:Name="Inner" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.sail:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <Style Selector="Button.sail:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="Button.sail:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Sail.Highlight}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <Style Selector="Button.primary.sail">
+    <Setter Property="Background" Value="{DynamicResource Sail.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.OnAccent}" />
+  </Style>
+  <Style Selector="Button.primary.sail:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.AccentHover}" />
+  </Style>
+
+  <!-- The square buttons in the corner. -->
+  <Style Selector="Button.square">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <!-- A button with text, in dialogs and panels. -->
+  <Style Selector="Button.text">
+    <Setter Property="Padding" Value="18,0" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinWidth" Value="96" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.text.quiet">
+    <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+  </Style>
+  <Style Selector="Button.text.quiet:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <!-- A line in a list: icon and text from the left. -->
+  <Style Selector="Button.row">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.row.selected">
+    <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
+  </Style>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource Sail.Panel}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Sail.PanelShadow}" />
+    <Setter Property="Padding" Value="18" />
+  </Style>
+
+  <Style Selector="TextBox.field">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+</Styles>

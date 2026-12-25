@@ -1,0 +1,102 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using TheSailOS.Core.Windowing;
+
+namespace TheSailOS.Desktop.Windows;
+
+/// <summary>A window with its title bar. It only passes the mouse on; <see cref="WindowManager"/> decides what happens.</summary>
+public sealed partial class WindowFrame : UserControl
+{
+    public WindowFrame()
+    {
+        InitializeComponent();
+
+        // Before the content gets the click, so that a click into any part of a window brings it to the front.
+        AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
+        TitleBar.PointerPressed += OnTitlePressed;
+        TitleBar.DoubleTapped += (_, _) => ViewModel?.ToggleMaximizedCommand.Execute(null);
+        Follow(TitleBar);
+        foreach (Control grip in Grips.Children)
+        {
+            grip.PointerPressed += OnGripPressed;
+            Follow(grip);
+        }
+    }
+
+    private WindowViewModel? ViewModel => DataContext as WindowViewModel;
+
+    /// <summary>Gives the keys to the content, to the first control there that takes them.</summary>
+    public void FocusContent()
+    {
+        if (IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        InputElement? target = Client.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(element => element is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+        if (target is not null)
+        {
+            target.Focus();
+        }
+        else
+        {
+            Focusable = true;
+            Focus();
+        }
+    }
+
+    private void Follow(Control control)
+    {
+        control.PointerMoved += (_, args) =>
+        {
+            if (args.Pointer.Captured == control && ViewModel is { } window)
+            {
+                (int x, int y) = GetPosition(args);
+                window.Manager.Continue(x, y);
+            }
+        };
+        control.PointerReleased += (_, _) => ViewModel?.Manager.EndOperation();
+        control.PointerCaptureLost += (_, args) =>
+        {
+            // The text in the title loses the mouse too, namely to the title bar.
+            if (args.Source == control)
+            {
+                ViewModel?.Manager.EndOperation();
+            }
+        };
+    }
+
+    private void OnAnyPress(object? sender, PointerPressedEventArgs args) => ViewModel?.Manager.Activate(ViewModel.Window);
+
+    private void OnTitlePressed(object? sender, PointerPressedEventArgs args)
+    {
+        if (ViewModel is { } window && args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            (int x, int y) = GetPosition(args);
+            window.Manager.BeginMove(window.Window, x, y);
+            args.Pointer.Capture(TitleBar);
+        }
+    }
+
+    private void OnGripPressed(object? sender, PointerPressedEventArgs args)
+    {
+        if (ViewModel is { } window && sender is Control { Tag: WindowEdges edges } grip && args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            (int x, int y) = GetPosition(args);
+            window.Manager.BeginResize(window.Window, edges, x, y);
+            args.Pointer.Capture(grip);
+            args.Handled = true;
+        }
+    }
+
+    /// <summary>On the desktop, not in the window, which moves itself.</summary>
+    private (int X, int Y) GetPosition(PointerEventArgs args)
+    {
+        Point point = args.GetPosition(Parent as Visual);
+        return ((int)Math.Round(point.X), (int)Math.Round(point.Y));
+    }
+}

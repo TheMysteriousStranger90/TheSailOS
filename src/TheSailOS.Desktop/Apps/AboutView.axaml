@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:TheSailOS.Desktop.Apps"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             x:Class="TheSailOS.Desktop.Apps.AboutView"
+             x:DataType="a:AboutViewModel">
+  <UserControl.Styles>
+    <Style Selector="Grid > TextBlock">
+      <Setter Property="Margin" Value="0,6,24,6" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="28,24" Spacing="20">
+      <StackPanel Orientation="Horizontal" Spacing="18">
+        <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Sail.Accent}">
+          <c:IconView Icon="Sail" Width="32" Height="32" TextElement.Foreground="{DynamicResource Sail.OnAccent}" />
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="TheSailOS" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="{Binding Version}" />
+        </StackPanel>
+      </StackPanel>
+
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+        <TextBlock Classes="muted" Text="{Binding L.Current.User}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,6">
+          <TextBlock Text="{Binding User}" FontSize="15" />
+          <TextBlock Classes="muted" Text="{Binding L.Current.Administrator}" FontSize="15" IsVisible="{Binding IsAdministrator}" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Classes="muted" Text="{Binding L.Current.Storage}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding L.Current.StorageMemory}" IsVisible="{Binding IsLive}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding L.Current.StorageDisk}" IsVisible="{Binding !IsLive}" />
+        <TextBlock Grid.Row="2" Classes="muted" Text="{Binding L.Current.Processors}" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Processors}" />
+        <TextBlock Grid.Row="3" Classes="muted" Text="{Binding L.Current.Uptime}" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Uptime}" />
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

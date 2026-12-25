@@ -15,27 +15,31 @@ public sealed class PasswordPolicy(SystemSettings settings)
     ];
 
     /// <returns>What is wrong with the password, or <see langword="null"/>.</returns>
-    public string? FindProblem(string userName, string password)
+    public string? FindProblem(string userName, string password) =>
+        Check(userName, password) is { } problem ? AccountProblemText.Describe(problem, settings.MinimumPasswordLength) : null;
+
+    /// <returns>What is wrong with the password, or <see langword="null"/>.</returns>
+    public AccountProblem? Check(string userName, string password)
     {
         ArgumentNullException.ThrowIfNull(password);
 
         if (password.Length < settings.MinimumPasswordLength)
         {
-            return $"The password needs at least {settings.MinimumPasswordLength} characters.";
+            return AccountProblem.PasswordTooShort;
         }
 
         if (password.Length > MaximumLength)
         {
-            return $"The password can have at most {MaximumLength} characters.";
+            return AccountProblem.PasswordTooLong;
         }
 
         if (password.Equals(userName, StringComparison.OrdinalIgnoreCase))
         {
-            return "The password must differ from the user name.";
+            return AccountProblem.PasswordIsName;
         }
 
         return s_obvious.Contains(password, StringComparer.OrdinalIgnoreCase) || password.Distinct().Count() < 3
-            ? "The password is too easy to guess."
+            ? AccountProblem.PasswordTooEasy
             : null;
     }
 }

@@ -1,0 +1,475 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using TheSailOS.AvaloniaBackend;
+using TheSailOS.AvaloniaBackend.Drawing;
+using TheSailOS.AvaloniaBackend.Imaging;
+using TheSailOS.AvaloniaBackend.Platform;
+using TheSailOS.Core.Input;
+using TheSailOS.Core.Preferences;
+using TheSailOS.Core.Security;
+using TheSailOS.Core.Tests.Users;
+using TheSailOS.Core.Windowing;
+using TheSailOS.Desktop.Shell;
+
+namespace TheSailOS.Desktop.Tests.Screens;
+
+/// <summary>
+/// Uses the whole desktop with mouse and keyboard on the real backend, exactly as the kernel does. Avalonia can be
+/// started once per process and only on one thread, so this is one test that walks through the screens.
+/// </summary>
+public sealed class ScreenTests : IDisposable
+{
+    private readonly MemorySink _sink = new(1280, 800);
+    private readonly TestDesktop _test = new();
+    private SailAvaloniaHost? _host;
+    private RootViewModel? _root;
+
+    private SailAvaloniaHost Host => _host ?? throw new InvalidOperationException("The host was not started.");
+
+    private RootViewModel Root => _root ?? throw new InvalidOperationException("The host was not started.");
+
+    private DesktopViewModel Desktop => Root.Desktop ?? throw new InvalidOperationException("Nobody is logged in.");
+
+    [Fact]
+    public void Desktop_UsedWithMouseAndKeyboard_DoesWhatItShows()
+    {
+        _host = SailAvaloniaHost.Start<App>(
+            _sink,
+            () => new RootView { DataContext = _root = new RootViewModel(_test.Context) },
+            new EmbeddedFont(DesktopFont.Folder, DesktopFont.Family));
+        _test.Screen = _host;
+        Run();
+
+        LogIn();
+        UseMenuAndWindows();
+        UseKeyboard();
+        UsePanels();
+        UseGallery();
+        AskAnAdministrator();
+        LockAndLeave();
+    }
+
+    public void Dispose() => _test.Dispose();
+
+    private void LogIn()
+    {
+        Assert.Equal(["desktop login"], _test.Log);
+        Save("login");
+        Click("RussianButton");
+        Save("login-russian");
+        Assert.Equal("Добро пожаловать на борт", Root.SignIn!.Title);
+        Click("EnglishButton");
+
+        Click("NameBox");
+        Type("anna");
+        Press(Key.Tab);
+        Type("wrong");
+        Press(Key.Enter);
+        WaitUntil(() => Root.SignIn?.Message is not null);
+        Save("login-wrong");
+        Assert.Equal("Wrong name or password.", Root.SignIn!.Message);
+        Assert.Equal("", Root.SignIn.Password);
+
+        Click("PasswordBox");
+        Type(TemporarySystem.AnnaPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Root.Desktop is not null);
+        Save("desktop");
+        Assert.Equal("anna", Desktop.Session.UserName);
+        Assert.Contains(_test.Context.Runtime.Sessions.Entries, entry => entry.Session == Desktop.Session);
+        AssertScreenIsUpToDate();
+    }
+
+    private void UseMenuAndWindows()
+    {
+        Click("MenuButton");
+        Save("menu");
+        Type("shor");
+        Save("menu-search");
+        Press(Key.Enter);
+        Assert.Equal("shortcuts", Desktop.Manager.Active?.AppId);
+        Assert.Null(Desktop.Menu);
+
+        Click("about");
+        Assert.Equal("about", Desktop.Manager.Active?.AppId);
+        Save("windows");
+        AssertScreenIsUpToDate();
+
+        // Drag the window by its title, then to the left edge.
+        ManagedWindow about = Desktop.Manager.Active!;
+        WindowBounds before = Desktop.Manager.GetBounds(about);
+        Drag(before.X + 100, before.Y + 20, before.X + 160, before.Y + 60, release: true);
+        Assert.Equal(before with { X = before.X + 60, Y = before.Y + 40 }, Desktop.Manager.GetBounds(about));
+        Assert.All(_sink.LastChange, rect => Assert.True(rect.Width < 1000, $"Moving a window redrew {rect}."));
+
+        WindowBounds moved = Desktop.Manager.GetBounds(about);
+        Drag(moved.X + 100, moved.Y + 20, 2, 400, release: false);
+        Save("snap-preview");
+        Host.Input.SetLeftButton(false);
+        Run();
+        Assert.Equal(WindowPlacement.Left, about.Placement);
+        Save("snap");
+        AssertScreenIsUpToDate();
+
+        // A corner of the other window.
+        ManagedWindow shortcuts = Desktop.Manager.Windows.Single(window => window.AppId == "shortcuts");
+        Click("shortcuts");
+        Assert.Same(shortcuts, Desktop.Manager.Active);
+        WindowBounds size = Desktop.Manager.GetBounds(shortcuts);
+        Drag(size.Right - 3, size.Bottom - 3, size.Right + 37, size.Bottom - 53, release: true);
+        Assert.Equal(size with { Width = size.Width + 40, Height = size.Height - 50 }, Desktop.Manager.GetBounds(shortcuts));
+
+        // Buttons and a double click on the title.
+        ClickIn(shortcuts, "MaximizeButton");
+        Assert.Equal(WindowPlacement.Maximized, shortcuts.Placement);
+        Save("maximized");
+        ClickAt(600, 90);
+        ClickAt(600, 90);
+        Assert.Equal(WindowPlacement.Normal, shortcuts.Placement);
+        ClickIn(shortcuts, "MinimizeButton");
+        Assert.True(shortcuts.IsMinimized);
+        Assert.Same(about, Desktop.Manager.Active);
+        ClickIn(about, "CloseButton");
+        Assert.Single(Desktop.Windows);
+    }
+
+    private void UseKeyboard()
+    {
+        Click("about");
+        ManagedWindow about = Desktop.Manager.Active!;
+        Click("shortcuts");
+        ManagedWindow shortcuts = Desktop.Manager.Active!;
+
+        // Clicks that are faster than the windows they show.
+        int shown = _test.Log.Count(line => line.Contains("windows=2", StringComparison.Ordinal));
+        MoveTo("shortcuts");
+        for (int i = 0; i < 10; i++)
+        {
+            Host.Input.SetLeftButton(true);
+
+            // The window of the last click appears while the button is down again.
+            Host.RunUntilIdle(5);
+            Host.Input.SetLeftButton(false);
+        }
+
+        Run();
+        Assert.Equal(shown + 10, _test.Log.Count(line => line.Contains("windows=2", StringComparison.Ordinal)));
+
+        // Alt stays down while Tab chooses.
+        Host.Input.SetModifiers(KeyModifiers.Alt);
+        Press(Key.Tab, KeyModifiers.Alt);
+        Save("switcher");
+        Assert.True(Desktop.IsSwitching);
+        Assert.Same(shortcuts, Desktop.Manager.Active);
+        Host.Input.SetModifiers(KeyModifiers.None);
+        Run();
+        Assert.False(Desktop.IsSwitching);
+        Assert.Same(about, Desktop.Manager.Active);
+
+        Press(Key.D, KeyModifiers.Alt);
+        Assert.Equal(WindowPlacement.Right, about.Placement);
+        Press(Key.S, KeyModifiers.Alt);
+        Assert.Equal(WindowPlacement.Normal, about.Placement);
+
+        Press(Key.D3, KeyModifiers.Alt);
+        Assert.Equal(2, Desktop.Manager.CurrentWorkspace);
+        Assert.Null(Desktop.Manager.Active);
+        Press(Key.D1, KeyModifiers.Alt);
+        Assert.Same(about, Desktop.Manager.Active);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.DoesNotContain(about, Desktop.Manager.Windows);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+
+        // The search understands the wrong keyboard layout.
+        Press(Key.LWin);
+        Type("фищге");
+        Assert.Equal("about", Desktop.Menu?.Selected?.Id);
+        Press(Key.Escape);
+        Assert.Null(Desktop.Menu);
+    }
+
+    private void UsePanels()
+    {
+        Click("LanguageButton");
+        Click("language-IT");
+        Save("panel-language");
+        Assert.Equal("venerdì 25 dicembre", Desktop.Date);
+        Click("layout-ru");
+        Assert.Same(KeyboardLayouts.Russian, _test.Keyboard.Layout);
+        Click("layout-en");
+        Click("language-EN");
+
+        Click("AppearanceButton");
+        Click("DayButton");
+        Save("day");
+        Assert.False(Desktop.Preferences.IsNight);
+        Click("LargerButton");
+        Click("LargerButton");
+        Assert.Equal(1.5, _test.Scaling);
+        Assert.Equal(new WindowBounds(0, 72, 853, 357), Desktop.Manager.WorkArea);
+        Click("shortcuts");
+        Save("scale-150");
+        WindowBounds bounds = Desktop.Manager.GetBounds(Desktop.Manager.Active!);
+        Assert.True(bounds.Bottom <= Desktop.Manager.WorkArea.Bottom, $"{bounds}");
+        Click("AppearanceButton");
+        Click("NightButton");
+        Click("SmallerButton");
+        Click("SmallerButton");
+
+        Press(Key.Q, KeyModifiers.Alt);
+
+        // Everything is kept for the next session.
+        WaitUntil(() => _test.Volume.ReadFile("/Home/anna/.desktop").Contains("scale=100", StringComparison.Ordinal));
+        Assert.Contains("night=yes", _test.Volume.ReadFile("/Home/anna/.desktop"), StringComparison.Ordinal);
+
+        _test.Context.Runtime.Sessions.Notify("anna", "Timer 1: the tea is ready");
+        WaitUntil(() => Desktop.Toasts.Count == 1);
+        Save("toast");
+        Assert.Equal("1", Desktop.UnreadText);
+        Press(Key.N, KeyModifiers.Alt);
+        Save("panel-notifications");
+        Assert.Null(Desktop.UnreadText);
+        Assert.Empty(Desktop.Toasts);
+        Click("ClearButton");
+        Assert.Empty(Desktop.Notifications.Items);
+
+        Click("SoundButton");
+        Save("panel-sound");
+        Click("SessionButton");
+        Save("panel-session");
+        Click("ConsoleButton");
+        Assert.Equal(1, _test.ConsoleSwitches);
+        Assert.False(Desktop.IsSomethingOpen);
+
+        Click("NetworkButton");
+        ClickAt(300, 300);
+        Assert.False(Desktop.IsSomethingOpen);
+        AssertScreenIsUpToDate();
+    }
+
+    private void UseGallery()
+    {
+        Press(Key.LWin);
+        Type("rend");
+        Press(Key.Enter);
+        ManagedWindow gallery = Desktop.Manager.Active!;
+        Assert.Equal("gallery", gallery.AppId);
+        Press(Key.W, KeyModifiers.Alt);
+        Save("gallery");
+
+        // Popups are part of the only window.
+        Click("PortBox");
+        Save("gallery-list");
+        Press(Key.Down);
+        Press(Key.Enter);
+        Assert.Contains("gallery port=Venezia", _test.Log);
+        Click("MenuButton", within: gallery);
+        Press(Key.Enter);
+        Assert.Contains("gallery choice=raise", _test.Log);
+
+        // The clipboard.
+        Click("SourceBox");
+        Type("жé");
+        Press(Key.A, KeyModifiers.Control);
+        Press(Key.C, KeyModifiers.Control);
+        Click("TargetBox");
+        Press(Key.V, KeyModifiers.Control);
+        Assert.Contains("gallery pasted 2 letters, same=True", _test.Log);
+
+        PointerShape text = Host.PointerShape;
+        MoveTo("HandArea");
+        Assert.NotSame(text, Host.PointerShape);
+
+        // Two animated places far apart must not redraw everything between them.
+        Click("AnimationSwitch");
+        MoveTo("SourceBox");
+        long pixels = _sink.LastChange.Sum(rect => (long)rect.Width * rect.Height);
+        Assert.InRange(pixels, 1, 100_000);
+        Click("AnimationSwitch");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+    }
+
+    private void AskAnAdministrator()
+    {
+        _test.Context.Runtime.Services.Start("network");
+        WaitUntil(() => _test.Network.GetStatus().Address is not null);
+
+        // Anna needs somebody else, and her own password does not help.
+        Click("NetworkButton");
+        Save("panel-network");
+        Click("NetworkToggle");
+        Save("approval");
+        Assert.True(Root.Dialog?.NeedsAccount);
+        Type("anna");
+        Press(Key.Tab);
+        Type(TemporarySystem.AnnaPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Root.Dialog is { IsBusy: false, Message: not null });
+        Assert.True(_test.Context.Runtime.Services.IsRunning("network"));
+
+        // The shortcuts of the desktop do not work behind a question.
+        Press(Key.LWin);
+        Assert.Null(Desktop.Menu);
+        Root.Dialog!.Name = "root";
+        Click("PasswordBox");
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => !_test.Context.Runtime.Services.IsRunning("network"));
+        WaitUntil(() => _test.Network.GetStatus().Address is null);
+        Assert.Null(Root.Dialog);
+        Click("NetworkButton");
+    }
+
+    private void LockAndLeave()
+    {
+        Click("about");
+        Press(Key.L, KeyModifiers.Alt);
+        Save("locked");
+        Assert.NotNull(Root.Lock);
+        Press(Key.Q, KeyModifiers.Alt);
+        Press(Key.LWin);
+        Assert.Single(Desktop.Windows);
+        Assert.Null(Desktop.Menu);
+
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Root.Lock is { IsBusy: false, Message: not null });
+        Assert.Equal("Wrong password.", Root.Lock?.Message);
+        Type(TemporarySystem.AnnaPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Root.Lock is null);
+        Assert.Single(Desktop.Windows);
+
+        Click("SessionButton");
+        Click("LogOutButton");
+        Save("question");
+        Press(Key.Escape);
+        Assert.NotNull(Root.Desktop);
+        Click("SessionButton");
+        Click("LogOutButton");
+        Click("AcceptButton");
+        WaitUntil(() => Root.SignIn is not null);
+        Assert.Empty(_test.Context.Runtime.Sessions.Entries);
+
+        // The next user starts with an own desktop and may switch the network off without a password.
+        Type("root");
+        Press(Key.Tab);
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Root.Desktop is not null);
+        Assert.Empty(Desktop.Windows);
+        Assert.Equal(InterfaceLanguage.English, Desktop.Preferences.Language);
+        Click("NetworkButton");
+        Click("NetworkToggle");
+        Assert.False(Root.Dialog?.NeedsAccount);
+        Press(Key.Enter);
+        WaitUntil(() => _test.Context.Runtime.Services.IsRunning("network"));
+
+        // An account that is switched off loses its desktop at once.
+        _test.Volume.System.Users.Create("second", "a longer password", isAdministrator: true);
+        _test.Volume.System.Users.SetDisabled("root", isDisabled: true);
+        WaitUntil(() => Root.SignIn is not null);
+        Save("login-end");
+        AssertScreenIsUpToDate();
+        _test.Context.Runtime.Services.Stop("network");
+    }
+
+    private void Run() => Host.RunUntilIdle();
+
+    private void WaitUntil(Func<bool> condition)
+    {
+        long end = Environment.TickCount64 + 10_000;
+        while (!condition())
+        {
+            Assert.True(Environment.TickCount64 < end, "It did not happen in time.");
+            Host.RunUntilIdle(50);
+        }
+
+        Run();
+    }
+
+    private void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        Host.Input.PressKey(key, modifiers);
+        Run();
+    }
+
+    private void Type(string text)
+    {
+        foreach (char character in text)
+        {
+            Host.Input.PressKey(Key.None, text: character.ToString());
+        }
+
+        Run();
+    }
+
+    private void Click(string name, ManagedWindow? within = null)
+    {
+        PixelRect bounds = MoveTo(name, within);
+        ClickAt(bounds.Center.X, bounds.Center.Y);
+    }
+
+    private void ClickIn(ManagedWindow window, string name) => Click(name, window);
+
+    private void ClickAt(int x, int y)
+    {
+        Host.Input.MovePointer(x, y);
+        Host.Input.SetLeftButton(true);
+        Host.Input.SetLeftButton(false);
+        Run();
+    }
+
+    private void Drag(int fromX, int fromY, int toX, int toY, bool release)
+    {
+        Host.Input.MovePointer(fromX, fromY);
+        Host.Input.SetLeftButton(true);
+        Host.Input.MovePointer((fromX + toX) / 2, (fromY + toY) / 2);
+        Run();
+        Host.Input.MovePointer(toX, toY);
+        if (release)
+        {
+            Host.Input.SetLeftButton(false);
+        }
+
+        Run();
+    }
+
+    private PixelRect MoveTo(string name, ManagedWindow? within = null)
+    {
+        PixelRect bounds = BoundsOf(name, within);
+        Host.Input.MovePointer(bounds.Center.X, bounds.Center.Y);
+        Run();
+        return bounds;
+    }
+
+    /// <summary>Finds a control by its name or, in lists, by its automation id. It has to be visible.</summary>
+    private PixelRect BoundsOf(string name, ManagedWindow? within)
+    {
+        Visual top = Host.View;
+        Visual root = within is null ? top : top.GetVisualDescendants().OfType<Desktop.Windows.WindowFrame>()
+            .Single(frame => frame.DataContext is Desktop.Windows.WindowViewModel window && window.Window == within);
+        Control control = root.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => (control.Name == name || AutomationProperties.GetAutomationId(control) == name) && control.IsEffectivelyVisible)
+            ?? throw new InvalidOperationException($"'{name}' cannot be seen.");
+        Matrix toWindow = control.TransformToVisual(top)!.Value;
+        return PixelRect.FromRect(new Rect(control.Bounds.Size).TransformToAABB(toWindow), Host.Scaling);
+    }
+
+    /// <summary>The backend must report everything it has drawn, otherwise old pixels stay on the screen.</summary>
+    private void AssertScreenIsUpToDate() => Assert.True(Host.Frame.Pixels.AsSpan().SequenceEqual(_sink.Shown.Pixels), "The screen shows old pixels.");
+
+    /// <summary>For a look at the result after the test run: bin/.../screens.</summary>
+    private void Save(string name)
+    {
+        string directory = Path.Combine(AppContext.BaseDirectory, "screens");
+        Directory.CreateDirectory(directory);
+        using FileStream file = File.Create(Path.Combine(directory, name + ".png"));
+        PngEncoder.Encode(Host.Frame, file);
+    }
+}

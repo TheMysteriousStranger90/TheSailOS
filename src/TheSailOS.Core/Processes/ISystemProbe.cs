@@ -10,6 +10,9 @@ public interface ISystemProbe
 
     TimeSpan Uptime { get; }
 
+    /// <summary>In bytes. The collector may be able to make more.</summary>
+    long FreeMemory { get; }
+
     /// <summary>The number the scheduler gives to the calling thread.</summary>
     uint CurrentThreadId { get; }
 

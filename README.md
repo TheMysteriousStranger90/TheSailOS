@@ -90,7 +90,7 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 ## Author
 
-Bohdan Harabadzhyu
+Bohdan Harabadzhyu (Bogdan Garabagiu)
 
 ## License
 
@@ -98,7 +98,7 @@ Bohdan Harabadzhyu
 
 ## YouTube Review
 <details>
-<summary>📺 Watch Video Review</summary>
+<summary>Watch Old Video Review</summary>
 
 [![YouTube](https://img.youtube.com/vi/YeAykl1JTRM/maxresdefault.jpg)](https://youtu.be/YeAykl1JTRM)
 </details>

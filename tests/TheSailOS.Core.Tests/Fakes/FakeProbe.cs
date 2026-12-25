@@ -10,6 +10,8 @@ internal sealed class FakeProbe : ISystemProbe
 
     public TimeSpan Uptime => TimeSpan.FromMinutes(61);
 
+    public long FreeMemory { get; set; } = 1L << 30;
+
     public uint CurrentThreadId => (uint)Environment.CurrentManagedThreadId;
 
     public TimeSpan? GetProcessorTime(uint threadId) => TimeSpan.FromSeconds(2);

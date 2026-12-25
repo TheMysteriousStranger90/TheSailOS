@@ -15,4 +15,12 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\TheSailOS.Core\TheSailOS.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TheSailOS.Desktop.Tests" />
+  </ItemGroup>
+
 </Project>

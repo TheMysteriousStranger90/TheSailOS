@@ -11,6 +11,8 @@ internal sealed class SystemProbe : ISystemProbe
 
     public TimeSpan BusyTime => ToTimeSpan(SchedulerDiagnostics.BusyCpuTimeNs);
 
+    public long FreeMemory => (long)(MemoryDiagnostics.FreePages * MemoryDiagnostics.PageSizeBytes);
+
     public TimeSpan Uptime => TimeSpan.FromMilliseconds(Environment.TickCount64);
 
     /// <summary>Cosmos runs threads on the first processor only.</summary>

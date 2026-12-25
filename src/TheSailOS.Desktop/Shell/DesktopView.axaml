@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             xmlns:w="using:TheSailOS.Desktop.Windows"
+             x:Class="TheSailOS.Desktop.Shell.DesktopView"
+             x:DataType="vm:DesktopViewModel">
+  <UserControl.Styles>
+    <!--
+      The bars never take the focus: it belongs to the window. Otherwise a button that has just shown a window would
+      lose the focus to it while it is pressed again, and the click with it. The menu finds all of this by keyboard.
+    -->
+    <Style Selector="Button.bar">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <w:WindowLayer x:Name="Windows" Desktop="{Binding}" />
+
+    <!-- Time and date, and the buttons in the corner. -->
+    <DockPanel VerticalAlignment="Top" Margin="32,16,24,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+        <Button x:Name="NetworkButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Network}" Command="{Binding TogglePanelCommand}" CommandParameter="network">
+          <c:IconView Icon="Network" />
+        </Button>
+        <Button x:Name="SoundButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Sound}" Command="{Binding TogglePanelCommand}" CommandParameter="sound">
+          <c:IconView Icon="Sound" />
+        </Button>
+        <Button x:Name="LanguageButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Language}" Command="{Binding TogglePanelCommand}" CommandParameter="language"
+                Content="{Binding KeyboardCode}" />
+        <Button x:Name="AppearanceButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Appearance}" Command="{Binding TogglePanelCommand}" CommandParameter="appearance">
+          <c:IconView Icon="Settings" />
+        </Button>
+        <Button x:Name="NotificationsButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Notifications}" Command="{Binding TogglePanelCommand}" CommandParameter="notifications">
+          <Panel Width="44" Height="44">
+            <c:IconView Icon="Bell" />
+            <Border Background="{DynamicResource Sail.Highlight}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                    IsVisible="{Binding UnreadText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding UnreadText}" FontSize="11" Foreground="{DynamicResource Sail.Surface}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Panel>
+        </Button>
+        <Button x:Name="SessionButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Session}" Command="{Binding TogglePanelCommand}" CommandParameter="session">
+          <c:IconView Icon="Power" />
+        </Button>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="10" IsHitTestVisible="False" VerticalAlignment="Center">
+        <TextBlock x:Name="Time" Text="{Binding Time}" FontSize="28" FontWeight="SemiBold" />
+        <TextBlock Classes="muted" Text="{Binding Date}" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- The virtual desktops. -->
+    <ItemsControl ItemsSource="{Binding Workspaces}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="28,0,0,36">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:WorkspaceViewModel">
+          <Button Classes="sail row bar" Classes.selected="{Binding IsCurrent}" Width="34" Height="40" Padding="0" ToolTip.Tip="{Binding Tip}" Command="{Binding ShowCommand}">
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock Text="{Binding Text}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+              <Border Width="12" Height="2" Background="{DynamicResource Sail.Highlight}" Opacity="{Binding HasWindows, Converter={x:Static c:FlagToOpacity.Instance}}" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- The dock. It gets smaller where there is no room for it. -->
+    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="180,0,180,24">
+      <StackPanel Orientation="Horizontal" Spacing="18">
+        <StackPanel Spacing="7">
+          <Button x:Name="MenuButton" Classes="sail primary bar" Width="56" Height="56" CornerRadius="28" ToolTip.Tip="{Binding L.Current.AllApps}" Command="{Binding ToggleMenuCommand}">
+            <c:IconView Icon="Sail" Width="25" Height="25" />
+          </Button>
+          <Border Height="3" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Dock}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DockItemViewModel">
+              <StackPanel Spacing="7">
+                <Button Classes="sail primary bar" Width="56" Height="56" CornerRadius="28" ToolTip.Tip="{Binding Title}" Command="{Binding OpenCommand}"
+                        AutomationProperties.AutomationId="{Binding Id}">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{Binding PinText}" Command="{Binding TogglePinnedCommand}" />
+                      <MenuItem Header="{Binding CloseText}" Command="{Binding CloseWindowsCommand}" IsEnabled="{Binding IsOpen}" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                  <c:IconView Icon="{Binding Icon}" Width="25" Height="25" />
+                </Button>
+                <Border Width="18" Height="3" Background="{DynamicResource Sail.Highlight}" Opacity="{Binding IsOpen, Converter={x:Static c:FlagToOpacity.Instance}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Viewbox>
+
+    <!-- A click beside an open menu or panel closes it. -->
+    <Border x:Name="Outside" Background="Transparent" Margin="0,64,0,100" IsVisible="{Binding IsSomethingOpen}" />
+    <ContentControl Content="{Binding Menu}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,72,0,112">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:MenuViewModel"><vm:MenuView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <Border Classes="panel" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,24,0"
+            IsVisible="{Binding Panel, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl Content="{Binding Panel}" />
+    </Border>
+
+    <!-- New notifications. -->
+    <ItemsControl ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,28" Width="330">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ToastViewModel">
+          <Border Background="{DynamicResource Sail.Raised}" CornerRadius="6" BoxShadow="{DynamicResource Sail.WindowShadow}" Margin="0,10,0,0" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource Sail.Highlight}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="sail" Width="32" Height="32" Margin="4" VerticalAlignment="Top" Command="{Binding CloseCommand}">
+                <c:IconView Icon="Close" Width="14" Height="14" />
+              </Button>
+              <Button Classes="sail" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,12" Command="{Binding OpenCommand}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+              </Button>
+            </DockPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Alt+Tab. -->
+    <Border Classes="panel" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320" IsVisible="{Binding IsSwitching}">
+      <ItemsControl ItemsSource="{Binding SwitcherItems}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SwitcherItem">
+            <Border Classes.chosen="{Binding IsSelected}" CornerRadius="4" Padding="14,10">
+              <Border.Styles>
+                <Style Selector="Border.chosen">
+                  <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+                  <Setter Property="TextElement.Foreground" Value="{DynamicResource Sail.Highlight}" />
+                </Style>
+              </Border.Styles>
+              <StackPanel Orientation="Horizontal" Spacing="14">
+                <c:IconView Icon="{Binding Icon}" Width="24" Height="24" />
+                <TextBlock Text="{Binding Title}" FontSize="16" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+  </Panel>
+</UserControl>

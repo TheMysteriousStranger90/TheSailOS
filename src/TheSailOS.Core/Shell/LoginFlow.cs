@@ -1,4 +1,3 @@
-using TheSailOS.Core.Logging;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Users;
 
@@ -10,7 +9,7 @@ namespace TheSailOS.Core.Shell;
 /// </summary>
 public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
 {
-    private const string LiveUser = "live";
+    private readonly SignInService _signIn = new(system);
 
     /// <summary>One attempt.</summary>
     /// <returns>The session, or <see langword="null"/> if the attempt failed.</returns>
@@ -42,7 +41,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
 
         if (system.NeedsSetup)
         {
-            return CreateFirstAdministrator() is { } created ? Start(created) : null;
+            return CreateFirstAdministrator() is { } created ? _signIn.Start(created) : null;
         }
 
         string name = terminal.Prompt.ReadLine("User: ").Trim();
@@ -51,15 +50,15 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
             return null;
         }
 
-        LoginResult result = system.Authenticator.Login(name, terminal.Prompt.ReadSecret("Password: "));
+        (ShellSession? session, LoginResult result) = _signIn.SignIn(name, terminal.Prompt.ReadSecret("Password: "));
         switch (result.Status)
         {
             case LoginStatus.Success:
-                return Start(result.Account!.Name);
+                return session;
 
             case LoginStatus.PasswordChangeRequired:
                 terminal.Output.WriteLine("You have to choose a new password first.");
-                return ReadNewPassword(result.Account!) ? Start(result.Account!.Name) : null;
+                return ReadNewPassword(result.Account!) ? _signIn.Start(result.Account!.Name) : null;
 
             case LoginStatus.Locked:
                 terminal.Error.WriteLine($"Too many wrong passwords. Try again in {DescribeTime(result.LockedFor)}.");
@@ -88,8 +87,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
             return false;
         }
 
-        system.Users.SetPassword(account.Name, password);
-        system.Log.Write(EventLevel.Info, account.Name, "Password changed");
+        _signIn.SetPassword(account.Name, password);
         terminal.Output.WriteLine("Password changed.");
         return true;
     }
@@ -113,8 +111,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
             return null;
         }
 
-        system.Users.CreateFirstAdministrator(name, password);
-        system.Log.Write(EventLevel.Info, name, "First administrator created");
+        _signIn.CreateFirstUser(name, password);
         return name;
     }
 
@@ -138,33 +135,8 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
 
     private ShellSession StartLiveSession()
     {
-        lock (system.Store.SyncRoot)
-        {
-            CreateLiveUser();
-        }
-
+        ShellSession session = _signIn.StartLiveSession();
         terminal.Output.WriteLine("Live system: everything is lost at shutdown. 'setupdisk' prepares a disk for TheSailOS.");
-        return Start(LiveUser);
-    }
-
-    private void CreateLiveUser()
-    {
-        if (system.Users.Find(LiveUser) is null)
-        {
-            // A live system logs in by itself. This is not a hash, so no password fits.
-            system.Users.Add(new UserAccount
-            {
-                Name = LiveUser,
-                PasswordHash = "-",
-                Groups = [Identity.UsersGroup, Identity.AdministratorsGroup],
-                PasswordChanged = DateTimeOffset.UnixEpoch,
-            });
-        }
-    }
-
-    private ShellSession Start(string name)
-    {
-        system.Log.Write(EventLevel.Info, name, "Session started");
-        return new ShellSession(system.Users, name);
+        return session;
     }
 }
