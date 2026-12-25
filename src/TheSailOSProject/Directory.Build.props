@@ -1,0 +1,2 @@
+<!-- Stops the gen3 settings of the repository root from applying to this gen2 project. -->
+<Project />

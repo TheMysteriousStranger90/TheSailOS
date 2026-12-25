@@ -1,0 +1,17 @@
+<Project Sdk="Cosmos.Sdk/3.0.105">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <CosmosKernelClass>TheSailOS.Kernel.SailKernel</CosmosKernelClass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Kernel" />
+    <PackageReference Include="Cosmos.Kernel.System" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TheSailOS.Core\TheSailOS.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -50,6 +50,16 @@ For details, see the documentation [here](https://themysteriousstranger90.github
 - **Audio:**
     - Audio playback support
 
+## Build And Run (Development Version)
+
+The `develop` branch is moving to [Cosmos gen3](https://cosmosos.github.io/) and .NET 10. The features above describe version 0.0.4; the new kernel does not have all of them yet. Install Cosmos gen3 and the .NET 10 SDK, then run:
+
+```powershell
+dotnet test --solution TheSailOS.slnx
+cosmos build -p src/TheSailOS.Kernel -a x64
+cosmos run -p src/TheSailOS.Kernel -a x64
+```
+
 ## Important Note: Version 0.0.4 - Alpha Stage
 
 This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.

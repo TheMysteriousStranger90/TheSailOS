@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Must equal the version in Sdk="Cosmos.Sdk/..." of TheSailOS.Kernel.csproj. -->
+    <CosmosVersion>3.0.105</CosmosVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Cosmos kernel">
+    <PackageVersion Include="Cosmos.Kernel" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.System" Version="$(CosmosVersion)" />
+  </ItemGroup>
+
+  <!-- Referenced implicitly by Cosmos.Sdk, which needs the versions here under central management. -->
+  <ItemGroup Label="Cosmos SDK">
+    <PackageVersion Include="Cosmos.Kernel.SourceGenerators" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Analyzer.Patcher" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Common" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Ilc" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Asm" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Patcher" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.CC" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.ARM64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.MultiArch" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Core.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Core.ARM64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL.ARM64" Version="$(CosmosVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+</Project>

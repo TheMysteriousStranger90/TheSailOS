@@ -1,3 +1,12 @@
 <Solution>
-  <Project Path="src/TheSailOSProject/TheSailOSProject.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/TheSailOS.Core/TheSailOS.Core.csproj" />
+    <!-- Built by "cosmos build", which also makes the bootable ISO. -->
+    <Project Path="src/TheSailOS.Kernel/TheSailOS.Kernel.csproj">
+      <Build Project="false" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TheSailOS.Core.Tests/TheSailOS.Core.Tests.csproj" />
+  </Folder>
 </Solution>
