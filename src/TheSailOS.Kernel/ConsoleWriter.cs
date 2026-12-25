@@ -1,4 +1,5 @@
 using System.Text;
+using TheSailOS.Core.Consoles;
 
 namespace TheSailOS.Kernel;
 
@@ -18,7 +19,7 @@ internal sealed class ConsoleWriter(ConsoleColor color) : TextWriter
 
         ConsoleColor previous = Console.ForegroundColor;
         Console.ForegroundColor = color;
-        Console.Write(value);
+        Console.Write(ConsoleCodePage.Encode(value));
         Console.ForegroundColor = previous;
     }
 

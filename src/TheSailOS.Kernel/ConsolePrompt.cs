@@ -1,4 +1,6 @@
 using System.Text;
+using TheSailOS.Core.Consoles;
+using TheSailOS.Core.Input;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Shell.Editing;
 using TheSailOS.Core.Users;
@@ -6,7 +8,7 @@ using TheSailOS.Core.Users;
 namespace TheSailOS.Kernel;
 
 /// <summary>Asks questions on the console. Ctrl+C cancels the command that asked.</summary>
-internal sealed class ConsolePrompt(ConsoleScreen screen) : IUserPrompt
+internal sealed class ConsolePrompt(ConsoleScreen screen, KeyboardService keyboard) : IUserPrompt
 {
     private readonly LineEditor _editor = new(screen);
 
@@ -15,7 +17,8 @@ internal sealed class ConsolePrompt(ConsoleScreen screen) : IUserPrompt
 
     public string ReadSecret(string label)
     {
-        WriteLabel(label);
+        // Nobody sees what they type, so they have to know that it is not in English letters.
+        WriteLabel(keyboard.Current == KeyboardLayouts.English ? label : $"[{keyboard.Current.Code}] {label}");
         var secret = new StringBuilder();
         while (true)
         {
@@ -48,7 +51,7 @@ internal sealed class ConsolePrompt(ConsoleScreen screen) : IUserPrompt
     private static void WriteLabel(string label)
     {
         Console.ForegroundColor = ConsoleColor.Gray;
-        Console.Write(label);
+        Console.Write(ConsoleCodePage.Encode(label));
         Console.ForegroundColor = ConsoleColor.White;
     }
 }

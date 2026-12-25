@@ -26,16 +26,44 @@ public sealed class SailAvaloniaHost
     private readonly FrameSurface _surface;
     private readonly IFrameSink _sink;
     private readonly EmbeddableControlRoot _root;
+    private readonly TopLevelImpl _topLevel;
+    private long _lastFrame;
 
-    private SailAvaloniaHost(EventLoop loop, FrameSurface surface, IFrameSink sink, EmbeddableControlRoot root, InputRouter input)
+    private SailAvaloniaHost(EventLoop loop, FrameSurface surface, IFrameSink sink, EmbeddableControlRoot root, TopLevelImpl topLevel, InputRouter input)
     {
         _loop = loop;
         _surface = surface;
         _sink = sink;
         _root = root;
+        _topLevel = topLevel;
         Input = input;
         _surface.FrameDrawn += Present;
+        _topLevel.CursorChanged += () => PointerShapeChanged?.Invoke();
     }
+
+    /// <summary>Raised when <see cref="PointerShape"/> has another shape.</summary>
+    public event Action? PointerShapeChanged;
+
+    /// <summary>The smallest and the largest <see cref="Scaling"/>.</summary>
+    public static (double Minimum, double Maximum) ScalingRange => (1, 2);
+
+    /// <summary>The size of everything on the screen: 1.5 is 150 %.</summary>
+    public double Scaling
+    {
+        get => _topLevel.RenderScaling;
+        set
+        {
+            double scaling = Math.Clamp(value, ScalingRange.Minimum, ScalingRange.Maximum);
+            if (scaling != Scaling)
+            {
+                _topLevel.SetScaling(scaling);
+                PointerShapeChanged?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>What the mouse pointer looks like at its current place.</summary>
+    public PointerShape PointerShape => PointerShapes.Get(_topLevel.Cursor, Scaling);
 
     public InputRouter Input { get; }
 
@@ -53,10 +81,12 @@ public sealed class SailAvaloniaHost
 
         var loop = new EventLoop();
         var keyboard = new KeyboardDevice();
-        var stubs = new PlatformStubs();
+        var services = new PlatformServices();
         Compositor? compositor = null;
 
+        // Far apart changes are drawn one by one instead of everything between them.
         AppBuilder.Configure<TApp>()
+            .With(new CompositionOptions { UseRegionDirtyRectClipping = true })
             .UseStandardRuntimePlatformSubsystem()
             .UseRenderingSubsystem(static () => AvaloniaLocator.CurrentMutable
                 .Bind<IPlatformRenderInterface>().ToConstant(new RenderInterface())
@@ -68,8 +98,8 @@ public sealed class SailAvaloniaHost
                 Dispatcher.InitializeUIThreadDispatcher(loop);
                 AvaloniaLocator.CurrentMutable
                     .Bind<IRenderLoop>().ToConstant(RenderLoop.FromTimer(loop))
-                    .Bind<ICursorFactory>().ToConstant(stubs)
-                    .Bind<IPlatformIconLoader>().ToConstant(stubs)
+                    .Bind<ICursorFactory>().ToConstant(services)
+                    .Bind<IPlatformIconLoader>().ToConstant(services)
                     .Bind<IKeyboardDevice>().ToConstant(keyboard)
                     .Bind<IPlatformSettings>().ToConstant(new DefaultPlatformSettings())
                     .Bind<PlatformHotkeyConfiguration>().ToConstant(new PlatformHotkeyConfiguration(KeyModifiers.Control))
@@ -83,13 +113,16 @@ public sealed class SailAvaloniaHost
         var surface = new FrameSurface(new PixelBuffer(sink.Width, sink.Height));
         var topLevel = new TopLevelImpl(compositor!, surface);
         var root = new EmbeddableControlRoot(topLevel);
-        var host = new SailAvaloniaHost(loop, surface, sink, root, new InputRouter(topLevel, keyboard, new MouseDevice(), () => loop.Now));
+        var host = new SailAvaloniaHost(loop, surface, sink, root, topLevel, new InputRouter(topLevel, keyboard, new MouseDevice()));
 
         root.Content = createView();
         root.Prepare();
         root.StartRendering();
         return host;
     }
+
+    /// <summary>Replaces what is on the screen.</summary>
+    public void Show(Control view) => _root.Content = view;
 
     /// <summary>Handles events until <paramref name="token"/> is cancelled. Can be called again afterwards.</summary>
     /// <param name="pollInput">Called once per turn to feed <see cref="Input"/>.</param>
@@ -103,28 +136,26 @@ public sealed class SailAvaloniaHost
         Dispatcher.UIThread.MainLoop(token);
     }
 
-    /// <summary>Runs until nothing is left to do or <paramref name="maxTurns"/> is reached. For tests.</summary>
-    internal void RunUntilIdle(int maxTurns = 500)
+    /// <summary>Runs until nothing has happened for a moment, or for at most <paramref name="milliseconds"/>. For tests.</summary>
+    internal void RunUntilIdle(int milliseconds = 1000)
     {
-        int idleTurns = 0;
-        for (int i = 0; i < maxTurns && idleTurns < 5; i++)
+        const long Quiet = 60;
+
+        long start = _loop.Now;
+        while (_loop.Now - Math.Max(start, Math.Max(_loop.LastWork, _lastFrame)) < Quiet && _loop.Now - start < milliseconds)
         {
-            if (_loop.RunOnce())
+            if (!_loop.RunOnce())
             {
-                idleTurns = 0;
-            }
-            else
-            {
-                idleTurns++;
-                Thread.Sleep(4);
+                Thread.Sleep(1);
             }
         }
     }
 
-    private void Present()
+    private void Present(IReadOnlyList<PixelRect> changed)
     {
         long start = Stopwatch.GetTimestamp();
-        _sink.Present(_surface.Buffer);
+        _sink.Present(_surface.Buffer, changed);
+        _lastFrame = _loop.Now;
         Frames.Add(_surface.DrawingTime + Stopwatch.GetElapsedTime(start));
     }
 }

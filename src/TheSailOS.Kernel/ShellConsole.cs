@@ -22,7 +22,7 @@ internal sealed class ShellConsole
 
         // Every console has its own screen object, because it keeps the keys that were typed ahead.
         var screen = new ConsoleScreen();
-        _terminal = new ShellTerminal(new ConsoleWriter(ConsoleColor.Gray), new ConsoleWriter(ConsoleColor.Red), new ConsolePrompt(screen))
+        _terminal = new ShellTerminal(new ConsoleWriter(ConsoleColor.Gray), new ConsoleWriter(ConsoleColor.Red), new ConsolePrompt(screen, runtime.Keyboard))
         {
             Screen = screen,
             IsInterrupted = screen.TakeInterrupt,

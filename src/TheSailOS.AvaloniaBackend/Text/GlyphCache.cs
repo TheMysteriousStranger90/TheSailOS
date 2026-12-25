@@ -12,7 +12,6 @@ internal static class GlyphCache
 {
     /// <summary>Glyphs are placed at quarters of a pixel: finer steps are not visible.</summary>
     private const int PositionsPerPixel = 4;
-    private const int LinesPerPixel = 8;
     private const int MaxGlyphs = 4096;
 
     private static readonly Dictionary<Key, CoverageMask?> s_masks = [];
@@ -44,7 +43,7 @@ internal static class GlyphCache
 
     private static CoverageMask? Create(GlyphTypeface typeface, ushort glyph, double size, double offset)
     {
-        if (typeface.GetGlyphOutline(glyph) is not GeometryImpl outline)
+        if (GlyphOutline.Get(typeface, glyph) is not { } outline)
         {
             return null;
         }
@@ -58,7 +57,7 @@ internal static class GlyphCache
             leftEdge, topEdge, (int)Math.Ceiling(ink.Right) - leftEdge, (int)Math.Ceiling(ink.Bottom) - topEdge);
         return bounds.Width <= 0 || bounds.Height <= 0
             ? null
-            : CoverageMask.Create(s_rasterizer, path, FillRule.NonZero, bounds, LinesPerPixel);
+            : CoverageMask.Create(s_rasterizer, path, FillRule.NonZero, bounds);
     }
 
     private readonly record struct Key(GlyphTypeface Typeface, ushort Glyph, int Size, int Fraction);

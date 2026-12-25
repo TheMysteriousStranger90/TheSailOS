@@ -48,9 +48,9 @@ public sealed class RasterizerTests
     public void Fill_TwiceWithTheSameRasterizer_LeavesNothingBehind()
     {
         var rasterizer = new Rasterizer();
-        CoverageMask.Create(rasterizer, Rectangle(-5, -5, 50, 50), FillRule.NonZero, s_canvas, 4);
+        CoverageMask.Create(rasterizer, Rectangle(-5, -5, 50, 50), FillRule.NonZero, s_canvas);
 
-        CoverageMask mask = CoverageMask.Create(rasterizer, Rectangle(1, 1, 1, 1), FillRule.NonZero, s_canvas, 4);
+        CoverageMask mask = CoverageMask.Create(rasterizer, Rectangle(1, 1, 1, 1), FillRule.NonZero, s_canvas);
 
         Assert.Equal(255, TotalCoverage(mask));
     }
@@ -64,7 +64,7 @@ public sealed class RasterizerTests
         AddRectangle(path, 0, 0, 10, 10);
         AddRectangle(path, 3, 3, 4, 4);
 
-        CoverageMask mask = CoverageMask.Create(new Rasterizer(), path, rule, s_canvas, 4);
+        CoverageMask mask = CoverageMask.Create(new Rasterizer(), path, rule, s_canvas);
 
         Assert.Equal(expectedInside, At(mask, 5, 5));
         Assert.Equal(255, At(mask, 1, 1));
@@ -120,7 +120,7 @@ public sealed class RasterizerTests
     }
 
     private static CoverageMask Rasterize(FlatPath path) =>
-        CoverageMask.Create(new Rasterizer(), path, FillRule.NonZero, s_canvas, 4);
+        CoverageMask.Create(new Rasterizer(), path, FillRule.NonZero, s_canvas);
 
     private static FlatPath Rectangle(double x, double y, double width, double height)
     {

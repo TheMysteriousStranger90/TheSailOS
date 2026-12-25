@@ -5,10 +5,17 @@ namespace TheSailOS.AvaloniaBackend.Drawing;
 
 /// <summary>
 /// Turns a path into anti-aliased coverage, one pixel row at a time. Each row is sampled on several
-/// horizontal lines; along each line the covered width of a pixel is exact.
+/// horizontal lines; along each line the covered width of a pixel is exact. Rows with only vertical edges
+/// need a single line, rows where something begins, ends or runs almost flat need many.
 /// </summary>
 internal sealed class Rasterizer
 {
+    private const int LinesForSteepEdges = 4;
+    private const int LinesForDetails = 16;
+
+    /// <summary>An edge that moves by more columns than this within one row counts as flat.</summary>
+    private const double FlatSlope = 1.5;
+
     private readonly List<Edge> _edges = [];
     private readonly List<int> _active = [];
     private readonly List<Crossing> _crossings = [];
@@ -16,7 +23,7 @@ internal sealed class Rasterizer
     private float[] _delta = [];
     private byte[] _coverage = [];
 
-    public void Fill<TSink>(FlatPath path, FillRule fillRule, PixelRect clip, int linesPerPixel, ref TSink sink)
+    public void Fill<TSink>(FlatPath path, FillRule fillRule, PixelRect clip, ref TSink sink)
         where TSink : struct, ICoverageSink
     {
         if (clip.Width <= 0 || clip.Height <= 0 || !CollectEdges(path, clip, out int top, out int bottom))
@@ -29,12 +36,12 @@ internal sealed class Rasterizer
         _active.Clear();
 
         int nextEdge = 0;
-        float weight = 255f / linesPerPixel;
-
         for (int y = top; y < bottom; y++)
         {
             int minX = int.MaxValue;
             int maxX = -1;
+            int linesPerPixel = CountLines(y, nextEdge);
+            float weight = 255f / linesPerPixel;
 
             for (int line = 0; line < linesPerPixel; line++)
             {
@@ -54,6 +61,31 @@ internal sealed class Rasterizer
                 EmitRow(y, clip.X, minX, maxX, ref sink);
             }
         }
+    }
+
+    private int CountLines(int y, int nextEdge)
+    {
+        int lines = 1;
+        for (int i = nextEdge; i < _edges.Count && _edges[i].Top < y + 1; i++)
+        {
+            lines = Math.Max(lines, _edges[i].Top > y ? LinesForDetails : CountLines(y, _edges[i]));
+        }
+
+        foreach (int index in _active)
+        {
+            // Edges that ended before are removed only when the next line is sampled.
+            if (_edges[index].Bottom > y)
+            {
+                lines = Math.Max(lines, CountLines(y, _edges[index]));
+            }
+        }
+
+        return lines;
+
+        static int CountLines(int y, Edge edge) =>
+            edge.Bottom < y + 1 || Math.Abs(edge.Slope) > FlatSlope ? LinesForDetails
+            : edge.Slope == 0 ? 1
+            : LinesForSteepEdges;
     }
 
     private bool CollectEdges(FlatPath path, PixelRect clip, out int top, out int bottom)

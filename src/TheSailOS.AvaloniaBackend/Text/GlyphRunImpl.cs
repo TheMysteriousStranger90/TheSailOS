@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
+using TheSailOS.AvaloniaBackend.Drawing;
 using TheSailOS.AvaloniaBackend.Rendering;
 
 namespace TheSailOS.AvaloniaBackend.Text;
@@ -45,8 +46,32 @@ internal sealed class GlyphRunImpl : IGlyphRunImpl
 
     public ReadOnlySpan<PositionedGlyph> Glyphs => _glyphs;
 
-    /// <summary>Would tell underlines where to leave gaps; without it they are drawn through descenders.</summary>
-    public IReadOnlyList<float> GetIntersections(float lowerLimit, float upperLimit) => [];
+    /// <summary>
+    /// Where letters such as "g" cross a horizontal band, so that an underline can leave gaps. The band is
+    /// measured from the baseline downwards; the result has a left and a right end for each glyph.
+    /// </summary>
+    public IReadOnlyList<float> GetIntersections(float lowerLimit, float upperLimit)
+    {
+        double scale = FontRenderingEmSize / Typeface.Metrics.DesignEmHeight;
+        var result = new List<float>();
+        foreach (PositionedGlyph glyph in _glyphs)
+        {
+            if (GlyphOutline.Get(Typeface, glyph.Index) is not { } outline || -outline.Bounds.Top * scale < lowerLimit)
+            {
+                // Most letters stand on the baseline and do not reach the band.
+                continue;
+            }
+
+            FlatPath path = outline.Flatten(new Matrix(scale, 0, 0, -scale, glyph.Position.X, glyph.Position.Y - BaselineOrigin.Y));
+            if (path.GetExtent(lowerLimit, upperLimit) is { } extent)
+            {
+                result.Add((float)extent.Left);
+                result.Add((float)extent.Right);
+            }
+        }
+
+        return result;
+    }
 
     public GeometryImpl ToGeometry()
     {
@@ -54,7 +79,7 @@ internal sealed class GlyphRunImpl : IGlyphRunImpl
         var outlines = new List<GeometryImpl>();
         foreach (PositionedGlyph glyph in _glyphs)
         {
-            if (Typeface.GetGlyphOutline(glyph.Index) is GeometryImpl outline)
+            if (GlyphOutline.Get(Typeface, glyph.Index) is { } outline)
             {
                 // Font units grow upwards.
                 outlines.Add(new TransformedGeometry(outline, new Matrix(scale, 0, 0, -scale, glyph.Position.X, glyph.Position.Y)));

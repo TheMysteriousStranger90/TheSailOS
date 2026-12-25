@@ -1,41 +1,74 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using TheSailOS.AvaloniaBackend.Drawing;
 
 namespace TheSailOS.AvaloniaBackend.Rendering;
 
-/// <summary>Blends a paint into a surface wherever a shape covers it, through an optional clip.</summary>
-internal readonly struct PaintSink(Surface surface, Paint paint, CoverageMask? clip) : ICoverageSink
+/// <summary>Blends a paint into a surface wherever a shape covers it and the clip allows it.</summary>
+internal readonly struct PaintSink(Surface surface, Paint paint, Clip clip, RowScratch scratch) : ICoverageSink
 {
     public void Row(int y, int left, ReadOnlySpan<byte> coverage)
     {
+        if (clip.Region is null)
+        {
+            Blend(y, left, coverage);
+            return;
+        }
+
+        foreach (PixelRect rect in clip.Region.Rects)
+        {
+            int start = Math.Max(left, rect.X);
+            int end = Math.Min(left + coverage.Length, rect.Right);
+            if (y >= rect.Y && y < rect.Bottom && end > start)
+            {
+                Blend(y, start, coverage[(start - left)..(end - left)]);
+            }
+        }
+    }
+
+    private void Blend(int y, int left, ReadOnlySpan<byte> coverage)
+    {
         Span<uint> target = MemoryMarshal.Cast<int, uint>(surface.Buffer.Row(y - surface.Y)).Slice(left - surface.X, coverage.Length);
 
-        if (clip is not null)
+        if (clip.Mask is { } mask)
         {
-            ReadOnlySpan<byte> clipRow = clip.Row(left, y, coverage.Length);
-            for (int i = 0; i < coverage.Length; i++)
+            Span<byte> clipped = scratch.Clipped(coverage.Length);
+            ReadOnlySpan<byte> clipRow = mask.Row(left, y, coverage.Length);
+            for (int i = 0; i < clipped.Length; i++)
             {
-                uint combined = (((uint)coverage[i] * clipRow[i]) + 127) / 255;
-                if (combined != 0)
-                {
-                    target[i] = PixelMath.Over(target[i], PixelMath.Scale(paint.ColorAt(left + i, y), combined));
-                }
+                clipped[i] = (byte)(((coverage[i] * clipRow[i]) + 127) / 255);
             }
 
-            return;
+            coverage = clipped;
         }
 
         if (paint.SolidColor is { } color)
         {
             BlendSolid(target, coverage, color);
+        }
+        else
+        {
+            BlendColors(target, coverage, y, left);
+        }
+    }
+
+    private void BlendColors(Span<uint> target, ReadOnlySpan<byte> coverage, int y, int left)
+    {
+        int first = coverage.IndexOfAnyExcept((byte)0);
+        if (first < 0)
+        {
             return;
         }
 
-        for (int i = 0; i < coverage.Length; i++)
+        int count = coverage.LastIndexOfAnyExcept((byte)0) + 1 - first;
+        Span<uint> colors = scratch.Colors(count);
+        paint.GetRow(left + first, y, colors);
+        for (int i = 0; i < colors.Length; i++)
         {
-            if (coverage[i] != 0)
+            byte value = coverage[first + i];
+            if (value != 0)
             {
-                target[i] = PixelMath.Over(target[i], PixelMath.Scale(paint.ColorAt(left + i, y), coverage[i]));
+                target[first + i] = PixelMath.Over(target[first + i], PixelMath.Scale(colors[i], value));
             }
         }
     }

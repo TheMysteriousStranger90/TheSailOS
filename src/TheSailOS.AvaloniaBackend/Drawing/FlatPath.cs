@@ -81,6 +81,34 @@ internal sealed class FlatPath
         End(isClosed: true);
     }
 
+    /// <summary>How far to the left and right the lines reach between two heights.</summary>
+    public (double Left, double Right)? GetExtent(double top, double bottom)
+    {
+        double left = double.MaxValue, right = double.MinValue;
+        foreach (Contour contour in _contours)
+        {
+            ReadOnlySpan<Point> points = PointsOf(contour);
+            Point previous = points[^1];
+            foreach (Point point in points)
+            {
+                (Point upper, Point lower) = previous.Y < point.Y ? (previous, point) : (point, previous);
+                if (upper.Y < bottom && lower.Y > top)
+                {
+                    foreach (double y in (ReadOnlySpan<double>)[Math.Max(upper.Y, top), Math.Min(lower.Y, bottom)])
+                    {
+                        double x = upper.X + ((lower.X - upper.X) * (y - upper.Y) / (lower.Y - upper.Y));
+                        left = Math.Min(left, x);
+                        right = Math.Max(right, x);
+                    }
+                }
+
+                previous = point;
+            }
+        }
+
+        return left <= right ? (left, right) : null;
+    }
+
     public Rect GetBounds()
     {
         if (_points.Count == 0)

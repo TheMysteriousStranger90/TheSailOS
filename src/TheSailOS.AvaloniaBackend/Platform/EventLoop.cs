@@ -22,6 +22,9 @@ internal sealed class EventLoop : IControlledDispatcherImpl, IRenderTimer
 
     public event Action? Timer;
 
+    /// <summary>When a job or a timer ran last, in the time of <see cref="Now"/>.</summary>
+    public long LastWork { get; private set; }
+
     /// <summary>Reads the input devices. Called once per turn.</summary>
     public Action? PollInput { get; set; }
 
@@ -73,6 +76,11 @@ internal sealed class EventLoop : IControlledDispatcherImpl, IRenderTimer
             _timerDue = null;
             Timer?.Invoke();
             worked = true;
+        }
+
+        if (worked)
+        {
+            LastWork = Now;
         }
 
         if (Tick is { } tick && Now >= _nextFrame)

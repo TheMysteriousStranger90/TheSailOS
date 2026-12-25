@@ -10,9 +10,9 @@ internal sealed class GradientPaint : Paint
     private readonly uint[] _colors = new uint[256];
     private readonly Matrix _toLocal;
     private readonly GradientSpreadMethod _spread;
-    private readonly Func<Point, double> _position;
+    private readonly Func<double, double, double> _position;
 
-    private GradientPaint(IGradientBrush brush, Matrix toLocal, Func<Point, double> position)
+    private GradientPaint(IGradientBrush brush, Matrix toLocal, Func<double, double, double> position)
     {
         _toLocal = toLocal;
         _spread = brush.SpreadMethod;
@@ -25,56 +25,88 @@ internal sealed class GradientPaint : Paint
         }
     }
 
-    public static GradientPaint? Create(IGradientBrush brush, Rect bounds, Matrix toLocal)
+    public static GradientPaint? Create(IGradientBrush brush, Rect bounds, Matrix toLocal) => brush switch
     {
-        switch (brush)
+        ILinearGradientBrush linear => new GradientPaint(brush, toLocal, CreateLinear(linear, bounds)),
+        IRadialGradientBrush radial => new GradientPaint(brush, toLocal, CreateRadial(radial, bounds)),
+        IConicGradientBrush conic => new GradientPaint(brush, toLocal, CreateConic(conic, bounds)),
+        _ => null,
+    };
+
+    public override void GetRow(int x, int y, Span<uint> colors)
+    {
+        Point start = new Point(x + 0.5, y + 0.5).Transform(_toLocal);
+        for (int i = 0; i < colors.Length; i++)
         {
-            case ILinearGradientBrush linear:
+            double position = _position(start.X + (i * _toLocal.M11), start.Y + (i * _toLocal.M12));
+            position = _spread switch
             {
-                Point start = linear.StartPoint.ToPixels(bounds);
-                Vector axis = linear.EndPoint.ToPixels(bounds) - start;
-                double lengthSquared = Math.Max(1e-9, (axis.X * axis.X) + (axis.Y * axis.Y));
-                return new GradientPaint(brush, toLocal, point =>
-                    (((point.X - start.X) * axis.X) + ((point.Y - start.Y) * axis.Y)) / lengthSquared);
-            }
-
-            case IRadialGradientBrush radial:
-            {
-                Point center = radial.Center.ToPixels(bounds);
-                double radiusX = Math.Max(1e-9, radial.RadiusX.ToValue(bounds.Width));
-                double radiusY = Math.Max(1e-9, radial.RadiusY.ToValue(bounds.Height));
-                return new GradientPaint(brush, toLocal, point =>
-                    Math.Sqrt(Square((point.X - center.X) / radiusX) + Square((point.Y - center.Y) / radiusY)));
-            }
-
-            case IConicGradientBrush conic:
-            {
-                Point center = conic.Center.ToPixels(bounds);
-                return new GradientPaint(brush, toLocal, point =>
-                {
-                    // Zero is at the top and the angle grows clockwise.
-                    double turn = ((Math.Atan2(point.X - center.X, center.Y - point.Y) * 180 / Math.PI) - conic.Angle) / 360;
-                    return turn - Math.Floor(turn);
-                });
-            }
-
-            default:
-                return null;
+                GradientSpreadMethod.Repeat => position - Math.Floor(position),
+                GradientSpreadMethod.Reflect => 1 - Math.Abs(1 - (position - (2 * Math.Floor(position / 2)))),
+                _ => Math.Clamp(position, 0, 1),
+            };
+            colors[i] = _colors[(int)((position * 255) + 0.5)];
         }
-
-        static double Square(double value) => value * value;
     }
 
-    public override uint ColorAt(int x, int y)
+    private static Func<double, double, double> CreateLinear(ILinearGradientBrush brush, Rect bounds)
     {
-        double position = _position(new Point(x + 0.5, y + 0.5).Transform(_toLocal));
-        position = _spread switch
+        Point start = brush.StartPoint.ToPixels(bounds);
+        Vector axis = brush.EndPoint.ToPixels(bounds) - start;
+        double lengthSquared = Math.Max(1e-9, (axis.X * axis.X) + (axis.Y * axis.Y));
+        return (x, y) => (((x - start.X) * axis.X) + ((y - start.Y) * axis.Y)) / lengthSquared;
+    }
+
+    /// <summary>The first colour is at the origin of the gradient, the last one on the ellipse around its centre.</summary>
+    private static Func<double, double, double> CreateRadial(IRadialGradientBrush brush, Rect bounds)
+    {
+        Point center = brush.Center.ToPixels(bounds);
+        double radiusX = Math.Max(1e-9, brush.RadiusX.ToValue(bounds.Width));
+        double radiusY = Math.Max(1e-9, brush.RadiusY.ToValue(bounds.Height));
+        Point focus = brush.GradientOrigin.ToPixels(bounds);
+        double focusX = (focus.X - center.X) / radiusX;
+        double focusY = (focus.Y - center.Y) / radiusY;
+        double distance = Math.Sqrt((focusX * focusX) + (focusY * focusY));
+        if (distance < 1e-6)
         {
-            GradientSpreadMethod.Repeat => position - Math.Floor(position),
-            GradientSpreadMethod.Reflect => 1 - Math.Abs(1 - (position - (2 * Math.Floor(position / 2)))),
-            _ => Math.Clamp(position, 0, 1),
+            return (x, y) =>
+            {
+                double unitX = (x - center.X) / radiusX;
+                double unitY = (y - center.Y) / radiusY;
+                return Math.Sqrt((unitX * unitX) + (unitY * unitY));
+            };
+        }
+
+        // An origin outside of the ellipse is moved onto it.
+        const double MaximumDistance = 0.99;
+        if (distance > MaximumDistance)
+        {
+            focusX *= MaximumDistance / distance;
+            focusY *= MaximumDistance / distance;
+        }
+
+        double inside = 1 - (focusX * focusX) - (focusY * focusY);
+        return (x, y) =>
+        {
+            // The ray from the origin through the point meets the unit circle at 1 / position.
+            double rayX = ((x - center.X) / radiusX) - focusX;
+            double rayY = ((y - center.Y) / radiusY) - focusY;
+            double squared = (rayX * rayX) + (rayY * rayY);
+            double along = (rayX * focusX) + (rayY * focusY);
+            return (along + Math.Sqrt((along * along) + (squared * inside))) / inside;
         };
-        return _colors[(int)(position * 255)];
+    }
+
+    private static Func<double, double, double> CreateConic(IConicGradientBrush brush, Rect bounds)
+    {
+        Point center = brush.Center.ToPixels(bounds);
+        double angle = brush.Angle;
+        return (x, y) =>
+        {
+            // Zero is at the top and the angle grows clockwise.
+            double turn = ((Math.Atan2(x - center.X, center.Y - y) * 180 / Math.PI) - angle) / 360;
+            return turn - Math.Floor(turn);
+        };
     }
 
     private static Color ColorAt(IGradientStop[] stops, double position)

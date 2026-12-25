@@ -13,6 +13,14 @@ public sealed class PixelBuffer
         Pixels = new int[width * height];
     }
 
+    /// <summary>Uses an array that is at least as large as the image.</summary>
+    internal PixelBuffer(int width, int height, int[] pixels)
+    {
+        Width = width;
+        Height = height;
+        Pixels = pixels;
+    }
+
     public int Width { get; }
 
     public int Height { get; }

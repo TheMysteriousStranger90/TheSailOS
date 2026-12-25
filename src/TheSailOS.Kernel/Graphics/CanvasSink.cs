@@ -1,3 +1,4 @@
+using Avalonia;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Sessions;
 using TheSailOS.AvaloniaBackend.Drawing;
@@ -8,61 +9,21 @@ namespace TheSailOS.Kernel.Graphics;
 /// <summary>Shows the frames of Avalonia on the screen and draws the mouse pointer over them.</summary>
 internal sealed class CanvasSink(Canvas canvas) : IFrameSink
 {
-    private const uint Outline = 0xFF000000;
-    private const uint Inside = 0xFFFFFFFF;
-
-    private static readonly string[] s_pointer =
-    [
-        "X",
-        "XX",
-        "X.X",
-        "X..X",
-        "X...X",
-        "X....X",
-        "X.....X",
-        "X......X",
-        "X.......X",
-        "X........X",
-        "X.....XXXXX",
-        "X..X..X",
-        "X.X X..X",
-        "XX  X..X",
-        "X    X..X",
-        "     X..X",
-        "      XX",
-    ];
-
-    private const int PointerWidth = 11;
-
     private readonly int[] _screen = canvas.GetBuffer()
         ?? throw new InvalidOperationException("The canvas has no pixel buffer.");
 
     private bool _wasHidden;
-    private int _pointerX;
-    private int _pointerY;
+    private PointerShape? _shape;
+    private PixelPoint _position;
 
     public int Width => canvas.Width;
 
     public int Height => canvas.Height;
 
     /// <summary>False while another console is shown; it uses the same canvas.</summary>
-    private static bool IsVisible => SessionManager.Primary?.IsActive ?? true;
+    public static bool IsVisible => SessionManager.Primary?.IsActive ?? true;
 
-    public void Present(PixelBuffer frame)
-    {
-        _wasHidden = !IsVisible;
-        if (_wasHidden)
-        {
-            return;
-        }
-
-        frame.Pixels.CopyTo(_screen, 0);
-        DrawPointer();
-        canvas.Display();
-    }
-
-    /// <summary>Moves the pointer without a new frame: only the pixels it covered are repaired.</summary>
-    public void MovePointer(PixelBuffer frame, int x, int y)
+    public void Present(PixelBuffer frame, IReadOnlyList<PixelRect> changed)
     {
         if (!IsVisible)
         {
@@ -73,38 +34,55 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
         if (_wasHidden)
         {
             // The other console has painted over the picture.
-            Present(frame);
+            _wasHidden = false;
+            changed = [new PixelRect(0, 0, Width, Height)];
         }
 
-        if (x == _pointerX && y == _pointerY)
+        foreach (PixelRect rect in changed)
+        {
+            Copy(frame, rect);
+        }
+
+        _shape?.DrawOver(frame, _screen, _position.X, _position.Y);
+        canvas.Display();
+    }
+
+    /// <summary>Moves the pointer without a new frame: only the pixels it covered are repaired.</summary>
+    public void MovePointer(PixelBuffer frame, PointerShape shape, int x, int y)
+    {
+        if (!IsVisible)
+        {
+            _wasHidden = true;
+            return;
+        }
+
+        var position = new PixelPoint(x, y);
+        if (!_wasHidden && position == _position && ReferenceEquals(shape, _shape))
         {
             return;
         }
 
-        int width = Math.Min(PointerWidth, Width - _pointerX);
-        for (int row = _pointerY; row < Math.Min(_pointerY + s_pointer.Length, Height); row++)
+        if (_shape is { } old)
         {
-            Array.Copy(frame.Pixels, (row * Width) + _pointerX, _screen, (row * Width) + _pointerX, width);
+            Copy(frame, old.GetArea(_position.X, _position.Y).Intersect(new PixelRect(0, 0, Width, Height)));
         }
 
-        _pointerX = x;
-        _pointerY = y;
-        DrawPointer();
+        (_position, _shape) = (position, shape);
+        if (_wasHidden)
+        {
+            Present(frame, []);
+            return;
+        }
+
+        shape.DrawOver(frame, _screen, x, y);
         canvas.Display();
     }
 
-    private void DrawPointer()
+    private void Copy(PixelBuffer frame, PixelRect area)
     {
-        for (int row = 0; row < s_pointer.Length && _pointerY + row < Height; row++)
+        for (int y = area.Y; y < area.Bottom; y++)
         {
-            string line = s_pointer[row];
-            for (int column = 0; column < line.Length && _pointerX + column < Width; column++)
-            {
-                if (line[column] != ' ')
-                {
-                    _screen[((_pointerY + row) * Width) + _pointerX + column] = (int)(line[column] == 'X' ? Outline : Inside);
-                }
-            }
+            Array.Copy(frame.Pixels, (y * Width) + area.X, _screen, (y * Width) + area.X, area.Width);
         }
     }
 }

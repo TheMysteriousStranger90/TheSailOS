@@ -80,11 +80,25 @@ internal abstract class GeometryImpl : IGeometryImpl
 
     public bool StrokeContains(IPen? pen, Point point) => pen is not null && GetWidenedGeometry(pen).FillContains(point);
 
-    /// <summary>Compares bounding boxes only, so it may report an intersection of shapes that do not touch.</summary>
-    public IntersectionResult GetFillIntersectionResult(IGeometryImpl geometry) =>
-        Bounds.Intersects(geometry.Bounds) ? IntersectionResult.Intersects : IntersectionResult.Empty;
+    public static GeometryImpl Combine(GeometryImpl first, GeometryImpl second, GeometryCombineMode mode) =>
+        new PolygonGeometry(PathCombiner.Combine(first.Flat, first.FillRule, second.Flat, second.FillRule, mode), FillRule.EvenOdd);
 
-    public IGeometryImpl? Intersect(IGeometryImpl geometry) => null;
+    public IntersectionResult GetFillIntersectionResult(IGeometryImpl geometry)
+    {
+        var other = (GeometryImpl)geometry;
+        if (!Bounds.Intersects(other.Bounds) || IsEmpty(Combine(this, other, GeometryCombineMode.Intersect)))
+        {
+            return IntersectionResult.Empty;
+        }
+
+        return IsEmpty(Combine(other, this, GeometryCombineMode.Exclude)) ? IntersectionResult.FullyContains
+            : IsEmpty(Combine(this, other, GeometryCombineMode.Exclude)) ? IntersectionResult.FullyInside
+            : IntersectionResult.Intersects;
+
+        static bool IsEmpty(GeometryImpl shape) => shape.Flat.Contours.Count == 0;
+    }
+
+    public IGeometryImpl? Intersect(IGeometryImpl geometry) => Combine(this, (GeometryImpl)geometry, GeometryCombineMode.Intersect);
 
     public ITransformedGeometryImpl WithTransform(Matrix transform) => new TransformedGeometry(this, transform);
 

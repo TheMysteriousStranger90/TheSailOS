@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Platform;
 using Avalonia.Platform.Surfaces;
@@ -13,17 +14,25 @@ namespace TheSailOS.AvaloniaBackend.Platform;
 /// <summary>The only window of the system: it fills the screen, and popups are drawn inside it.</summary>
 internal sealed class TopLevelImpl(Compositor compositor, FrameSurface surface) : ITopLevelImpl
 {
+    private readonly MemoryClipboard _clipboard = new();
+
+    /// <summary>Raised when the pointer moves over something that asks for another shape.</summary>
+    public event Action? CursorChanged;
+
+    public ICursorImpl? Cursor { get; private set; }
+
     public IInputRoot? InputRoot { get; private set; }
 
     public Compositor Compositor => compositor;
 
     public IPlatformRenderSurface[] Surfaces { get; } = [surface];
 
-    public Size ClientSize => new(surface.Buffer.Width, surface.Buffer.Height);
+    public Size ClientSize => new(surface.Buffer.Width / RenderScaling, surface.Buffer.Height / RenderScaling);
 
-    public double DesktopScaling => 1;
+    public double DesktopScaling => RenderScaling;
 
-    public double RenderScaling => 1;
+    /// <summary>How many pixels one unit of a view has.</summary>
+    public double RenderScaling { get; private set; } = 1;
 
     public IPlatformHandle? Handle => null;
 
@@ -47,14 +56,23 @@ internal sealed class TopLevelImpl(Compositor compositor, FrameSurface surface) 
 
     public void SetInputRoot(IInputRoot inputRoot) => InputRoot = inputRoot;
 
-    public Point PointToClient(PixelPoint point) => point.ToPoint(1);
+    public Point PointToClient(PixelPoint point) => point.ToPoint(RenderScaling);
 
-    public PixelPoint PointToScreen(Point point) => PixelPoint.FromPoint(point, 1);
+    public PixelPoint PointToScreen(Point point) => PixelPoint.FromPoint(point, RenderScaling);
 
     public IPopupImpl? CreatePopup() => null;
 
+    public void SetScaling(double scaling)
+    {
+        RenderScaling = scaling;
+        ScalingChanged?.Invoke(scaling);
+        Resized?.Invoke(ClientSize, WindowResizeReason.DpiChange);
+    }
+
     public void SetCursor(ICursorImpl? cursor)
     {
+        Cursor = cursor;
+        CursorChanged?.Invoke();
     }
 
     public void SetTransparencyLevelHint(IReadOnlyList<WindowTransparencyLevel> transparencyLevels)
@@ -65,7 +83,7 @@ internal sealed class TopLevelImpl(Compositor compositor, FrameSurface surface) 
     {
     }
 
-    public object? TryGetFeature(Type featureType) => null;
+    public object? TryGetFeature(Type featureType) => featureType == typeof(IClipboard) ? _clipboard : null;
 
     public void Dispose()
     {

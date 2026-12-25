@@ -15,6 +15,7 @@ public sealed class SailKernel : Sys.Kernel
 
     protected override void BeforeRun()
     {
+        ConsoleFont.Install();
         ShellConsole.ShowBanner();
         SystemRuntime runtime = SystemDisk.Open(new ConsoleWriter(ConsoleColor.Red), CreateRuntime);
         runtime.Services.StartAll();
@@ -52,10 +53,10 @@ public sealed class SailKernel : Sys.Kernel
 
     private static SystemRuntime CreateRuntime(SailSystem system)
     {
-        var runtime = new SystemRuntime(system, TimeProvider.System, new SystemProbe(), new NetworkControl(), new SoundCard());
+        var runtime = new SystemRuntime(system, TimeProvider.System, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl());
         runtime.Commands.Register(new ClearCommand());
         runtime.Commands.Register(new MemoryCommand());
-        runtime.Commands.Register(new DesktopCommand());
+        runtime.Commands.Register(new DesktopCommand(runtime.Processes));
         runtime.Commands.Register(new DisksCommand(system));
         runtime.Commands.Register(new FreeSpaceCommand(system));
         runtime.Commands.Register(new SetupDiskCommand(system));

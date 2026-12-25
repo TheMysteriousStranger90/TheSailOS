@@ -1,3 +1,4 @@
+using Avalonia;
 using TheSailOS.AvaloniaBackend.Drawing;
 
 namespace TheSailOS.AvaloniaBackend.Platform;
@@ -10,5 +11,7 @@ public interface IFrameSink
     int Height { get; }
 
     /// <summary>Puts a finished frame on the screen.</summary>
-    void Present(PixelBuffer frame);
+    /// <param name="frame">The whole picture.</param>
+    /// <param name="changed">The parts that differ from the last frame; they do not overlap.</param>
+    void Present(PixelBuffer frame, IReadOnlyList<PixelRect> changed);
 }

@@ -97,6 +97,7 @@ internal static class KeyMap
         CosmosKey.Comma => AvaloniaKey.OemComma,
         CosmosKey.Period => AvaloniaKey.OemPeriod,
         CosmosKey.Slash => AvaloniaKey.OemQuestion,
+        CosmosKey.OEM5 => AvaloniaKey.OemBackslash,
         CosmosKey.Menu => AvaloniaKey.Apps,
         CosmosKey.LWin => AvaloniaKey.LWin,
         CosmosKey.RWin => AvaloniaKey.RWin,

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Platform.Surfaces;
 using TheSailOS.AvaloniaBackend.Drawing;
 
@@ -10,15 +11,15 @@ internal sealed class FrameSurface(PixelBuffer buffer) : IPlatformRenderSurface
 
     public bool IsReady => true;
 
-    /// <summary>Raised after a frame is drawn, before anything is on the screen.</summary>
-    public event Action? FrameDrawn;
+    /// <summary>Raised with the changed pixels after a frame is drawn, before anything is on the screen.</summary>
+    public event Action<IReadOnlyList<PixelRect>>? FrameDrawn;
 
     /// <summary>How long the last frame took to draw.</summary>
     public TimeSpan DrawingTime { get; private set; }
 
-    public void OnFrameDrawn(TimeSpan drawingTime)
+    public void OnFrameDrawn(IReadOnlyList<PixelRect> changed, TimeSpan drawingTime)
     {
         DrawingTime = drawingTime;
-        FrameDrawn?.Invoke();
+        FrameDrawn?.Invoke(changed);
     }
 }

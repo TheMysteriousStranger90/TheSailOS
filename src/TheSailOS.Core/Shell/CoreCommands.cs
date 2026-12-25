@@ -2,6 +2,7 @@ using TheSailOS.Core.Shell.Commands;
 using TheSailOS.Core.Shell.Commands.Applications;
 using TheSailOS.Core.Shell.Commands.Files;
 using TheSailOS.Core.Shell.Commands.Games;
+using TheSailOS.Core.Shell.Commands.Input;
 using TheSailOS.Core.Shell.Commands.Network;
 using TheSailOS.Core.Shell.Commands.Scripting;
 using TheSailOS.Core.Shell.Commands.Sound;
@@ -114,6 +115,8 @@ public static class CoreCommands
         registry.Register(new StopAudioCommand(runtime.Sound));
         registry.Register(new VolumeCommand(runtime.Sound));
         registry.Register(new BeepCommand(runtime.Sound));
+
+        registry.Register(new KeyboardCommand(runtime.Keyboard));
 
         registry.Register(new CalculatorCommand());
         registry.Register(new TextEditorCommand(system.Files));

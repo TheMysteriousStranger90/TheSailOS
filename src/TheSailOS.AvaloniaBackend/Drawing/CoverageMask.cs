@@ -4,7 +4,7 @@ using Avalonia.Media;
 namespace TheSailOS.AvaloniaBackend.Drawing;
 
 /// <summary>Stored coverage of a shape: a glyph, or a clip that is not a plain rectangle.</summary>
-internal sealed class CoverageMask
+internal sealed class CoverageMask : IRowMask
 {
     private readonly byte[] _data;
 
@@ -16,12 +16,27 @@ internal sealed class CoverageMask
 
     public PixelRect Bounds { get; }
 
+    /// <summary>One byte per pixel, row by row.</summary>
+    public byte[] Data => _data;
+
+    public void GetRow(int x, int y, Span<byte> coverage)
+    {
+        coverage.Clear();
+        PixelRect common = new PixelRect(x, y, coverage.Length, 1).Intersect(Bounds);
+        if (common.Width > 0 && common.Height > 0)
+        {
+            Row(common.X, y, common.Width).CopyTo(coverage[(common.X - x)..]);
+        }
+    }
+
+    public static CoverageMask CreateEmpty() => new(default);
+
     public static CoverageMask Create(
-        Rasterizer rasterizer, FlatPath path, FillRule fillRule, PixelRect bounds, int linesPerPixel)
+        Rasterizer rasterizer, FlatPath path, FillRule fillRule, PixelRect bounds)
     {
         var mask = new CoverageMask(bounds);
         var sink = new Writer(mask);
-        rasterizer.Fill(path, fillRule, bounds, linesPerPixel, ref sink);
+        rasterizer.Fill(path, fillRule, bounds, ref sink);
         return mask;
     }
 

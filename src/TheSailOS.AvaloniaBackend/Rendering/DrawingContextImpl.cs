@@ -1,37 +1,42 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using TheSailOS.AvaloniaBackend.Drawing;
 using TheSailOS.AvaloniaBackend.Text;
 
 namespace TheSailOS.AvaloniaBackend.Rendering;
 
-/// <summary>
-/// Draws for Avalonia into a <see cref="PixelBuffer"/>. Not supported yet: box shadows, image and
-/// visual brushes; they are skipped.
-/// </summary>
-internal sealed class DrawingContextImpl : IDrawingContextImpl
+/// <summary>Draws for Avalonia into a <see cref="PixelBuffer"/>. Layers and shadows are in the other half.</summary>
+internal sealed partial class DrawingContextImpl : IDrawingContextImplWithEffects
 {
-    private const int LinesPerPixel = 4;
-
     private readonly Rasterizer _rasterizer = new();
     private readonly Stack<Clip> _clips = [];
     private readonly Stack<Layer> _layers = [];
-    private readonly Action? _onDisposed;
+    private readonly Stack<RenderOptions> _options = [];
+    private readonly RowScratch _scratch = new();
+    private readonly Action<DrawingContextImpl>? _onDisposed;
+    private readonly Region _painted = new();
+    private readonly PixelBuffer _frame;
     private Surface _surface;
     private Clip _clip;
+    private RenderOptions _renderOptions;
 
-    public DrawingContextImpl(PixelBuffer target, Action? onDisposed = null)
+    public DrawingContextImpl(PixelBuffer target, Action<DrawingContextImpl>? onDisposed = null)
     {
+        _frame = target;
         _surface = new Surface(target, 0, 0);
-        _clip = new Clip(_surface.Bounds, null);
+        _clip = new Clip(_surface.Bounds, null, null);
         _onDisposed = onDisposed;
     }
 
     public Matrix Transform { get; set; } = Matrix.Identity;
 
-    public void Dispose() => _onDisposed?.Invoke();
+    /// <summary>The device pixels that may have changed.</summary>
+    public Region Painted => _painted;
+
+    public void Dispose() => _onDisposed?.Invoke(this);
 
     public object? GetFeature(Type t) => null;
 
@@ -40,16 +45,22 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     public void Clear(Color color)
     {
         int pixel = (int)PixelMath.Premultiply(color, 1);
-        PixelRect area = _clip.Bounds;
-        for (int y = area.Y; y < area.Bottom; y++)
+        NotePainted();
+        foreach (PixelRect rect in _clip.Region?.Rects ?? [_clip.Bounds])
         {
-            _surface.Buffer.Row(y - _surface.Y).Slice(area.X - _surface.X, area.Width).Fill(pixel);
+            PixelRect area = Normalize(rect.Intersect(_clip.Bounds));
+            for (int y = area.Y; y < area.Bottom; y++)
+            {
+                _surface.Buffer.Row(y - _surface.Y).Slice(area.X - _surface.X, area.Width).Fill(pixel);
+            }
         }
     }
 
     public void DrawRectangle(IBrush? brush, IPen? pen, RoundedRect rect, BoxShadows boxShadows = default)
     {
-        Fill(PathGeometryImpl.FromRectangle(rect), Paint.Create(brush, rect.Rect, Transform));
+        DrawShadows(rect, boxShadows, isInset: false);
+        FillRectangle(rect, CreatePaint(brush, rect.Rect));
+        DrawShadows(rect, boxShadows, isInset: true);
 
         if (pen is { Thickness: > 0 } && pen.DashStyle?.Dashes is not { Count: > 0 })
         {
@@ -64,7 +75,7 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
                 builder.AddRoundedRectangle(inner);
             }
 
-            Fill(builder.ToPath(), Paint.Create(pen.Brush, outer.Rect, Transform));
+            Fill(builder.ToPath(), CreatePaint(pen.Brush, outer.Rect));
         }
         else
         {
@@ -79,15 +90,26 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     public void DrawGeometry(IBrush? brush, IPen? pen, IGeometryImpl geometry)
     {
         var shape = (GeometryImpl)geometry;
-        Fill(shape, Paint.Create(brush, shape.Bounds, Transform));
+        Fill(shape, CreatePaint(brush, shape.Bounds));
         Stroke(shape, pen);
     }
 
-    public void DrawRegion(IBrush? brush, IPen? pen, IPlatformRenderInterfaceRegion region) => throw RegionsNotSupported();
+    public void DrawRegion(IBrush? brush, IPen? pen, IPlatformRenderInterfaceRegion region)
+    {
+        // Regions are in device pixels.
+        Matrix transform = Transform;
+        Transform = Matrix.Identity;
+        foreach (PixelRect rect in ((RegionImpl)region).Region.Rects)
+        {
+            DrawRectangle(brush, pen, new RoundedRect(rect.ToRect(1)));
+        }
+
+        Transform = transform;
+    }
 
     public void DrawBitmap(IBitmapImpl source, double opacity, Rect sourceRect, Rect destRect)
     {
-        if (source is not IPixelSource { Buffer: { Width: > 0, Height: > 0 } bitmap } || sourceRect.Width <= 0 || sourceRect.Height <= 0)
+        if (source is not IPixelSource { Buffer: { Width: > 0, Height: > 0 } } bitmap || sourceRect.Width <= 0 || sourceRect.Height <= 0)
         {
             return;
         }
@@ -98,7 +120,7 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
             * Transform;
         if (fromBitmap.TryInvert(out Matrix toBitmap))
         {
-            Fill(PathGeometryImpl.FromRectangle(new RoundedRect(destRect)), new BitmapPaint(bitmap, toBitmap, ToByte(opacity)));
+            FillRectangle(new RoundedRect(destRect), new BitmapPaint(bitmap, toBitmap, ToByte(opacity), _renderOptions.BitmapInterpolationMode));
         }
     }
 
@@ -112,20 +134,21 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     public void DrawGlyphRun(IBrush? foreground, IGlyphRunImpl glyphRun)
     {
         var run = (GlyphRunImpl)glyphRun;
-        if (Paint.Create(foreground, run.Bounds, Transform) is not { } paint)
+        if (CreatePaint(foreground, run.Bounds) is not { } paint)
         {
             return;
         }
 
         Matrix matrix = Transform;
-        bool isUpright = matrix.M12 == 0 && matrix.M21 == 0 && matrix.M11 > 0 && Math.Abs(matrix.M11 - matrix.M22) < 1e-6 && !matrix.ContainsPerspective();
+        bool isUpright = IsAxisAligned(matrix) && matrix.M11 > 0 && Math.Abs(matrix.M11 - matrix.M22) < 1e-6;
         if (!isUpright)
         {
             Fill(run.ToGeometry(), paint);
             return;
         }
 
-        var sink = new PaintSink(_surface, paint, _clip.Mask);
+        NotePainted();
+        PaintSink sink = CreateSink(paint);
         foreach (PositionedGlyph glyph in run.Glyphs)
         {
             Point position = glyph.Position.Transform(matrix);
@@ -148,10 +171,7 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     {
         if (IsAxisAligned(Transform))
         {
-            Rect device = clip.TransformToAABB(Transform);
-            int left = (int)Math.Round(device.X);
-            int top = (int)Math.Round(device.Y);
-            PushClip(new PixelRect(left, top, Math.Max(0, (int)Math.Round(device.Right) - left), Math.Max(0, (int)Math.Round(device.Bottom) - top)));
+            PushClip(ToPixels(clip));
         }
         else
         {
@@ -171,7 +191,14 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
         }
     }
 
-    public void PushClip(IPlatformRenderInterfaceRegion region) => throw RegionsNotSupported();
+    public void PushClip(IPlatformRenderInterfaceRegion region)
+    {
+        Region changed = ((RegionImpl)region).Region;
+        _clips.Push(_clip);
+        _clip = changed.Rects.Count == 1
+            ? _clip with { Bounds = Normalize(changed.Bounds.Intersect(_clip.Bounds)) }
+            : _clip with { Bounds = Normalize(changed.Bounds.Intersect(_clip.Bounds)), Region = changed };
+    }
 
     public void PopClip() => _clip = _clips.Pop();
 
@@ -179,35 +206,23 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     {
         var shape = (GeometryImpl)clip;
         FlatPath path = shape.Flatten(Transform);
-        PixelRect bounds = PixelRect.FromRect(path.GetBounds(), 1).Inflated().Intersect(_clip.Bounds);
-        bounds = Normalize(bounds);
-        CoverageMask mask = CoverageMask.Create(_rasterizer, path, shape.FillRule, bounds, LinesPerPixel);
+        PixelRect bounds = Normalize(PixelRect.FromRect(path.GetBounds(), 1).Inflated().Intersect(_clip.Bounds));
+        CoverageMask mask = CoverageMask.Create(_rasterizer, path, shape.FillRule, bounds);
         _clips.Push(_clip);
-        _clip = new Clip(bounds, _clip.Mask is null ? mask : mask.Intersect(_clip.Mask, bounds));
+        _clip = _clip with { Bounds = bounds, Mask = _clip.Mask is null ? mask : mask.Intersect(_clip.Mask, bounds) };
     }
 
     public void PopGeometryClip() => PopClip();
 
-    public void PushLayer(Rect bounds) => PushLayer(1, null);
-
-    public void PopLayer() => ComposeLayer();
-
-    public void PushOpacity(double opacity, Rect? bounds) => PushLayer(opacity, null);
-
-    public void PopOpacity() => ComposeLayer();
-
-    public void PushOpacityMask(IBrush mask, Rect bounds) => PushLayer(1, Paint.Create(mask, bounds, Transform) ?? new SolidPaint(0));
-
-    public void PopOpacityMask() => ComposeLayer();
-
     public void PushRenderOptions(RenderOptions renderOptions)
     {
+        _options.Push(_renderOptions);
+        _renderOptions = renderOptions.MergeWith(_renderOptions);
     }
 
-    public void PopRenderOptions()
-    {
-    }
+    public void PopRenderOptions() => _renderOptions = _options.Pop();
 
+    /// <summary>Text always looks the same here: grey smoothing, placed at quarters of a pixel.</summary>
     public void PushTextOptions(TextOptions textOptions)
     {
     }
@@ -216,9 +231,6 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
     {
     }
 
-    private static NotSupportedException RegionsNotSupported() =>
-        new("Regions are not supported: IPlatformRenderInterface.SupportsRegions is false.");
-
     private static bool IsAxisAligned(Matrix matrix) =>
         matrix.M12 == 0 && matrix.M21 == 0 && !matrix.ContainsPerspective();
 
@@ -226,6 +238,70 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
 
     private static PixelRect Normalize(PixelRect rect) =>
         rect.Width <= 0 || rect.Height <= 0 ? new PixelRect(rect.X, rect.Y, 0, 0) : rect;
+
+    /// <summary>A rectangle in device pixels, its edges rounded. The transform must keep it upright.</summary>
+    private PixelRect ToPixels(Rect rect)
+    {
+        Rect device = rect.TransformToAABB(Transform);
+        int left = (int)Math.Round(device.X);
+        int top = (int)Math.Round(device.Y);
+        return new PixelRect(left, top, Math.Max(0, (int)Math.Round(device.Right) - left), Math.Max(0, (int)Math.Round(device.Bottom) - top));
+    }
+
+    private Paint? CreatePaint(IBrush? brush, Rect bounds) => Paint.Create(brush, bounds, Transform, _renderOptions.BitmapInterpolationMode);
+
+    private PaintSink CreateSink(Paint paint) => new(_surface, paint, _clip, _scratch);
+
+    /// <summary>Remembers what the display has to update. Drawing into a layer counts when the layer is laid down.</summary>
+    private void NotePainted()
+    {
+        if (_surface.Buffer != _frame || (_painted.Rects.Count == 1 && _painted.Bounds.Contains(_clip.Bounds)))
+        {
+            return;
+        }
+
+        foreach (PixelRect rect in _clip.Region?.Rects ?? [_clip.Bounds])
+        {
+            _painted.Add(Normalize(rect.Intersect(_clip.Bounds)));
+        }
+    }
+
+    private void FillRectangle(RoundedRect rect, Paint? paint)
+    {
+        if (paint is null)
+        {
+            return;
+        }
+
+        if (!rect.IsRounded && IsAxisAligned(Transform))
+        {
+            Rect device = rect.Rect.TransformToAABB(Transform);
+            PixelRect pixels = ToPixels(rect.Rect);
+            const double Tolerance = 1.0 / 512;
+            if (Math.Abs(device.X - pixels.X) < Tolerance && Math.Abs(device.Y - pixels.Y) < Tolerance
+                && Math.Abs(device.Right - pixels.Right) < Tolerance && Math.Abs(device.Bottom - pixels.Bottom) < Tolerance)
+            {
+                FillPixels(pixels, paint);
+                return;
+            }
+        }
+
+        Fill(PathGeometryImpl.FromRectangle(rect), paint);
+    }
+
+    /// <summary>Whole pixels need no rasterizer. Most of a desktop is made of them.</summary>
+    private void FillPixels(PixelRect rect, Paint paint)
+    {
+        PixelRect visible = Normalize(rect.Intersect(_clip.Bounds));
+        NotePainted();
+        PaintSink sink = CreateSink(paint);
+        Span<byte> full = _scratch.Coverage(visible.Width);
+        full.Fill(255);
+        for (int y = visible.Y; y < visible.Bottom; y++)
+        {
+            sink.Row(y, visible.X, full);
+        }
+    }
 
     private void Fill(GeometryImpl shape, Paint? paint)
     {
@@ -237,13 +313,14 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
 
     private void Fill(FlatPath path, FillRule fillRule, Paint paint)
     {
-        var sink = new PaintSink(_surface, paint, _clip.Mask);
-        _rasterizer.Fill(path, fillRule, _clip.Bounds, LinesPerPixel, ref sink);
+        NotePainted();
+        PaintSink sink = CreateSink(paint);
+        _rasterizer.Fill(path, fillRule, _clip.Bounds, ref sink);
     }
 
     private void Stroke(GeometryImpl shape, IPen? pen)
     {
-        if (pen is { Thickness: > 0 } && Paint.Create(pen.Brush, shape.Bounds.Inflate(pen.Thickness / 2), Transform) is { } paint)
+        if (pen is { Thickness: > 0 } && CreatePaint(pen.Brush, shape.Bounds.Inflate(pen.Thickness / 2)) is { } paint)
         {
             Fill(shape.GetWidenedGeometry(pen) as GeometryImpl ?? shape, paint);
         }
@@ -254,44 +331,4 @@ internal sealed class DrawingContextImpl : IDrawingContextImpl
         _clips.Push(_clip);
         _clip = _clip with { Bounds = Normalize(device.Intersect(_clip.Bounds)) };
     }
-
-    /// <summary>Redirects drawing to an empty buffer the size of the clip until <see cref="ComposeLayer"/>.</summary>
-    private void PushLayer(double opacity, Paint? mask)
-    {
-        _layers.Push(new Layer(_surface, ToByte(opacity), mask));
-        PixelRect bounds = _clip.Bounds;
-        _surface = new Surface(new PixelBuffer(bounds.Width, bounds.Height), bounds.X, bounds.Y);
-    }
-
-    private void ComposeLayer()
-    {
-        Surface source = _surface;
-        Layer layer = _layers.Pop();
-        _surface = layer.Parent;
-
-        PixelRect bounds = source.Bounds;
-        for (int y = bounds.Y; y < bounds.Bottom; y++)
-        {
-            ReadOnlySpan<uint> from = MemoryMarshal.Cast<int, uint>(source.Buffer.Row(y - bounds.Y));
-            Span<uint> to = MemoryMarshal.Cast<int, uint>(_surface.Buffer.Row(y - _surface.Y)).Slice(bounds.X - _surface.X, bounds.Width);
-            for (int x = 0; x < from.Length; x++)
-            {
-                if (from[x] == 0)
-                {
-                    continue;
-                }
-
-                uint opacity = layer.Mask is null
-                    ? layer.Opacity
-                    : ((layer.Mask.ColorAt(bounds.X + x, y) >> 24) * layer.Opacity) / 255;
-                to[x] = PixelMath.Over(to[x], PixelMath.Scale(from[x], opacity));
-            }
-        }
-    }
-
-    /// <param name="Bounds">The device pixels that may change.</param>
-    /// <param name="Mask">How much of each of them may change; covers at least <paramref name="Bounds"/>.</param>
-    private readonly record struct Clip(PixelRect Bounds, CoverageMask? Mask);
-
-    private readonly record struct Layer(Surface Parent, uint Opacity, Paint? Mask);
 }

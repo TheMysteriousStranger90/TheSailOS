@@ -1,3 +1,4 @@
+using TheSailOS.Core.Input;
 using TheSailOS.Core.Network;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
@@ -7,7 +8,7 @@ using TheSailOS.Core.Sound;
 
 namespace TheSailOS.Core;
 
-/// <summary>Everything that runs on top of an opened volume: processes, sessions, services, sound and network.</summary>
+/// <summary>Everything that runs on top of an opened volume: processes, sessions, services, sound, network and keyboard.</summary>
 public sealed class SystemRuntime
 {
     private readonly SchedulerService _scheduler;
@@ -17,7 +18,9 @@ public sealed class SystemRuntime
     /// <param name="probe">Threads and processors.</param>
     /// <param name="network">The network card.</param>
     /// <param name="sound">The sound card.</param>
-    public SystemRuntime(SailSystem system, TimeProvider clock, ISystemProbe probe, INetworkControl network, ISoundOutput sound)
+    /// <param name="keyboard">The keyboard.</param>
+    public SystemRuntime(
+        SailSystem system, TimeProvider clock, ISystemProbe probe, INetworkControl network, ISoundOutput sound, IKeyboardControl keyboard)
     {
         ArgumentNullException.ThrowIfNull(system);
 
@@ -30,6 +33,7 @@ public sealed class SystemRuntime
         Timers = new TimerTable(clock);
         Sound = new SoundPlayer(sound, system.Settings);
         Network = new NetworkService(network, system.Store, system.Log);
+        Keyboard = new KeyboardService(keyboard, system.Settings);
         Commands = new CommandRegistry();
         Interpreter = new CommandInterpreter(Commands, system.Files, Processes);
         _scheduler = new SchedulerService(system, Processes, Sessions, Tasks, Timers, Sound, Interpreter);
@@ -37,6 +41,7 @@ public sealed class SystemRuntime
         Services = new ServiceManager(system.Store, Processes, system.Log);
         Services.Register(_scheduler);
         Services.Register(Network);
+        Services.Register(Keyboard);
         CoreCommands.Register(this);
     }
 
@@ -57,6 +62,8 @@ public sealed class SystemRuntime
     public SoundPlayer Sound { get; }
 
     public NetworkService Network { get; }
+
+    public KeyboardService Keyboard { get; }
 
     public ServiceManager Services { get; }
 

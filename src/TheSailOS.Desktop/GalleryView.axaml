@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TheSailOS.Desktop"
+             x:Class="TheSailOS.Desktop.GalleryView"
+             x:DataType="vm:GalleryViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#2C2C2E" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14" />
+      <Setter Property="Margin" Value="8" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="Foreground" Value="#9CA3AF" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+  </UserControl.Styles>
+
+  <ThemeVariantScope RequestedThemeVariant="Dark">
+    <Border Background="#1A1A1E">
+      <ScrollViewer>
+        <DockPanel Margin="16">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,8,8">
+            <TextBlock Text="Rendering gallery" FontSize="24" VerticalAlignment="Center" />
+            <Button x:Name="SmallerButton" Content="Smaller" Command="{Binding ShrinkCommand}" />
+            <Button x:Name="LargerButton" Content="Larger" Command="{Binding EnlargeCommand}" />
+            <TextBlock Text="{Binding ScaleText}" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="AnimationSwitch" IsChecked="{Binding IsAnimated}" OnContent="Moving" OffContent="Still" />
+            <Button x:Name="LeaveButton" Content="Back to the shell" Command="{Binding ExitCommand}" />
+          </StackPanel>
+
+          <WrapPanel>
+            <Border Classes="card" Width="380" Height="200">
+              <DockPanel>
+                <TextBlock Classes="title" DockPanel.Dock="Top" Text="Images: original, reduced, enlarged, turned, as a pattern" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Image x:Name="Picture" Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="128" Height="128" />
+                  <StackPanel Spacing="8">
+                    <Image Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="40" Height="40" />
+                    <Image Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="70" Height="70" RenderTransform="rotate(12deg)" />
+                  </StackPanel>
+                  <Border Width="110" Height="128" CornerRadius="55">
+                    <Border.Background>
+                      <ImageBrush Source="avares://TheSailOS.Desktop/Assets/sail.png" TileMode="FlipXY" Stretch="Fill" DestinationRect="0,0,44,44" />
+                    </Border.Background>
+                  </Border>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="200">
+              <DockPanel>
+                <TextBlock Classes="title" DockPanel.Dock="Top" Text="Shadows: outside, coloured, inside, drop shadow, blur" />
+                <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center" Margin="6,0">
+                  <Border Width="52" Height="80" CornerRadius="8" Background="#3C3C40" BoxShadow="0 8 20 0 #C0000000" />
+                  <Border Width="52" Height="80" Background="#68217A" BoxShadow="0 0 18 3 #C084FC" />
+                  <Border Width="52" Height="80" CornerRadius="26" Background="#D1E7F8" BoxShadow="inset 4 4 12 0 #A0000000" />
+                  <TextBlock Text="Sail" FontSize="30" VerticalAlignment="Center" ClipToBounds="False">
+                    <TextBlock.Effect>
+                      <DropShadowEffect OffsetX="3" OffsetY="4" BlurRadius="6" Color="#C084FC" />
+                    </TextBlock.Effect>
+                  </TextBlock>
+                  <Image Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="64" Height="64">
+                    <Image.Effect>
+                      <BlurEffect Radius="6" />
+                    </Image.Effect>
+                  </Image>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="200">
+              <DockPanel>
+                <TextBlock Classes="title" DockPanel.Dock="Top" Text="Gradients: linear, radial, conic, transparent" />
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <Border Width="78" Height="110" CornerRadius="6">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#1363D2" />
+                        <GradientStop Offset="1" Color="#C084FC" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                  </Border>
+                  <Ellipse Width="78" Height="110">
+                    <Ellipse.Fill>
+                      <RadialGradientBrush GradientOrigin="35%,30%">
+                        <GradientStop Offset="0" Color="#F7FAFC" />
+                        <GradientStop Offset="1" Color="#68217A" />
+                      </RadialGradientBrush>
+                    </Ellipse.Fill>
+                  </Ellipse>
+                  <Border Width="78" Height="110">
+                    <Border.Background>
+                      <ConicGradientBrush>
+                        <GradientStop Offset="0" Color="#C084FC" />
+                        <GradientStop Offset="0.5" Color="#1363D2" />
+                        <GradientStop Offset="1" Color="#C084FC" />
+                      </ConicGradientBrush>
+                    </Border.Background>
+                  </Border>
+                  <Image Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="78" Height="78">
+                    <Image.OpacityMask>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0.2" Color="#FF000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                      </LinearGradientBrush>
+                    </Image.OpacityMask>
+                  </Image>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="200">
+              <DockPanel>
+                <TextBlock Classes="title" DockPanel.Dock="Top" Text="Clips, group opacity, combined shapes, dashes" />
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <Image Source="avares://TheSailOS.Desktop/Assets/sail.png" Width="84" Height="84">
+                    <Image.Clip>
+                      <EllipseGeometry Rect="4,4,76,76" />
+                    </Image.Clip>
+                  </Image>
+                  <Panel Width="84" Height="84" Opacity="0.5">
+                    <Rectangle Width="54" Height="54" Fill="#C084FC" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    <Rectangle Width="54" Height="54" Fill="#1363D2" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                  </Panel>
+                  <Path Fill="#C084FC" Stroke="#F7FAFC" StrokeThickness="1.5">
+                    <Path.Data>
+                      <CombinedGeometry GeometryCombineMode="Exclude">
+                        <CombinedGeometry.Geometry1>
+                          <EllipseGeometry Rect="0,0,76,76" />
+                        </CombinedGeometry.Geometry1>
+                        <CombinedGeometry.Geometry2>
+                          <EllipseGeometry Rect="26,-6,64,64" />
+                        </CombinedGeometry.Geometry2>
+                      </CombinedGeometry>
+                    </Path.Data>
+                  </Path>
+                  <Rectangle Width="60" Height="76" RadiusX="10" RadiusY="10" Stroke="#D1E7F8" StrokeThickness="2" StrokeDashArray="3,2" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="200">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Text: kerning, styles, underlines, languages" />
+                <TextBlock Text="AVATAR  Tokyo  Yacht  LTV" FontSize="22" />
+                <TextBlock FontSize="15" TextWrapping="Wrap">
+                  <Run FontWeight="Bold">Bold</Run>
+                  <Run FontStyle="Italic">Italic</Run>
+                  <Run TextDecorations="Underline">Underlined gypsy</Run>
+                  <Run TextDecorations="Strikethrough">Gone</Run>
+                </TextBlock>
+                <TextBlock FontSize="14" Text="Перо, парус и якорь. Ёлка, объём, щука." />
+                <TextBlock FontSize="14" Text="Perché no? Città, virtù, così, è già lì." />
+                <TextBlock FontSize="11" Text="Small print stays readable: 0123456789 €" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="200">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="title" Text="Popups, clipboard" Margin="0" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ComboBox x:Name="PortBox" Width="140" ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}" />
+                  <Button x:Name="MenuButton" Content="Menu">
+                    <Button.Flyout>
+                      <MenuFlyout>
+                        <MenuItem x:Name="RaiseItem" Header="Raise the sail" Command="{Binding ChooseCommand}" CommandParameter="raise" />
+                        <MenuItem Header="More">
+                          <MenuItem Header="Drop the anchor" Command="{Binding ChooseCommand}" CommandParameter="anchor" />
+                        </MenuItem>
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                  <Border x:Name="ContextArea" Background="#68217A" CornerRadius="4" Padding="10,6" ToolTip.Tip="A tooltip">
+                    <Border.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="Chosen by right click" Command="{Binding ChooseCommand}" CommandParameter="context" />
+                      </ContextMenu>
+                    </Border.ContextMenu>
+                    <TextBlock Text="Right-click" />
+                  </Border>
+                </StackPanel>
+                <TextBox x:Name="SourceBox" Text="{Binding Source}" PlaceholderText="Type here, copy with Ctrl+C" />
+                <TextBox x:Name="TargetBox" Text="{Binding Target}" PlaceholderText="Paste here with Ctrl+V" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="110">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="title" Text="Pointers" Margin="0" />
+                <UniformGrid Rows="1">
+                  <Border x:Name="HandArea" Background="#3C3C40" Margin="2" Height="44" Cursor="Hand" />
+                  <Border Background="#48484C" Margin="2" Cursor="Wait" />
+                  <Border Background="#3C3C40" Margin="2" Cursor="SizeWestEast" />
+                  <Border Background="#48484C" Margin="2" Cursor="BottomRightCorner" />
+                  <Border Background="#3C3C40" Margin="2" Cursor="SizeAll" />
+                  <Border Background="#48484C" Margin="2" Cursor="Help" />
+                  <Border Background="#3C3C40" Margin="2" Cursor="No" />
+                  <Border Background="#48484C" Margin="2" Cursor="Cross" />
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Width="380" Height="110">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="title" Text="{Binding LastChoice, StringFormat='Two places that change at once. Last choice: {0}'}" Margin="0" />
+                <ProgressBar IsIndeterminate="{Binding IsAnimated}" />
+                <Border Height="40" CornerRadius="4">
+                  <Border.Background>
+                    <VisualBrush TileMode="Tile" DestinationRect="0,0,40,20" Stretch="Fill">
+                      <VisualBrush.Visual>
+                        <Grid Width="40" Height="20" ColumnDefinitions="*,*">
+                          <Rectangle Fill="#68217A" />
+                          <Rectangle Grid.Column="1" Fill="#C084FC" Margin="4" />
+                        </Grid>
+                      </VisualBrush.Visual>
+                    </VisualBrush>
+                  </Border.Background>
+                </Border>
+              </StackPanel>
+            </Border>
+          </WrapPanel>
+        </DockPanel>
+      </ScrollViewer>
+    </Border>
+  </ThemeVariantScope>
+</UserControl>

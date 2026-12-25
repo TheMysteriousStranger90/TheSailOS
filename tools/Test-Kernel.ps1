@@ -7,7 +7,9 @@
     2. The same ISO is started in QEMU with a QMP socket, which "cosmos run" does not offer.
        The script types commands on the virtual keyboard, compares the exit codes the kernel
        reports on the serial port, saves two screenshots and turns the machine off.
-    3. In another machine it starts the desktop and uses it with the virtual mouse and keyboard.
+       It also types in the Russian and the Italian keyboard layout.
+    3. In another machine it starts the desktop and uses it with the virtual mouse and keyboard, then
+       a gallery with popups, clipboard, animation and scaling.
     4. In a third one it sets up an empty disk image, creates two users and checks after a restart
        that passwords stay hidden and that nobody gets around the permissions.
     5. In a fourth one it uses the network against small servers in this script, records the sound card
@@ -115,7 +117,8 @@ function Send-Text($Qmp, [string] $Text) {
 function Send-Key($Qmp, [string[]] $Codes) {
     $keys = @($Codes | ForEach-Object { @{ type = 'qcode'; data = $_ } })
     Invoke-Qmp $Qmp 'send-key' @{ keys = $keys; 'hold-time' = 20 }
-    Start-Sleep -Milliseconds 45
+    # QEMU works off the keys in the background, 40 ms for each; without the wait a mouse click would overtake them.
+    Start-Sleep -Milliseconds (5 + 40 * $keys.Count)
 }
 
 # The QEMU bundled with Cosmos has no PNG support, so it writes a PPM (RGB rows) that is converted here.
@@ -201,6 +204,32 @@ function Invoke-Line($Machine, [string[]] $Lines, [string] $Expected, [string] $
     "PASS  $What -> $actual"
 }
 
+# Alt+Shift, held a little longer than other keys: the kernel looks at them 50 times a second.
+function Switch-Layout($Machine, [string] $Expected) {
+    $count = [regex]::Matches((Get-Content $Machine.Log -Raw), "keyboard $Expected").Count
+    $keys = @(@{ type = 'qcode'; data = 'alt' }, @{ type = 'qcode'; data = 'shift' })
+    Invoke-Qmp $Machine.Qmp 'send-key' @{ keys = $keys; 'hold-time' = 150 }
+    $pattern = "keyboard $Expected"
+    [void](Wait-SerialLog $Machine.Log { param($text) [regex]::Matches($text, $pattern).Count -gt $count }.GetNewClosure() "the layout $Expected" $Machine.Process)
+    Start-Sleep -Milliseconds 300
+}
+
+# Types a word in another layout and compares the checksum of what arrived.
+function Invoke-Layout($Machine, [string] $Layout, [scriptblock] $Type, [string] $Checksum) {
+    Send-Text $Machine.Qmp "ask word; echo `"`$word`" > word.txt; checksum word.txt | grep ^$Checksum`n"
+    Start-Sleep -Milliseconds 300
+    $order = 'en', 'ru', 'it'
+    for ($i = 1; $order[$i - 1] -ne $Layout; $i++) { Switch-Layout $Machine $order[$i] }
+    & $Type
+    Start-Sleep -Milliseconds 200
+    Save-Screenshot $Machine.Qmp (Join-Path $artifacts "keyboard-$Layout.png")
+    for (; $i -le 3; $i++) { Switch-Layout $Machine $order[$i % 3] }
+    Send-Text $Machine.Qmp "`n"
+    $result = Wait-Event $Machine "typing in $Layout"
+    if ($result -ne 0) { throw "Typing in the layout '$Layout' gave other letters. See artifacts/keyboard-$Layout.png" }
+    "PASS  typing in the layout '$Layout'"
+}
+
 function Test-Shell {
     $steps = @(
         @{ Line = 'about'; Exit = 0 }
@@ -231,6 +260,16 @@ function Test-Shell {
         Start-Sleep -Milliseconds 300 # the prompt is drawn just after the session starts
         Save-Screenshot $qmp $bootScreenshot
         foreach ($step in $steps) { Invoke-Line $machine $step.Line $step.Exit }
+
+        # The same keys in three languages. Alt+Shift switches, the right Alt key types the third character of a key.
+        Invoke-Layout $machine 'ru' {
+            Send-Text $qmp 'gfhec'; Send-Key $qmp 'alt_r', 'shift', 'backslash'; Send-Key $qmp 'shift', '3'
+        } '16049063b19f0dbd'
+        Invoke-Layout $machine 'it' {
+            Send-Text $qmp 'perch'; Send-Key $qmp 'shift', 'bracket_left'; Send-Key $qmp 'spc'; Send-Key $qmp 'bracket_left'; Send-Text $qmp ' l'
+            Send-Key $qmp 'equal'; Send-Key $qmp 'shift', 'minus'; Send-Key $qmp 'spc'; Send-Key $qmp 'alt_r', 'e'; Send-Key $qmp 'alt_r', 'semicolon'
+        } '6d5d8dd71b39b379'
+        Invoke-Line $machine 'keyboard' 0
 
         # A job that never waits must not slow down the keyboard, and Ctrl+C must end an endless loop.
         Invoke-Line $machine 'while true; do n=1; done &' 0
@@ -271,13 +310,73 @@ function Move-Pointer($Machine, [int] $X, [int] $Y) {
     }
 }
 
-function Send-Click($Machine, [int] $X, [int] $Y) {
+function Send-Click($Machine, [int] $X, [int] $Y, [string] $Button = 'left', [int] $Milliseconds = 60) {
     Move-Pointer $Machine $X $Y
-    Start-Sleep -Milliseconds 200
     foreach ($down in $true, $false) {
-        Invoke-Qmp $Machine.Qmp 'input-send-event' @{ events = @(@{ type = 'btn'; data = @{ button = 'left'; down = $down } }) }
-        Start-Sleep -Milliseconds 250
+        Invoke-Qmp $Machine.Qmp 'input-send-event' @{ events = @(@{ type = 'btn'; data = @{ button = $Button; down = $down } }) }
+        Start-Sleep -Milliseconds $Milliseconds
     }
+}
+
+# Popups, clipboard, layouts, animation and scale on the page that shows what the renderer can do.
+function Test-Gallery($Machine, [scriptblock] $Wait) {
+    $qmp = $Machine.Qmp
+    Send-Text $qmp "desktop gallery`n"
+    [void](& $Wait '(?s)desktop started in \d+ ms.*desktop started in \d+ ms' 'the gallery')
+    Start-Sleep -Milliseconds 1500
+    Save-Screenshot $qmp (Join-Path $artifacts 'gallery.png')
+
+    Send-Click $Machine 899 333
+    Start-Sleep -Milliseconds 700
+    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-list.png')
+    Send-Key $qmp 'down'; Send-Key $qmp 'ret'
+    [void](& $Wait 'gallery port=Venezia' 'the choice from the list')
+    Start-Sleep -Milliseconds 500
+    Send-Click $Machine 1005 333
+    Start-Sleep -Milliseconds 700
+    Send-Key $qmp 'ret'
+    [void](& $Wait 'gallery choice=raise' 'the choice from the menu')
+    Start-Sleep -Milliseconds 500
+    Send-Click $Machine 1086 332 -Button right
+    Start-Sleep -Milliseconds 700
+    Send-Click $Machine 1116 356
+    [void](& $Wait 'gallery choice=context' 'the choice from the context menu')
+    'PASS  list, menu and context menu open and close'
+
+    Start-Sleep -Milliseconds 500
+    Send-Click $Machine 1005 373
+    Switch-Layout $Machine 'ru'
+    Send-Text $qmp 'gfhec'
+    Start-Sleep -Milliseconds 300
+    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-typed.png')
+    Send-Key $qmp 'ctrl', 'a'; Send-Key $qmp 'ctrl', 'c'
+    Send-Click $Machine 1005 413
+    Send-Key $qmp 'ctrl', 'v'
+    [void](& $Wait 'gallery pasted 5 letters, same=True' 'the text from the clipboard')
+    Switch-Layout $Machine 'it'; Switch-Layout $Machine 'en'
+    'PASS  Russian text goes through the clipboard'
+
+    Send-Click $Machine 452 32
+    Start-Sleep -Seconds 6
+    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-moving.png')
+    Send-Click $Machine 452 32
+
+    Send-Click $Machine 341 31
+    [void](& $Wait 'gallery scale=125' '125 %')
+    Start-Sleep -Milliseconds 700
+    Send-Click $Machine 426 39
+    [void](& $Wait 'gallery scale=150' '150 %')
+    Start-Sleep -Milliseconds 1000
+    Save-Screenshot $qmp (Join-Path $artifacts 'gallery-150.png')
+    Send-Click $Machine 400 47
+    Start-Sleep -Milliseconds 700
+    Send-Click $Machine 334 39
+    [void](& $Wait 'gallery scale=100' '100 %')
+    'PASS  the scale changes to 150 % and back'
+    Start-Sleep -Milliseconds 700
+    Send-Click $Machine 607 32
+    [void](& $Wait '(?s)exit code 0.*exit code 0' 'the return from the gallery')
+    'PASS  the desktop starts a second time'
 }
 
 function Test-Desktop {
@@ -298,13 +397,18 @@ function Test-Desktop {
         [void](& $wait 'desktop clicks=2 ' 'the second click')
         'PASS  the button reacts to the mouse'
 
+        # Faster than frames are drawn: every press and release has to be kept.
+        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 322 154 -Milliseconds 25 }
+        [void](& $wait 'desktop clicks=12 ' 'ten quick clicks')
+        'PASS  no quick click is lost'
+
         Send-Click $machine 640 202
         Send-Text $machine.Qmp 'captain nemo'
         Start-Sleep -Seconds 1
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'desktop-typed.png')
 
         Send-Click $machine 536 154
-        [void](& $wait 'desktop clicks=2 dark=False' 'the light theme')
+        [void](& $wait 'desktop clicks=12 dark=False' 'the light theme')
         'PASS  the theme switches'
         Start-Sleep -Seconds 1
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'desktop-light.png')
@@ -313,6 +417,7 @@ function Test-Desktop {
         Send-Click $machine 440 154
         [void](& $wait 'exit code 0' 'the return to the shell')
         'PASS  the desktop returns to the shell'
+        Test-Gallery $machine $wait
         Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | ForEach-Object { "      $($_.Matches[0].Value)" }
     }
     finally {

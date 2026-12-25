@@ -1,4 +1,5 @@
 using Cosmos.Kernel.System.Sessions;
+using TheSailOS.Core.Consoles;
 using TheSailOS.Core.Shell.Editing;
 
 namespace TheSailOS.Kernel;
@@ -72,13 +73,13 @@ internal sealed class ConsoleScreen : ILineScreen
     public void Write(string text)
     {
         Console.ForegroundColor = ConsoleColor.White;
-        Console.Write(text);
+        Console.Write(ConsoleCodePage.Encode(text));
     }
 
     public void Write(string text, ConsoleColor color)
     {
         Console.ForegroundColor = color;
-        Console.Write(text);
+        Console.Write(ConsoleCodePage.Encode(text));
         Console.ForegroundColor = ConsoleColor.White;
     }
 
@@ -87,7 +88,7 @@ internal sealed class ConsoleScreen : ILineScreen
     public static void WritePrompt(string text)
     {
         Console.ForegroundColor = ConsoleColor.Magenta;
-        Console.Write(text);
+        Console.Write(ConsoleCodePage.Encode(text));
         Console.ForegroundColor = ConsoleColor.White;
     }
 
