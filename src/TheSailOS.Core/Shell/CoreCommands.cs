@@ -25,6 +25,7 @@ public static class CoreCommands
         registry.Register(new HelpCommand(registry));
         registry.Register(new AboutCommand());
         registry.Register(new EchoCommand());
+        registry.Register(new ClearCommand());
         registry.Register(ClockCommand.Date(clock));
         registry.Register(ClockCommand.Time(clock));
         registry.Register(new SetTimeCommand(system));
@@ -40,6 +41,7 @@ public static class CoreCommands
         registry.Register(new CopyCommand(system.Files));
         registry.Register(new MoveCommand(system.Files));
         registry.Register(new DeleteCommand(system.Files));
+        registry.Register(new TrashCommand(runtime.Trash));
         registry.Register(new ShowPermissionsCommand(system.Files));
         registry.Register(new SetPermissionsCommand(system));
         registry.Register(new BackCommand(system.Files));
@@ -102,6 +104,7 @@ public static class CoreCommands
         registry.Register(new ScheduleCommand(runtime));
         registry.Register(new TimerCommand(runtime.Timers));
         registry.Register(new DisksCommand(runtime));
+        registry.Register(new SetupDiskCommand(runtime));
         registry.Register(new FreeSpaceCommand(runtime));
 
         registry.Register(new NetworkConfigureCommand(runtime));

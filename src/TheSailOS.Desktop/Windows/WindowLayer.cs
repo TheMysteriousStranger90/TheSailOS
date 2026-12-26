@@ -41,11 +41,13 @@ public sealed class WindowLayer : Canvas
             if (old is not null)
             {
                 old.WindowsChanged -= OnWindowsChanged;
+                old.FocusRequested -= FocusActive;
             }
 
             if (current is not null)
             {
                 current.WindowsChanged += OnWindowsChanged;
+                current.FocusRequested += FocusActive;
                 Update();
             }
         }
@@ -103,17 +105,22 @@ public sealed class WindowLayer : Canvas
         if (active != _active)
         {
             _active = active;
-            if (active is not null)
-            {
-                // Its content exists only after the next layout.
-                Dispatcher.UIThread.Post(() => FocusFrame(active), DispatcherPriority.Input);
-            }
+            FocusActive();
+        }
+    }
+
+    /// <summary>The content of a new window exists only after the next layout.</summary>
+    private void FocusActive()
+    {
+        if (_active is { } active)
+        {
+            Dispatcher.UIThread.Post(() => FocusFrame(active), DispatcherPriority.Input);
         }
     }
 
     private void FocusFrame(WindowViewModel window)
     {
-        if (window == _active && Desktop is { IsSomethingOpen: false } && _frames.TryGetValue(window, out WindowFrame? frame))
+        if (window == _active && IsEffectivelyEnabled && IsEffectivelyVisible && Desktop is { IsSomethingOpen: false } && _frames.TryGetValue(window, out WindowFrame? frame))
         {
             frame.FocusContent();
         }

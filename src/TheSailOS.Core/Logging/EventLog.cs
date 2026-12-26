@@ -57,6 +57,33 @@ public sealed class EventLog(DiskStore store, SystemSettings settings, TimeProvi
         return [.. lines.TakeLast(count)];
     }
 
+    /// <summary>The most recent events, newest first. Older files are read as far as they are needed.</summary>
+    public IReadOnlyList<LogEvent> ReadEvents(int count)
+    {
+        var events = new List<LogEvent>();
+        lock (store.SyncRoot)
+        {
+            for (int number = 0; events.Count < count; number++)
+            {
+                SailPath file = number == 0 ? s_current : Archive(number);
+                if (!store.FileExists(file))
+                {
+                    break;
+                }
+
+                foreach (string line in Encoding.UTF8.GetString(store.ReadAllBytes(file)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Reverse())
+                {
+                    if (LogEvent.TryParse(line, out LogEvent? parsed))
+                    {
+                        events.Add(parsed);
+                    }
+                }
+            }
+        }
+
+        return [.. events.Take(count)];
+    }
+
     /// <summary>Names typed by strangers end up here; a line break in one must not look like another event.</summary>
     private static string OneLine(string text) =>
         string.Concat(text.Select(character => char.IsControl(character) ? '?' : character));

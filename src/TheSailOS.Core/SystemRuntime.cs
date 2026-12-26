@@ -1,4 +1,5 @@
 using TheSailOS.Core.Input;
+using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
@@ -35,6 +36,7 @@ public sealed class SystemRuntime
         Sessions = new SessionTable(clock);
         Tasks = new TaskTable(system.Store, clock);
         Accounts = new AccountManager(system, Tasks);
+        Trash = new TrashBin(system.Files, clock);
         system.Settings.Changed += name =>
         {
             if (name.StartsWith(SystemClock.SettingPrefix, StringComparison.Ordinal))
@@ -68,6 +70,8 @@ public sealed class SystemRuntime
     public IDiskControl Disks { get; }
 
     public AccountManager Accounts { get; }
+
+    public TrashBin Trash { get; }
 
     public ProcessTable Processes { get; }
 
@@ -105,6 +109,17 @@ public sealed class SystemRuntime
             Services.Stop(Network.Name);
             NetworkControl.Disable();
         }
+    }
+
+    /// <summary>Erases a disk for a new system. Whoever calls it has asked for the name of the disk again.</summary>
+    public void SetUpDisk(string administrator, string name)
+    {
+        lock (System.Store.SyncRoot)
+        {
+            Disks.SetUp(name);
+        }
+
+        System.Log.Write(EventLevel.Warning, administrator, $"Disk {name} erased and set up");
     }
 
     /// <summary>Runs a task now, in addition to its schedule.</summary>

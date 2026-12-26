@@ -6,9 +6,11 @@ internal sealed class FakeProbe : ISystemProbe
 {
     public int ProcessorCount => 1;
 
-    public TimeSpan BusyTime => TimeSpan.FromSeconds(1);
+    public TimeSpan BusyTime { get; set; } = TimeSpan.FromSeconds(1);
 
-    public TimeSpan Uptime => TimeSpan.FromMinutes(61);
+    public TimeSpan Uptime { get; set; } = TimeSpan.FromMinutes(61);
+
+    public long TotalMemory => 2L << 30;
 
     public long FreeMemory { get; set; } = 1L << 30;
 

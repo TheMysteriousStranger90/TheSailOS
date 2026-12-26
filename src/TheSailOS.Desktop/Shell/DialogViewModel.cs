@@ -24,6 +24,16 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
 
     public bool NeedsAccount => Action is not null;
 
+    /// <summary>Whether it asks for a text, such as a name.</summary>
+    public bool HasInput { get; init; }
+
+    /// <summary>The text that has to be typed to go on, or <see langword="null"/>. For what cannot be undone.</summary>
+    public string? RequiredInput { get; init; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
+    public partial string Input { get; set; } = "";
+
     /// <summary>The administrator who has allowed it, if one had to.</summary>
     public string? Approver { get; private set; }
 
@@ -82,5 +92,5 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
         }
     }
 
-    private bool CanAccept() => !IsBusy;
+    private bool CanAccept() => !IsBusy && (!HasInput || (RequiredInput is null ? !string.IsNullOrWhiteSpace(Input) : Input.Trim() == RequiredInput));
 }

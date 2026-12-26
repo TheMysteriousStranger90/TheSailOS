@@ -1,3 +1,5 @@
+using TheSailOS.Core.Security;
+
 namespace TheSailOS.Core.Processes;
 
 /// <summary>Everything that runs. Each process has a thread of the kernel for itself.</summary>
@@ -34,10 +36,11 @@ public sealed class ProcessTable(ISystemProbe probe, TimeProvider clock)
     /// <param name="owner">The user it belongs to.</param>
     /// <param name="kind">What it is.</param>
     /// <param name="body">What it does. It should look at <see cref="SailProcess.IsCancelled"/> regularly.</param>
-    public SailProcess Start(string name, string owner, ProcessKind kind, Action<SailProcess> body)
+    /// <param name="onCancel">Called when it is asked to stop, if it waits for something and cannot look.</param>
+    public SailProcess Start(string name, string owner, ProcessKind kind, Action<SailProcess> body, Action? onCancel = null)
     {
         EnsureMemory();
-        SailProcess process = Add(name, owner, kind, onCancel: null);
+        SailProcess process = Add(name, owner, kind, onCancel);
         WorkerThreads.Run(() => Run(process, body));
         return process;
     }
@@ -56,6 +59,28 @@ public sealed class ProcessTable(ISystemProbe probe, TimeProvider clock)
         {
             throw new InvalidOperationException(failure.Message, failure);
         }
+    }
+
+    /// <summary>Asks a process to stop.</summary>
+    /// <param name="process">Not a service: those belong to <see cref="Services.ServiceManager"/>.</param>
+    /// <param name="identity">Its owner or an administrator.</param>
+    /// <exception cref="UnauthorizedAccessException">It belongs to somebody else.</exception>
+    public static void Stop(SailProcess process, Identity identity)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        if (process.Kind == ProcessKind.Service)
+        {
+            throw new ArgumentException($"'{process.Name}' is a service. Use 'service stop {process.Name}'.");
+        }
+
+        if (!identity.IsAdministrator && !identity.Is(process.Owner))
+        {
+            throw new UnauthorizedAccessException($"This process belongs to {process.Owner}.");
+        }
+
+        process.Cancel();
     }
 
     private void EnsureMemory()

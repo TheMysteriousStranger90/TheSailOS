@@ -267,6 +267,8 @@ public sealed partial class TextSet
 
     public required SettingsTextSet Settings { get; init; }
 
+    public required AppTextSet Apps { get; init; }
+
     public static TextSet For(InterfaceLanguage language) => language switch
     {
         InterfaceLanguage.Russian => Russian,

@@ -11,9 +11,10 @@
     3. In another machine it uses the desktop with the virtual mouse and keyboard: menu, dock, windows,
        panels, notifications, lock, and a gallery with popups and the clipboard.
     4. In a third one it changes the settings: colours, wallpaper, mouse, clock, and an export.
-    5. In a fourth one it sets up an empty disk image, creates two users and checks after a restart
+    5. In a fourth one it uses the applications: terminal, files, editor, pictures, task manager, calculator, disks, log.
+    6. In a fifth one it sets up an empty disk image, creates two users and checks after a restart
        that passwords stay hidden and that nobody gets around the permissions.
-    6. In a fifth one it uses the network against small servers in this script, records the sound card
+    7. In a sixth one it uses the network against small servers in this script, records the sound card
        into a file and measures it, and works on two consoles.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
@@ -24,7 +25,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Security', 'Services')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -233,11 +234,11 @@ function Invoke-Line($Machine, [string[]] $Lines, [string] $Expected, [string] $
     "PASS  $What -> $actual"
 }
 
-# Alt+Shift, held for as long as somebody quick would do it.
+# Alt+Shift, held so shortly that no thread would notice: it proves that KeyboardManagerPlug works.
 function Switch-Layout($Machine, [string] $Expected) {
     $count = [regex]::Matches((Get-Content $Machine.Log -Raw), "keyboard $Expected").Count
     $keys = @(@{ type = 'qcode'; data = 'alt' }, @{ type = 'qcode'; data = 'shift' })
-    Invoke-Qmp $Machine.Qmp 'send-key' @{ keys = $keys; 'hold-time' = 50 }
+    Invoke-Qmp $Machine.Qmp 'send-key' @{ keys = $keys; 'hold-time' = 5 }
     $pattern = "keyboard $Expected"
     [void](Wait-SerialLog $Machine.Log { param($text) [regex]::Matches($text, $pattern).Count -gt $count }.GetNewClosure() "the layout $Expected" $Machine.Process)
     Start-Sleep -Milliseconds 300
@@ -362,7 +363,10 @@ function Open-FromMenu($Machine, [string] $Search) {
     Send-Key $Machine.Qmp 'meta_l'
     Wait-Line $Machine 'desktop menu' 'the menu'
     Start-Sleep -Milliseconds 400
-    Send-Text $Machine.Qmp "$Search`n"
+    Send-Text $Machine.Qmp $Search
+    # The keyboard of QEMU has room for about five keys. After a pause of the kernel the last one could get lost.
+    Start-Sleep -Milliseconds 200
+    Send-Key $Machine.Qmp 'ret'
 }
 
 # The page that shows what the renderer can do: popups, clipboard and layouts.
@@ -424,11 +428,11 @@ function Test-Desktop {
         $machine.X = 640; $machine.Y = 400
         Open-FromMenu $machine 'shor'
         Wait-Line $machine 'windows=1 active=shortcuts placement=Normal' 'the window from the menu'
-        Send-Click $machine 603 738
-        Wait-Line $machine 'windows=2 active=about' 'the window from the dock'
+        Open-FromMenu $machine 'about'
+        Wait-Line $machine 'windows=2 active=about' 'the second window'
         Start-Sleep -Milliseconds 700
         Save-Screenshot $qmp (Join-Path $artifacts 'desktop-windows.png')
-        'PASS  windows open from the menu and the dock'
+        'PASS  windows open from the menu'
 
         Send-Drag $machine 322 180 3 400
         Wait-Line $machine 'active=about placement=Left' 'the window at the left edge'
@@ -446,7 +450,7 @@ function Test-Desktop {
 
         # Ten clicks, faster than the windows are drawn: each one shows or hides the window. The button is down for only
         # 5 ms, which no thread would notice: it proves that MouseManagerPlug works.
-        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 677 738 -Milliseconds 5; Start-Sleep -Milliseconds 60 }
+        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 862 738 -Milliseconds 5; Start-Sleep -Milliseconds 60 }
         $start = $machine.Position
         [void](Wait-SerialLog $machine.Log { param($text) [regex]::Matches($text.Substring($start), 'desktop windows=2').Count -ge 10 }.GetNewClosure() 'ten quick clicks' $machine.Process)
         'PASS  no quick click is lost'
@@ -536,7 +540,7 @@ function Test-Settings {
         Wait-Line $machine 'desktop started in' 'the desktop'
         Start-Sleep -Seconds 2
         $machine.X = 640; $machine.Y = 400
-        Send-Click $machine 751 738
+        Send-Click $machine 862 738
         Wait-Line $machine 'active=settings placement=Normal' 'the settings from the dock'
         # Fills the screen, so that everything has its place.
         Send-Key $qmp 'alt', 'w'
@@ -586,9 +590,9 @@ function Test-Settings {
         Save-Screenshot $qmp (Join-Path $artifacts 'settings-clock.png')
         'PASS  an administrator changes the time zone'
 
-        Open-Settings $machine 'disks' 'disks'
+        Open-Settings $machine 'startup' 'services'
         Start-Sleep -Milliseconds 700
-        Save-Screenshot $qmp (Join-Path $artifacts 'settings-disks.png')
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-services.png')
         Open-Settings $machine 'users' 'users'
         Save-Screenshot $qmp (Join-Path $artifacts 'settings-users.png')
         Open-Settings $machine 'profiles' 'profiles'
@@ -614,6 +618,144 @@ function Test-Settings {
     }
     catch {
         if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'settings-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+    }
+}
+
+# Types a command into the terminal on the desktop and compares its exit code.
+function Invoke-Terminal($Machine, [string] $Line, [string] $Expected, [string] $What = $Line) {
+    Send-Text $Machine.Qmp "$Line`n"
+    Wait-Line $Machine "terminal command finished with exit code $Expected\r?\n" "the end of '$What'"
+    "PASS  terminal: $What -> $Expected"
+}
+
+function Test-Apps {
+    $machine = Start-Machine 'apps' -Console 1
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop started in' 'the desktop'
+        Start-Sleep -Seconds 2
+        $machine.X = 640; $machine.Y = 400
+
+        Send-Click $machine 566 738
+        Wait-Line $machine 'active=terminal' 'the terminal from the dock'
+        Start-Sleep -Milliseconds 1200
+        Invoke-Terminal $machine "echo 'for i in 1 2; do echo tide; done' > a.sail" 0 'write a script'
+        Invoke-Terminal $machine 'test "$(run a.sail | wc -l)" = 2' 0
+        Invoke-Terminal $machine 'seq 60' 0
+        Send-Text $qmp "while true; do n=1; done`n"
+        Start-Sleep -Milliseconds 800
+        Send-Key $qmp 'ctrl', 'c'
+        Wait-Line $machine 'terminal command finished with exit code 130' 'the end of the endless loop'
+        'PASS  Ctrl+C ends an endless loop in a window'
+        Send-Text $qmp 'read a.s'
+        Send-Key $qmp 'tab'
+        Invoke-Terminal $machine '' 0 'a completed name'
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-terminal.png')
+
+        # Another tab with a program that draws; the window closes with its last tab.
+        Send-Key $qmp 'ctrl', 'shift', 't'
+        Start-Sleep -Milliseconds 900
+        Send-Text $qmp "textedit note.txt`n"
+        Start-Sleep -Milliseconds 700
+        Send-Text $qmp 'ahoy'
+        Send-Key $qmp 'ctrl', 's'
+        Start-Sleep -Milliseconds 400
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-terminal-editor.png')
+        Send-Key $qmp 'ctrl', 'q'
+        Wait-Line $machine 'terminal command finished with exit code 0' 'the end of the editor'
+        Send-Text $qmp "exit`n"
+        Start-Sleep -Milliseconds 900
+        Send-Text $qmp "exit`n"
+        Wait-Line $machine 'windows=0' 'the closed terminal'
+        'PASS  tabs and a full-screen program in the terminal'
+
+        # A script from the list of files into the editor, only with keys: Documents, Downloads, a.sail.
+        Send-Click $machine 492 738
+        Wait-Line $machine 'active=files' 'the files from the dock'
+        Start-Sleep -Milliseconds 1200
+        1..3 | ForEach-Object { Send-Key $qmp 'down' }
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-files.png')
+        Send-Key $qmp 'ret'
+        Wait-Line $machine 'active=editor' 'the editor with the script'
+        Start-Sleep -Milliseconds 1200
+        Send-Key $qmp 'ctrl', 'end'
+        Send-Text $qmp "echo done # last`n"
+        Send-Key $qmp 'ctrl', 's'
+        Wait-Line $machine 'editor saved a file' 'the saved script'
+        Start-Sleep -Milliseconds 500
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-editor.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'active=files' 'the files again'
+        'PASS  the editor opens a script from the files and saves it'
+
+        # note.txt is below a.sail. It goes into the trash.
+        Start-Sleep -Milliseconds 500
+        Send-Key $qmp 'down'
+        Send-Key $qmp 'delete'
+        Start-Sleep -Milliseconds 1200
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        Send-Click $machine 566 738
+        Wait-Line $machine 'active=terminal'
+        Start-Sleep -Milliseconds 1200
+        Invoke-Terminal $machine 'trash -l | grep note.txt' 0
+        Invoke-Terminal $machine 'grep last a.sail; test ! -e note.txt' 0
+        Invoke-Terminal $machine 'trash -r 1; grep ahoy note.txt' 0
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+
+        # A picture of the screen, shown and used as the wallpaper.
+        Send-Key $qmp 'alt', 'p'
+        Wait-Line $machine 'desktop screenshot' 'the picture of the screen'
+        Send-Click $machine 492 738
+        Wait-Line $machine 'active=files'
+        Start-Sleep -Milliseconds 1200
+        Send-Key $qmp 'down'; Send-Key $qmp 'ret' # Documents
+        Start-Sleep -Milliseconds 1200
+        Send-Key $qmp 'down'; Send-Key $qmp 'ret'
+        Wait-Line $machine 'images shows a picture' 'the picture'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-images.png')
+        Send-Click $machine 589 177
+        Wait-Line $machine 'desktop shows the own wallpaper' 'the picture behind the windows'
+        Send-Key $qmp 'alt', 'q'; Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-wallpaper.png')
+        'PASS  a screenshot is saved, shown and used as the wallpaper'
+
+        Send-Click $machine 714 738
+        Wait-Line $machine 'active=monitor' 'the task manager'
+        Start-Sleep -Seconds 6
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-monitor.png')
+        Send-Key $qmp 'alt', 'q'
+        Send-Click $machine 788 738
+        Wait-Line $machine 'active=calculator' 'the calculator'
+        Start-Sleep -Milliseconds 900
+        Send-Text $qmp "2*(3+4)^2`n"
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-calculator.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'disks'
+        Wait-Line $machine 'active=disks' 'the disks'
+        Start-Sleep -Milliseconds 1500
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-disks.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'event log'
+        Wait-Line $machine 'active=log' 'the event log'
+        Start-Sleep -Milliseconds 1200
+        Save-Screenshot $qmp (Join-Path $artifacts 'apps-log.png')
+        'PASS  task manager, calculator, disks and event log open'
+
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|desktop \w+ failed: \w+|terminal error \w+') { throw "The desktop reported '$($Matches[0])'" }
+        Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | Select-Object -Last 2 | ForEach-Object { "      $($_.Matches[0].Value)" }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'apps-failed.png') }
         throw
     }
     finally {
@@ -879,8 +1021,8 @@ function Test-Soak {
 
         for ($round = 1; (Get-Date) -lt $end; $round++) {
             # Two windows from the dock: open, drag to an edge and away again, switch, close.
-            Send-Click $machine 603 738
-            Send-Click $machine 677 738
+            Send-Click $machine 640 738
+            Send-Click $machine 714 738
             Send-Key $qmp 'alt', 'w'
             Send-Key $qmp 'alt', 's'
             Send-Drag $machine 640 200 3 (300 + ($round % 4) * 40)
@@ -905,9 +1047,23 @@ function Test-Soak {
             Send-Key $qmp 'alt', 'q'
             if ($round % 3 -eq 0) {
                 # The settings have the most controls of all windows.
-                Send-Click $machine 751 738
+                Send-Click $machine 862 738
                 Open-FromMenu $machine ('wallp', 'network', 'security', 'users', 'colours')[($round / 3) % 5]; $menus++
                 Start-Sleep -Milliseconds 700
+                Send-Key $qmp 'alt', 'q'
+            }
+
+            if ($round % 2 -eq 0) {
+                # A terminal starts a process and writes much, the files read the disk.
+                Send-Click $machine 566 738
+                Start-Sleep -Milliseconds 800
+                Send-Text $qmp "seq 300`n"
+                Start-Sleep -Milliseconds 500
+                Send-Text $qmp "exit`n"
+                Start-Sleep -Milliseconds 500
+                Send-Click $machine 492 738
+                Start-Sleep -Milliseconds 500
+                Send-Key $qmp 'down'; Send-Key $qmp 'ret'
                 Send-Key $qmp 'alt', 'q'
             }
 
@@ -938,6 +1094,18 @@ function Test-Soak {
     }
 }
 
+# Runs one part of the tests in a process of its own.
+function Start-Part([string] $Name) {
+    $output = Join-Path $artifacts "test-$Name.txt"
+    $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $Name, '-Accelerator', $Accelerator,
+        '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB
+    if ($Show) { $arguments += '-Show' }
+    $process = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList $arguments `
+        -RedirectStandardOutput $output -RedirectStandardError "$output.err"
+    [void] $process.Handle # without this the exit code is lost
+    @{ Name = $Name; Process = $process; Output = $output }
+}
+
 if ($SoakMinutes -gt 0) {
     Test-Soak
 }
@@ -948,16 +1116,10 @@ else {
     # Alone, because "cosmos run" lets QEMU reserve 1 GB more than the other machines need.
     '--- Boot'
     Test-Boot
-    $jobs = foreach ($name in 'Shell', 'Desktop', 'Settings', 'Security', 'Services') {
-        $output = Join-Path $artifacts "test-$name.txt"
-        $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $name, '-Accelerator', $Accelerator,
-            '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB
-        if ($Show) { $arguments += '-Show' }
-        $process = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList $arguments `
-            -RedirectStandardOutput $output -RedirectStandardError "$output.err"
-        [void] $process.Handle # without this the exit code is lost
-        @{ Name = $name; Process = $process; Output = $output }
-    }
+    # Five machines at a time; the sixth part begins when the first one is done. The shell is the shortest.
+    $jobs = @(foreach ($name in 'Shell', 'Desktop', 'Settings', 'Security', 'Services') { Start-Part $name })
+    $jobs[0].Process.WaitForExit()
+    $jobs += Start-Part 'Apps'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

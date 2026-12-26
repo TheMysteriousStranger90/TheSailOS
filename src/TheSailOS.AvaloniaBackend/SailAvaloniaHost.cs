@@ -11,6 +11,7 @@ using Avalonia.Rendering;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using TheSailOS.AvaloniaBackend.Drawing;
+using TheSailOS.AvaloniaBackend.Imaging;
 using TheSailOS.AvaloniaBackend.Platform;
 using TheSailOS.AvaloniaBackend.Rendering;
 using TheSailOS.AvaloniaBackend.Text;
@@ -158,6 +159,13 @@ public sealed class SailAvaloniaHost
 
     /// <summary>Replaces what is on the screen.</summary>
     public void Show(Control view) => _root.Content = view;
+
+    /// <summary>Writes what was drawn last as a PNG file. The mouse pointer is not in it.</summary>
+    public void SaveFrame(Stream target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        PngEncoder.Encode(Frame, target);
+    }
 
     /// <summary>Handles events until <paramref name="token"/> is cancelled. Can be called again afterwards.</summary>
     /// <param name="pollInput">Called once per turn to feed <see cref="Input"/>.</param>

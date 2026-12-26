@@ -18,7 +18,7 @@ public sealed partial class RootView : UserControl
     public RootView()
     {
         InitializeComponent();
-        _timer.Tick += (_, _) => ViewModel?.Refresh();
+        _timer.Tick += (_, _) => Refresh();
         AddHandler(PointerMovedEvent, (_, _) => ViewModel?.NoteInput(), RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, (_, _) => ViewModel?.NoteInput(), RoutingStrategies.Tunnel);
     }
@@ -43,6 +43,17 @@ public sealed partial class RootView : UserControl
         _top?.RemoveHandler(KeyUpEvent, OnKeyUp);
         _top = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Refresh()
+    {
+        ViewModel?.Refresh();
+
+        // The control with the focus may have gone, for example with a line of a list.
+        if (_top?.FocusManager?.GetFocusedElement() is null)
+        {
+            ViewModel?.Desktop?.RequestFocus();
+        }
     }
 
     private void OnKeyUp(object? sender, KeyEventArgs args)
@@ -103,6 +114,9 @@ public sealed partial class RootView : UserControl
             case Key.L:
                 desktop.Lock();
                 return true;
+            case Key.P:
+                _ = desktop.TakeScreenshotAsync();
+                return true;
         }
 
         if (manager.Active is not { } window)
@@ -126,7 +140,7 @@ public sealed partial class RootView : UserControl
                 manager.Lower(window);
                 return true;
             case Key.Q:
-                manager.Close(window);
+                desktop.CloseActive();
                 return true;
             default:
                 return false;

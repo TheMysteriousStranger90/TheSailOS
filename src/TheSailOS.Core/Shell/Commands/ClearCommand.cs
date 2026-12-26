@@ -1,8 +1,6 @@
-using TheSailOS.Core.Shell;
+namespace TheSailOS.Core.Shell.Commands;
 
-namespace TheSailOS.Kernel.Commands;
-
-internal sealed class ClearCommand : IShellCommand
+public sealed class ClearCommand : IShellCommand
 {
     public string Name => "clear";
 
@@ -16,7 +14,8 @@ internal sealed class ClearCommand : IShellCommand
 
     public int Execute(CommandContext context)
     {
-        Console.Clear();
+        ArgumentNullException.ThrowIfNull(context);
+        context.Screen.Clear();
         return ExitCode.Success;
     }
 }

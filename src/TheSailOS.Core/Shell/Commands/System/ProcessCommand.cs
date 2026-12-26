@@ -38,7 +38,8 @@ public sealed class ProcessCommand(ProcessTable processes, TimeProvider clock) :
                 return ExitCode.Success;
 
             case ["stop", var number] when TryFind(number, out SailProcess? process):
-                return Stop(process, context);
+                ProcessTable.Stop(process, context.Session.Identity);
+                return ExitCode.Success;
 
             case ["info" or "stop", _]:
                 context.Error.WriteLine($"{Name}: there is no such process");
@@ -47,24 +48,6 @@ public sealed class ProcessCommand(ProcessTable processes, TimeProvider clock) :
             default:
                 return ExitCode.InvalidUsage;
         }
-    }
-
-    private int Stop(SailProcess process, CommandContext context)
-    {
-        if (process.Kind == ProcessKind.Service)
-        {
-            context.Error.WriteLine($"{Name}: use 'service stop {process.Name}'");
-            return ExitCode.Failure;
-        }
-
-        if (!context.Session.Identity.IsAdministrator && !context.Session.Identity.Is(process.Owner))
-        {
-            context.Error.WriteLine($"{Name}: this process belongs to {process.Owner}");
-            return ExitCode.Denied;
-        }
-
-        process.Cancel();
-        return ExitCode.Success;
     }
 
     private bool TryFind(string number, [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SailProcess? process)

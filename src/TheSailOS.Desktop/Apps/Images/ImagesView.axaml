@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:i="using:TheSailOS.Desktop.Apps.Images"
+             x:Class="TheSailOS.Desktop.Apps.Images.ImagesView"
+             x:DataType="i:ImagesViewModel" Classes="start" Focusable="True">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Right" Command="{Binding ShowNextCommand}" />
+    <KeyBinding Gesture="Left" Command="{Binding ShowPreviousCommand}" />
+    <KeyBinding Gesture="Up" Command="{Binding ZoomInCommand}" />
+    <KeyBinding Gesture="Down" Command="{Binding ZoomOutCommand}" />
+    <KeyBinding Gesture="Space" Command="{Binding FitCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,4">
+      <StackPanel Orientation="Horizontal" IsEnabled="{Binding HasPicture}">
+        <Button x:Name="PreviousPicture" Classes="sail tool" Command="{Binding ShowPreviousCommand}" IsEnabled="{Binding HasOthers}"><c:IconView Icon="Previous" /></Button>
+        <Button x:Name="NextPicture" Classes="sail tool" Command="{Binding ShowNextCommand}" IsEnabled="{Binding HasOthers}"><c:IconView Icon="Next" /></Button>
+        <Button x:Name="ZoomOutButton" Classes="sail tool" Command="{Binding ZoomOutCommand}"><c:IconView Icon="Minimize" /></Button>
+        <Button x:Name="ZoomInButton" Classes="sail tool" Command="{Binding ZoomInCommand}"><c:IconView Icon="Add" /></Button>
+        <Button x:Name="FitButton" Classes="sail tool" Padding="12,0" Classes.selected="{Binding IsFitting}" Content="{Binding L.Current.Apps.Fit}" Command="{Binding FitCommand}" />
+        <Button x:Name="RealSizeButton" Classes="sail tool" Padding="12,0" Content="100 %" Command="{Binding ShowRealSizeCommand}" />
+        <Button x:Name="WallpaperButton" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.UseAsWallpaper}" Command="{Binding UseAsWallpaperCommand}" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+      <TextBlock Classes="muted" Text="{Binding StatusText}" FontSize="12" />
+    </Border>
+    <Panel>
+      <Image Source="{Binding Picture}" Stretch="Uniform" StretchDirection="DownOnly" Margin="12" IsVisible="{Binding IsFitting}" />
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" IsVisible="{Binding !IsFitting}">
+        <Image Source="{Binding Picture}" Stretch="Fill" Width="{Binding Width}" Height="{Binding Height}" />
+      </ScrollViewer>
+      <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoPicture}" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 IsVisible="{Binding !HasPicture}" />
+      <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="20" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Panel>
+  </DockPanel>
+</UserControl>

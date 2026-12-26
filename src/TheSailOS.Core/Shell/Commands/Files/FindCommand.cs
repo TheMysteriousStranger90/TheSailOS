@@ -21,7 +21,7 @@ public sealed class FindCommand(FileService files) : IShellCommand
 
         SailPath directory = context.Session.Resolve(options.Operands.Count == 2 ? options.Operands[1] : ".");
         bool isFound = false;
-        foreach ((FileEntry entry, _) in DirectoryWalk.Enumerate(context, files, directory))
+        foreach ((FileEntry entry, _) in DirectoryWalk.Enumerate(files, context.Session.Identity, directory, context.Terminal.ThrowIfInterrupted))
         {
             bool isWanted = entry.IsDirectory ? !options.Has('f') : !options.Has('d');
             if (isWanted && FileNamePattern.IsMatch(entry.Name, options.Operands[0]))

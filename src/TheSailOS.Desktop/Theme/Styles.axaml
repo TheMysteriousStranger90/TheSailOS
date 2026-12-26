@@ -80,6 +80,53 @@
     <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
   </Style>
 
+  <!-- A key of the calculator. -->
+  <Style Selector="Button.key">
+    <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+  </Style>
+  <Style Selector="Button.key:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <!-- A tab, and a small button in a bar of an application. They leave the focus where it is. -->
+  <Style Selector="Button.tab">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="14,0,34,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <Style Selector="Button.tab.selected, Button.tab.selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Text}" />
+  </Style>
+  <Style Selector="Button.tool">
+    <Setter Property="MinWidth" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="Button.tool.selected">
+    <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
+  </Style>
+  <Style Selector="TextBox.small">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <Style Selector="ListBox.plain">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ListBox.plain ListBoxItem">
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
   </Style>

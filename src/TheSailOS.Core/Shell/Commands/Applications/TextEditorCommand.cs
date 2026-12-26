@@ -30,8 +30,7 @@ public sealed class TextEditorCommand(FileService files) : IShellCommand
         string text = "";
         try
         {
-            byte[] contents = files.ReadAllBytes(session.Identity, path);
-            text = contents.Contains((byte)0) ? throw new IOException("this is not a text file") : Encoding.UTF8.GetString(contents);
+            text = TextFiles.Decode(files.ReadAllBytes(session.Identity, path));
         }
         catch (FileNotFoundException)
         {

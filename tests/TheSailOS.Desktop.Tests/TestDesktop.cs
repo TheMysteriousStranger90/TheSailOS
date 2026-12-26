@@ -14,7 +14,7 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
     public TestDesktop(bool withUsers = true)
     {
         Volume = new TemporarySystem(withUsers);
-        var runtime = new SystemRuntime(Volume.System, new FakeProbe(), Network, Sound, Keyboard, new FakeDisks());
+        var runtime = new SystemRuntime(Volume.System, Probe, Network, Sound, Keyboard, Disks);
         Context = new DesktopContext(runtime, this, this);
     }
 
@@ -22,11 +22,15 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
 
     public DesktopContext Context { get; }
 
+    public FakeProbe Probe { get; } = new();
+
     public FakeNetwork Network { get; } = new();
 
     public FakeSound Sound { get; } = new();
 
     public FakeKeyboard Keyboard { get; } = new();
+
+    public FakeDisks Disks { get; } = new();
 
     public bool HasTextConsole => true;
 
@@ -63,6 +67,8 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
             screen.PointerScaling = preferences.PointerSize / 100.0;
         }
     }
+
+    public void SaveScreen(Stream target) => Screen?.SaveFrame(target);
 
     public void ShowTextConsole() => ConsoleSwitches++;
 

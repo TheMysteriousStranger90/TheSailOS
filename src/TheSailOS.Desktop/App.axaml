@@ -3,10 +3,26 @@
              x:Class="TheSailOS.Desktop.App"
              xmlns:a="using:TheSailOS.Desktop.Apps"
              xmlns:p="using:TheSailOS.Desktop.Panels"
+             xmlns:files="using:TheSailOS.Desktop.Apps.Files"
+             xmlns:terminal="using:TheSailOS.Desktop.Apps.Terminal"
+             xmlns:editor="using:TheSailOS.Desktop.Apps.Editor"
+             xmlns:images="using:TheSailOS.Desktop.Apps.Images"
+             xmlns:monitor="using:TheSailOS.Desktop.Apps.Monitor"
+             xmlns:log="using:TheSailOS.Desktop.Apps.Events"
+             xmlns:disks="using:TheSailOS.Desktop.Apps.Disks"
+             xmlns:calculator="using:TheSailOS.Desktop.Apps.Calculator"
              xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
   <Application.DataTemplates>
+    <DataTemplate x:DataType="files:FilesViewModel"><files:FilesView /></DataTemplate>
+    <DataTemplate x:DataType="terminal:TerminalViewModel"><terminal:TerminalWindow /></DataTemplate>
+    <DataTemplate x:DataType="editor:EditorViewModel"><editor:EditorView /></DataTemplate>
+    <DataTemplate x:DataType="images:ImagesViewModel"><images:ImagesView /></DataTemplate>
+    <DataTemplate x:DataType="monitor:MonitorViewModel"><monitor:MonitorView /></DataTemplate>
+    <DataTemplate x:DataType="log:LogViewModel"><log:LogView /></DataTemplate>
+    <DataTemplate x:DataType="disks:DisksViewModel"><disks:DisksView /></DataTemplate>
+    <DataTemplate x:DataType="calculator:CalculatorViewModel"><calculator:CalculatorView /></DataTemplate>
     <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
     <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>
     <DataTemplate x:DataType="s:SettingsViewModel"><s:SettingsView /></DataTemplate>

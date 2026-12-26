@@ -2,43 +2,68 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Windowing;
 using TheSailOS.Desktop.Apps;
+using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;
+using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Desktop.Windows;
 
 /// <summary>A window with an application in it.</summary>
-public sealed partial class WindowViewModel(WindowManager manager, ManagedWindow window, AppDefinition app, object content, Localizer localizer) : ObservableObject
+public sealed partial class WindowViewModel : ObservableObject
 {
-    public Localizer L => localizer;
+    private readonly DesktopViewModel _desktop;
 
-    public WindowManager Manager => manager;
+    public WindowViewModel(DesktopViewModel desktop, ManagedWindow window, AppDefinition app, object content)
+    {
+        ArgumentNullException.ThrowIfNull(desktop);
 
-    public ManagedWindow Window => window;
+        _desktop = desktop;
+        Window = window;
+        App = app;
+        Content = content;
+        if (content is ITitled titled)
+        {
+            // Both end together.
+            titled.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName is null or "" or nameof(ITitled.WindowTitle))
+                {
+                    OnPropertyChanged(nameof(Title));
+                }
+            };
+        }
+    }
 
-    public AppDefinition App => app;
+    public Localizer L => _desktop.L;
 
-    public object Content => content;
+    public WindowManager Manager => _desktop.Manager;
 
-    public string Icon => app.Icon;
+    public ManagedWindow Window { get; }
 
-    public string Title => app.Title(localizer.Current);
+    public AppDefinition App { get; }
 
-    public bool IsActive => manager.Active == window;
+    public object Content { get; }
 
-    public bool IsMaximized => window.Placement == WindowPlacement.Maximized;
+    public string Icon => App.Icon;
+
+    public string Title => (Content as ITitled)?.WindowTitle is { } title ? $"{title} – {App.Title(L.Current)}" : App.Title(L.Current);
+
+    public bool IsActive => Manager.Active == Window;
+
+    public bool IsMaximized => Window.Placement == WindowPlacement.Maximized;
 
     public string MaximizeIcon => IsMaximized ? "Restore" : "Maximize";
 
-    public string MaximizeText => IsMaximized ? localizer.Current.Restore : localizer.Current.Maximize;
+    public string MaximizeText => IsMaximized ? L.Current.Restore : L.Current.Maximize;
 
     /// <summary>The virtual desktops it can go to, for the menu of the title bar.</summary>
     public IReadOnlyList<WorkspaceChoice> OtherDesktops =>
     [
         .. Enumerable.Range(0, WindowManager.WorkspaceCount)
-            .Where(number => number != window.Workspace)
+            .Where(number => number != Window.Workspace)
             .Select(number => new WorkspaceChoice(
-                TextSet.Format(localizer.Current.MoveToDesktop, number + 1),
-                new RelayCommand(() => manager.MoveToWorkspace(window, number)))),
+                TextSet.Format(L.Current.MoveToDesktop, number + 1),
+                new RelayCommand(() => Manager.MoveToWorkspace(Window, number)))),
     ];
 
     /// <summary>The manager or the language has changed something.</summary>
@@ -52,11 +77,11 @@ public sealed partial class WindowViewModel(WindowManager manager, ManagedWindow
     }
 
     [RelayCommand]
-    private void Minimize() => manager.Minimize(window);
+    private void Minimize() => Manager.Minimize(Window);
 
     [RelayCommand]
-    private void ToggleMaximized() => manager.ToggleMaximized(window);
+    private void ToggleMaximized() => Manager.ToggleMaximized(Window);
 
     [RelayCommand]
-    private void Close() => manager.Close(window);
+    private Task<bool> CloseAsync() => _desktop.CloseAsync(this);
 }

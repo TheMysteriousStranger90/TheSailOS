@@ -12,10 +12,11 @@ namespace TheSailOS.Desktop.Tests.Settings;
 /// <summary>Without a screen; what it looks like is in the screen test.</summary>
 public sealed class SettingsViewModelTests : IDisposable
 {
-    private readonly TestDesktop _test = new();
-    private RootViewModel? _root;
+    private LoggedInDesktop? _user;
 
-    private RootViewModel Root => _root ?? throw new InvalidOperationException("Nobody is logged in.");
+    private TestDesktop Test => _user!.Test;
+
+    private RootViewModel Root => _user!.Root;
 
     private DesktopViewModel Desktop => Root.Desktop!;
 
@@ -86,7 +87,7 @@ public sealed class SettingsViewModelTests : IDisposable
         length.GrowCommand.Execute(null);
 
         WaitUntil(() => length.ValueText == before);
-        Assert.Equal(8, _test.Volume.System.Settings.MinimumPasswordLength);
+        Assert.Equal(8, Test.Volume.System.Settings.MinimumPasswordLength);
     }
 
     [Fact]
@@ -100,8 +101,8 @@ public sealed class SettingsViewModelTests : IDisposable
         length.GrowCommand.Execute(null);
         length.GrowCommand.Execute(null);
 
-        WaitUntil(() => _test.Volume.System.Settings.MinimumPasswordLength == 12);
-        Assert.Contains(_test.Volume.System.Log.ReadLast(5), line => line.Contains("root\tSetting password.min-length = 12", StringComparison.Ordinal));
+        WaitUntil(() => Test.Volume.System.Settings.MinimumPasswordLength == 12);
+        Assert.Contains(Test.Volume.System.Log.ReadLast(5), line => line.Contains("root\tSetting password.min-length = 12", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         SettingsViewModel settings = Open("anna", TemporarySystem.AnnaPassword);
         Allow(settings, "root", TemporarySystem.AdminPassword);
-        _test.Volume.Clock.Advance(TimeSpan.FromMinutes(6));
+        Test.Volume.Clock.Advance(TimeSpan.FromMinutes(6));
         Assert.False(settings.IsUnlocked);
 
         Allow(settings, "root", TemporarySystem.AdminPassword);
@@ -118,8 +119,8 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Unlock();
         Allow(settings, "root", TemporarySystem.AdminPassword);
-        _test.Volume.System.Users.Create("second", "a longer password", isAdministrator: true);
-        _test.Volume.System.Users.SetDisabled("root", isDisabled: true);
+        Test.Volume.System.Users.Create("second", "a longer password", isAdministrator: true);
+        Test.Volume.System.Users.SetDisabled("root", isDisabled: true);
         Assert.False(settings.IsUnlocked);
     }
 
@@ -134,20 +135,20 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("The password needs at least 8 characters.", Form(settings, "new-user").Message);
         Submit(settings, "new-user", "boris", "a fine password");
         Assert.True(Form(settings, "new-user").IsDone);
-        Assert.True(_test.Volume.System.Users.Get("boris").MustChangePassword);
+        Assert.True(Test.Volume.System.Users.Get("boris").MustChangePassword);
 
         Submit(settings, "join-user", "boris", "crew");
-        Assert.True(_test.Volume.System.Users.Get("boris").Identity.IsInGroup("crew"));
+        Assert.True(Test.Volume.System.Users.Get("boris").Identity.IsInGroup("crew"));
         Press(settings, "administrator-boris");
-        WaitUntil(() => _test.Volume.System.Users.Get("boris").Identity.IsAdministrator);
+        WaitUntil(() => Test.Volume.System.Users.Get("boris").Identity.IsAdministrator);
         Press(settings, "disable-boris");
-        WaitUntil(() => _test.Volume.System.Users.Get("boris").IsDisabled);
+        WaitUntil(() => Test.Volume.System.Users.Get("boris").IsDisabled);
 
         Press(settings, "delete-root");
         Assert.Equal("You cannot delete yourself.", settings.Message);
         Press(settings, "delete-boris");
         Root.Dialog!.AcceptCommand.Execute(null);
-        WaitUntil(() => _test.Volume.System.Users.Find("boris") is null);
+        WaitUntil(() => Test.Volume.System.Users.Find("boris") is null);
     }
 
     [Fact]
@@ -164,7 +165,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.True(Form(settings, "old-password").IsDone);
         Assert.All(Form(settings, "old-password").Fields, field => Assert.Equal("", field.Text));
-        Assert.Equal(LoginStatus.Success, _test.Volume.System.Authenticator.Login("anna", "a new password").Status);
+        Assert.Equal(LoginStatus.Success, Test.Volume.System.Authenticator.Login("anna", "a new password").Status);
     }
 
     [Fact]
@@ -179,9 +180,9 @@ public sealed class SettingsViewModelTests : IDisposable
         Submit(settings, "address", "10.0.0.5", "255.255.255.0", "10.0.0.1", "");
 
         Assert.True(Form(settings, "address").IsDone);
-        Assert.Equal(NetworkMode.Fixed, _test.Context.Runtime.Network.Settings.Mode);
-        WaitUntil(() => IPAddress.Parse("10.0.0.5").Equals(_test.Network.GetStatus().Address));
-        _test.Context.Runtime.Services.Stop("network");
+        Assert.Equal(NetworkMode.Fixed, Test.Context.Runtime.Network.Settings.Mode);
+        WaitUntil(() => IPAddress.Parse("10.0.0.5").Equals(Test.Network.GetStatus().Address));
+        Test.Context.Runtime.Services.Stop("network");
     }
 
     [Fact]
@@ -215,7 +216,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Press(settings, "use-Evening");
 
         WaitUntil(() => Desktop.Preferences.Accent == AccentColor.Teal);
-        Assert.Equal(125, _test.Used.Scale);
+        Assert.Equal(125, Test.Used.Scale);
         Press(settings, "delete-Evening");
         WaitUntil(() => !HasButton(settings, "use-Evening"));
     }
@@ -229,7 +230,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Submit(settings, "export", "~/Documents/my settings.txt");
         Assert.True(Form(settings, "export").IsDone);
         Desktop.Change(Desktop.Preferences with { Theme = DesktopTheme.Night });
-        _test.Volume.System.Settings.Set("log.files", 9);
+        Test.Volume.System.Settings.Set("log.files", 9);
 
         FormRow import = Form(settings, "import");
         import.Fields[0].Text = "~/Documents/my settings.txt";
@@ -240,20 +241,19 @@ public sealed class SettingsViewModelTests : IDisposable
         Root.Dialog.Cancel();
         WaitUntil(() => !import.IsBusy);
         Assert.Equal("Only your own settings were imported.", import.Message);
-        Assert.Equal(9, _test.Volume.System.Settings["log.files"]);
+        Assert.Equal(9, Test.Volume.System.Settings["log.files"]);
 
         import.SubmitCommand.Execute(null);
         WaitUntil(() => Root.Dialog is not null);
         Approve("root", TemporarySystem.AdminPassword);
-        WaitUntil(() => _test.Volume.System.Settings["log.files"] == 4);
+        WaitUntil(() => Test.Volume.System.Settings["log.files"] == 4);
     }
 
     [Fact]
     public void StartApps_AfterTheLogin_AreOpen()
     {
-        _test.Volume.WriteFile("/Home/anna/.desktop", "start=shortcuts nothing about\n");
-
-        SignIn("anna", TemporarySystem.AnnaPassword);
+        SignIn(
+            "anna", TemporarySystem.AnnaPassword, static test => test.Volume.WriteFile("/Home/anna/.desktop", "start=shortcuts nothing about\n"));
 
         Assert.Equal(["shortcuts", "about"], Desktop.Windows.Select(window => window.App.Id));
     }
@@ -262,7 +262,7 @@ public sealed class SettingsViewModelTests : IDisposable
     public void Clock_FormatsOfTheUser_AreUsed()
     {
         SignIn("anna", TemporarySystem.AnnaPassword);
-        _test.Volume.System.Clock.Set(new DateTime(2027, 3, 4, 17, 6, 7));
+        Test.Volume.System.Clock.Set(new DateTime(2027, 3, 4, 17, 6, 7));
 
         Desktop.Change(Desktop.Preferences with { Uses12Hours = true, ShowsSeconds = true, ShowsDate = false });
         Assert.Equal("5:06:07 PM", Desktop.Time);
@@ -273,10 +273,9 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("Thursday, 4 March", Desktop.Date);
     }
 
-    public void Dispose() => _test.Dispose();
+    public void Dispose() => _user?.Dispose();
 
-    private static void WaitUntil(Func<bool> condition) =>
-        Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)), "It did not happen in time.");
+    private static void WaitUntil(Func<bool> condition) => LoggedInDesktop.WaitUntil(condition);
 
     private static FormRow Form(SettingsViewModel settings, string firstField) =>
         settings.Selected.Rows.OfType<FormRow>().Single(form => form.Fields[0].Id == firstField);
@@ -336,12 +335,5 @@ public sealed class SettingsViewModelTests : IDisposable
         WaitUntil(() => Root.Lock is null);
     }
 
-    private void SignIn(string name, string password)
-    {
-        _root = new RootViewModel(_test.Context);
-        Root.SignIn!.Name = name;
-        Root.SignIn.Password = password;
-        Root.SignIn.SubmitCommand.Execute(null);
-        WaitUntil(() => Root.Desktop is not null);
-    }
+    private void SignIn(string name, string password, Action<TestDesktop>? prepare = null) => _user = new LoggedInDesktop(name, password, prepare);
 }

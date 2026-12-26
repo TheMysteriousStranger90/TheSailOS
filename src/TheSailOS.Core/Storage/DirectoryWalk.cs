@@ -1,17 +1,24 @@
-using TheSailOS.Core.Storage;
+using TheSailOS.Core.Security;
 
-namespace TheSailOS.Core.Shell.Commands.Files;
+namespace TheSailOS.Core.Storage;
 
 /// <summary>Goes through a directory and everything below it. Directories the user may not read are left out.</summary>
-internal static class DirectoryWalk
+public static class DirectoryWalk
 {
-    public static IEnumerable<(FileEntry Entry, int Depth)> Enumerate(CommandContext context, FileService files, SailPath directory)
+    /// <param name="files">The files.</param>
+    /// <param name="identity">Who looks.</param>
+    /// <param name="directory">Where to begin.</param>
+    /// <param name="onStep">Called for each entry. It may throw to end the walk.</param>
+    public static IEnumerable<(FileEntry Entry, int Depth)> Enumerate(FileService files, Identity identity, SailPath directory, Action onStep)
     {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(onStep);
+
         var pending = new Stack<(FileEntry Entry, int Depth)>();
-        Push(files.List(context.Session.Identity, directory), 0);
+        Push(files.List(identity, directory), 0);
         while (pending.TryPop(out (FileEntry Entry, int Depth) next))
         {
-            context.Terminal.ThrowIfInterrupted();
+            onStep();
             yield return next;
             if (next.Entry.IsDirectory && ListOrNothing(next.Entry.Path) is { } children)
             {
@@ -31,7 +38,7 @@ internal static class DirectoryWalk
         {
             try
             {
-                return files.List(context.Session.Identity, path);
+                return files.List(identity, path);
             }
             catch (UnauthorizedAccessException)
             {

@@ -1,7 +1,10 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using TheSailOS.Core.Logging;
 using TheSailOS.Core.Preferences;
+using TheSailOS.Core.Processes;
 using TheSailOS.Core.Users;
+using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Settings;
 
@@ -37,6 +40,11 @@ public sealed partial class TextSetTests
         Assert.Equal(Enum.GetValues<AccentColor>().Length, texts.AccentNames.Distinct().Count());
         Assert.Equal(Enum.GetValues<WallpaperScene>().Length - 1, texts.SceneNames.Distinct().Count());
         Assert.Equal(TextSet.English.Settings.ServiceNames.Keys.Order(), texts.ServiceNames.Keys.Order());
+
+        AppTextSet apps = TextSet.For(language).Apps;
+        Assert.Equal(Enum.GetValues<FileKind>().Length, apps.KindNames.Distinct().Count());
+        Assert.Equal(Enum.GetValues<ProcessKind>().Length, apps.ProcessKinds.Distinct().Count());
+        Assert.Equal(Enum.GetValues<EventLevel>().Length, apps.LevelNames.Distinct().Count());
     }
 
     [Theory]
@@ -69,7 +77,7 @@ public sealed partial class TextSetTests
     private static Dictionary<string, string> GetTexts(TextSet texts)
     {
         var result = new Dictionary<string, string>();
-        foreach (object set in new object[] { texts, texts.Settings })
+        foreach (object set in new object[] { texts, texts.Settings, texts.Apps })
         {
             foreach (PropertyInfo property in set.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {

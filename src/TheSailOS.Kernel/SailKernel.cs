@@ -67,10 +67,8 @@ public sealed class SailKernel : Sys.Kernel
         var runtime = new SystemRuntime(system, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl(), new DiskControl());
         var power = new PowerControl(system);
         desktop = new DesktopScreen(runtime, power);
-        runtime.Commands.Register(new ClearCommand());
         runtime.Commands.Register(new MemoryCommand());
         runtime.Commands.Register(new DesktopCommand(desktop));
-        runtime.Commands.Register(new SetupDiskCommand(system));
         runtime.Commands.Register(new RebootCommand(power));
         runtime.Commands.Register(new ShutdownCommand(power));
         return runtime;

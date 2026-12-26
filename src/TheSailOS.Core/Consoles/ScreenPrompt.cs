@@ -1,14 +1,13 @@
 using System.Text;
-using TheSailOS.Core.Consoles;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Shell.Editing;
 using TheSailOS.Core.Users;
 
-namespace TheSailOS.Kernel;
+namespace TheSailOS.Core.Consoles;
 
-/// <summary>Asks questions on the console. Ctrl+C cancels the command that asked.</summary>
-internal sealed class ConsolePrompt(ConsoleScreen screen, KeyboardService keyboard) : IUserPrompt
+/// <summary>Asks questions on a screen. Ctrl+C cancels the command that asked.</summary>
+public sealed class ScreenPrompt(ILineScreen screen, KeyboardService keyboard) : IUserPrompt
 {
     private readonly LineEditor _editor = new(screen);
 
@@ -48,10 +47,5 @@ internal sealed class ConsolePrompt(ConsoleScreen screen, KeyboardService keyboa
         }
     }
 
-    private static void WriteLabel(string label)
-    {
-        Console.ForegroundColor = ConsoleColor.Gray;
-        Console.Write(ConsoleCodePage.Encode(label));
-        Console.ForegroundColor = ConsoleColor.White;
-    }
+    private void WriteLabel(string label) => screen.Write(label, ConsoleColor.Gray);
 }

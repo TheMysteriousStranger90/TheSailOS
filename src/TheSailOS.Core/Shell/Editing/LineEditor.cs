@@ -53,6 +53,9 @@ public sealed class LineEditor(ILineScreen screen)
             }
 
             ConsoleKeyInfo key = screen.ReadKey();
+
+            // The window of a terminal may have got another height meanwhile.
+            _top = screen.CursorTop - ((_left + _cursor) / screen.Width);
             bool isControl = key.Modifiers.HasFlag(ConsoleModifiers.Control) && !key.Modifiers.HasFlag(ConsoleModifiers.Alt);
             bool isTab = key.Key == ConsoleKey.Tab;
 

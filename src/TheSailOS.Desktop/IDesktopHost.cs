@@ -16,6 +16,9 @@ public interface IDesktopHost
 
     void ShowTextConsole();
 
+    /// <summary>Writes what is on the screen as a PNG file. Call it on the UI thread.</summary>
+    void SaveScreen(Stream target);
+
     /// <summary>For the serial port, where the tests listen. Never contains what a user typed.</summary>
     void Log(string message);
 }

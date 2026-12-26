@@ -43,9 +43,43 @@ public sealed class InteractiveShell(
         }
     }
 
+    /// <summary>Runs one command after the other until the session ends.</summary>
+    /// <param name="session">The user.</param>
+    /// <param name="starting">Called when a command was typed.</param>
+    /// <param name="finished">Called with its exit code, or <see langword="null"/> if there was nothing to run.</param>
+    /// <param name="failed">Called with an error the shell itself did not expect. It goes on.</param>
+    public void Run(ShellSession session, Action starting, Action<int?> finished, Action<Exception> failed)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(finished);
+        ArgumentNullException.ThrowIfNull(failed);
+
+        Guard(() => Start(session));
+        while (session.IsActive)
+        {
+            Guard(() => finished(RunOne(session, starting)));
+        }
+
+        void Guard(Action action)
+        {
+            try
+            {
+                action();
+            }
+#pragma warning disable CA1031 // The outermost boundary of the thread: the kernel would run on without this console.
+            catch (Exception exception)
+#pragma warning restore CA1031
+            {
+                failed(exception);
+            }
+        }
+    }
+
     /// <summary>Reads one command, which can take several lines, and runs it.</summary>
+    /// <param name="session">The user.</param>
+    /// <param name="starting">Called when the command was typed.</param>
     /// <returns>Its exit code, or <see langword="null"/> if there was nothing to run.</returns>
-    public int? RunOne(ShellSession session)
+    public int? RunOne(ShellSession session, Action? starting = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -65,6 +99,7 @@ public sealed class InteractiveShell(
             return null;
         }
 
+        starting?.Invoke();
         var frame = new ShellFrame("sail", [], depth: 0);
         int exitCode = interpreter.Execute(command, terminal, session, frame);
         Remember(command, exitCode, frame, session);

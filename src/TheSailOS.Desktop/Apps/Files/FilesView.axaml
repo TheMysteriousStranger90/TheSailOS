@@ -1,0 +1,32 @@
+<t:TabbedView xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:t="using:TheSailOS.Desktop.Apps.Common"
+             xmlns:f="using:TheSailOS.Desktop.Apps.Files"
+             x:Class="TheSailOS.Desktop.Apps.Files.FilesView"
+             x:DataType="f:FilesViewModel">
+  <DockPanel>
+    <t:TabStrip DockPanel.Dock="Top" />
+    <Grid ColumnDefinitions="180,*">
+      <Border Background="{DynamicResource Sail.Panel}">
+        <ItemsControl ItemsSource="{Binding Places}" Margin="8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="f:PlaceViewModel">
+              <Button Classes="sail row" Height="38" Focusable="False" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <c:IconView Icon="{Binding Icon}" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <ContentControl Grid.Column="1" Content="{Binding Folder}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="f:FolderViewModel"><f:FolderView /></DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Grid>
+  </DockPanel>
+</t:TabbedView>

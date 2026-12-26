@@ -20,6 +20,12 @@
       <SolidColorBrush x:Key="Sail.OnAccent" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Sail.Danger" Color="#F08A9B" />
       <SolidColorBrush x:Key="Sail.Dim" Color="#A0101012" />
+      <SolidColorBrush x:Key="Sail.Code.Keyword" Color="#C084FC" />
+      <SolidColorBrush x:Key="Sail.Code.Name" Color="#7DB7FF" />
+      <SolidColorBrush x:Key="Sail.Code.Quoted" Color="#8FD694" />
+      <SolidColorBrush x:Key="Sail.Code.Number" Color="#F5B56B" />
+      <SolidColorBrush x:Key="Sail.Code.Comment" Color="#8B93A1" />
+      <SolidColorBrush x:Key="Sail.Code.Heading" Color="#C084FC" />
       <BoxShadows x:Key="Sail.WindowShadow">0 4 6 0 #99000000</BoxShadows>
       <BoxShadows x:Key="Sail.PanelShadow">0 8 20 0 #A0000000</BoxShadows>
     </ResourceDictionary>
@@ -41,6 +47,12 @@
       <SolidColorBrush x:Key="Sail.OnAccent" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Sail.Danger" Color="#B3203A" />
       <SolidColorBrush x:Key="Sail.Dim" Color="#A0D1E7F8" />
+      <SolidColorBrush x:Key="Sail.Code.Keyword" Color="#7A2E9E" />
+      <SolidColorBrush x:Key="Sail.Code.Name" Color="#0D47A1" />
+      <SolidColorBrush x:Key="Sail.Code.Quoted" Color="#1B6B2F" />
+      <SolidColorBrush x:Key="Sail.Code.Number" Color="#9A4B00" />
+      <SolidColorBrush x:Key="Sail.Code.Comment" Color="#5B6574" />
+      <SolidColorBrush x:Key="Sail.Code.Heading" Color="#0D47A1" />
       <BoxShadows x:Key="Sail.WindowShadow">0 4 8 0 #400D47A1</BoxShadows>
       <BoxShadows x:Key="Sail.PanelShadow">0 8 20 0 #500D47A1</BoxShadows>
     </ResourceDictionary>

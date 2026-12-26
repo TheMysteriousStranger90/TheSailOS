@@ -135,5 +135,6 @@ public sealed partial class TextSet
         GalleryHint = "Everything the renderer can draw",
         AllSettings = "All settings",
         Settings = SettingsTextSet.English,
+        Apps = AppTextSet.English,
     };
 }

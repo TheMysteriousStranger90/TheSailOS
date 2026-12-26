@@ -13,6 +13,14 @@ using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Users;
 using TheSailOS.Core.Windowing;
+using TheSailOS.Desktop.Apps.Calculator;
+using TheSailOS.Desktop.Apps.Disks;
+using TheSailOS.Desktop.Apps.Editor;
+using TheSailOS.Desktop.Apps.Files;
+using TheSailOS.Desktop.Apps.Images;
+using TheSailOS.Desktop.Apps.Events;
+using TheSailOS.Desktop.Apps.Monitor;
+using TheSailOS.Desktop.Apps.Terminal;
 using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Shell;
 
@@ -46,11 +54,16 @@ public sealed class ScreenTests : IDisposable
         _test.Screen = _host;
         Run();
 
+        // The first part of the walk works with these three.
+        _test.Volume.WriteFile("/Home/anna/.desktop", "dock=about shortcuts settings\n");
         LogIn();
         UseMenuAndWindows();
         UseKeyboard();
         UsePanels();
         UseSettings();
+        UseFilesAndEditor();
+        UseTerminal();
+        UseSmallApplications();
         UseGallery();
         AskAnAdministrator();
         LockAndLeave();
@@ -342,6 +355,243 @@ public sealed class ScreenTests : IDisposable
         Assert.Empty(Desktop.Windows);
         Assert.Null(Root.GrantedBy);
         _test.Volume.System.Settings.Set("time.zone-minutes", 0);
+    }
+
+    private void UseFilesAndEditor()
+    {
+        _test.Volume.WriteFile("/Home/anna/tide.sail", "# The tide\nfor hour in 1 2 3; do\n    echo \"hour $hour\" # up\ndone\n");
+        _test.Volume.WriteFile("/Home/anna/notes.txt", "one\ntwo\n");
+        OpenFromMenu("files");
+        ManagedWindow window = Desktop.Manager.Active!;
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false });
+        Save("files");
+        AssertScreenIsUpToDate();
+
+        // With the mouse: select, copy, paste, delete, look into the trash.
+        Click("file-notes.txt");
+        Click("CopyButton");
+        Click("PasteButton");
+        WaitUntil(() => File.Exists(_test.Volume.Directory + "/Home/anna/notes (2).txt"));
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false });
+        Click("file-notes (2).txt");
+        Press(Key.Delete);
+        WaitUntil(() => !File.Exists(_test.Volume.Directory + "/Home/anna/notes (2).txt"));
+        Click("place-trash");
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: 1 });
+        Save("files-trash");
+        Click("file-notes (2).txt");
+        Click("RestoreButton");
+        WaitUntil(() => File.Exists(_test.Volume.Directory + "/Home/anna/notes (2).txt"));
+
+        // With the keyboard: another tab, the search, the context menu.
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, IsEmpty: true });
+        Press(Key.T, KeyModifiers.Control);
+        Assert.Equal(2, Content<FilesViewModel>().Tabs.Count);
+        Click("place-home");
+        Click("FindBox", window);
+        Type("TIDE");
+        Press(Key.Enter);
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: 1 });
+        Save("files-search");
+        PixelRect item = MoveTo("file-tide.sail");
+        Host.Input.SetRightButton(true);
+        Host.Input.SetRightButton(false);
+        Run();
+        Save("files-menu");
+        Press(Key.Escape);
+        ClickAt(item.Center.X, item.Center.Y);
+        ClickAt(item.Center.X, item.Center.Y);
+
+        // A double click opens the editor; the file has colours.
+        WaitUntil(() => Desktop.Manager.Active?.AppId == "editor" && Content<EditorViewModel>().Document.Lines.Count == 5);
+        Save("editor");
+        AssertScreenIsUpToDate();
+        Press(Key.End, KeyModifiers.Control);
+        Type("echo done");
+        Press(Key.Enter);
+        Type("ж");
+        Press(Key.A, KeyModifiers.Control);
+        Save("editor-selected");
+        Press(Key.C, KeyModifiers.Control);
+        Press(Key.End);
+        Press(Key.V, KeyModifiers.Control);
+        Assert.Equal(11, Content<EditorViewModel>().Document.Lines.Count);
+        Press(Key.Z, KeyModifiers.Control);
+        Press(Key.F, KeyModifiers.Control);
+        Type("echo");
+        Press(Key.Enter);
+        Assert.Equal("echo", Content<EditorViewModel>().Document.SelectedText);
+        Save("editor-find");
+        Press(Key.Escape);
+        Press(Key.S, KeyModifiers.Control);
+        WaitUntil(() => _test.Volume.ReadFile("/Home/anna/tide.sail").EndsWith("echo done\nж", StringComparison.Ordinal));
+
+        // Closing asks only when there is something to lose.
+        Type("x");
+        Press(Key.Q, KeyModifiers.Alt);
+        Save("editor-question");
+        Assert.NotNull(Root.Dialog);
+        Press(Key.Enter);
+        WaitUntil(() => Desktop.Manager.Active?.AppId == "files");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+
+        // A picture of the screen, with the key and from the menu.
+        Press(Key.P, KeyModifiers.Alt);
+        WaitUntil(() => Desktop.Notifications.UnreadCount == 1);
+        _test.Volume.Clock.Advance(TimeSpan.FromSeconds(1));
+        Press(Key.LWin);
+        Type("screensh");
+        Press(Key.Enter);
+        WaitUntil(() => Desktop.Notifications.UnreadCount == 2);
+        Assert.Equal(2, Directory.GetFiles(_test.Volume.Directory + "/Home/anna/Documents", "screen *.png").Length);
+        Assert.All(Desktop.Notifications.Items, item => Assert.Contains("/Home/anna/Documents/screen 2026", item.Text, StringComparison.Ordinal));
+        Desktop.Notifications.Clear();
+        Desktop.Toasts.Clear();
+
+        // The pictures: the one of the settings is still there.
+        OpenFromMenu("files");
+        Click("place-documents");
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: > 0 });
+        Click("file-sea.png");
+        Press(Key.Enter);
+        WaitUntil(() => Desktop.Manager.Active?.AppId == "images" && Content<ImagesViewModel>().HasPicture);
+        Press(Key.Up);
+        Press(Key.Up);
+        Assert.Equal(2, Content<ImagesViewModel>().Zoom);
+        Press(Key.Left);
+        WaitUntil(() => Content<ImagesViewModel>() is { Picture.PixelSize.Width: 1280 });
+        Save("images");
+        Press(Key.Q, KeyModifiers.Alt);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void UseTerminal()
+    {
+        OpenFromMenu("terminal");
+        WaitForTerminal("anna ~>");
+        Type("echo ahoy | tr a-z A-Z; read tide.sail");
+        Press(Key.Enter);
+        WaitForTerminal("\nAHOY\n");
+        WaitForTerminal("echo done");
+        Type("cd Doc");
+        Press(Key.Tab);
+        Press(Key.Enter);
+        WaitForTerminal("anna ~/Documents>");
+        Save("terminal");
+        AssertScreenIsUpToDate();
+
+        // More lines than fit, and back to them with the wheel; the window gets another size meanwhile.
+        Type("seq 100");
+        Press(Key.Enter);
+        WaitForTerminal("\n100\n");
+        Press(Key.W, KeyModifiers.Alt);
+        MoveTo("AddTabButton");
+        Host.Input.MovePointer(600, 400);
+        Host.Input.Scroll(5);
+        Run();
+        Save("terminal-scrolled");
+        Press(Key.S, KeyModifiers.Alt);
+
+        // A program that draws, in a second tab, and an endless one that Ctrl+C ends.
+        Click("AddTabButton");
+        WaitForTerminal("anna ~>");
+        Type("textedit notes.txt");
+        Press(Key.Enter);
+        WaitForTerminal("Ctrl+S save");
+        Save("terminal-editor");
+        Press(Key.Q, KeyModifiers.Control);
+        Type("while true; do n=1; done");
+        Press(Key.Enter);
+        WaitUntil(() => Terminal.Session.IsBusy);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.NotNull(Root.Dialog);
+        Press(Key.Escape);
+        Press(Key.C, KeyModifiers.Control);
+        WaitForTerminal("Interrupted.");
+
+        // Copy with the mouse, paste with the keyboard.
+        Drag(300, 180, 420, 180, release: true);
+        Type("exit");
+        Press(Key.Enter);
+        WaitUntil(() => Content<TerminalViewModel>().Tabs.Count == 1);
+        Type("exit");
+        Press(Key.Enter);
+        WaitUntil(() => Desktop.Windows.Count == 0);
+        Assert.DoesNotContain(_test.Context.Runtime.Processes.Processes, process => process.Name == "terminal");
+    }
+
+    private void UseSmallApplications()
+    {
+        OpenFromMenu("calculator");
+        Type("2^10+sqrt(2)");
+        Click("4", Desktop.Manager.Active);
+        Press(Key.Back);
+        Press(Key.Enter);
+        Save("calculator");
+        Assert.Equal("1025.41421356237", Content<CalculatorViewModel>().Expression);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("task manager");
+        for (int i = 0; i < 12; i++)
+        {
+            Monitor.Refresh();
+            _test.Probe.Uptime += TimeSpan.FromSeconds(1);
+            _test.Probe.BusyTime += TimeSpan.FromMilliseconds(80 * (i % 7));
+        }
+
+        Run();
+        Save("monitor");
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("disks");
+        WaitUntil(() => Content<DisksViewModel>() is { IsBusy: false, Directories.Count: > 0 });
+        Save("disks");
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("event log");
+        Save("log-denied");
+        Click("AllowButton");
+        Type("root");
+        Press(Key.Tab);
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Content<LogViewModel>().Rows.Count > 0);
+        Save("log");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private MonitorViewModel Monitor => Content<MonitorViewModel>();
+
+    private TerminalTab Terminal => (TerminalTab)Content<TerminalViewModel>().Current!;
+
+    private T Content<T>() => Desktop.Windows.Where(window => window.Window == Desktop.Manager.Active).Select(window => window.Content).OfType<T>().Single();
+
+    private void OpenFromMenu(string search)
+    {
+        int count = Desktop.Windows.Count;
+        Press(Key.LWin);
+        Type(search);
+        Press(Key.Enter);
+        Assert.Equal(count + 1, Desktop.Windows.Count);
+    }
+
+    private void WaitForTerminal(string text)
+    {
+        long end = Environment.TickCount64 + 10_000;
+        while (!Shown().Contains(text, StringComparison.Ordinal))
+        {
+            Assert.True(Environment.TickCount64 < end, $"'{text}' is missing in:\n{Shown()}");
+            Host.RunUntilIdle(50);
+        }
+
+        Run();
+
+        string Shown() => Terminal.Screen.GetText((0, 0), (Terminal.Screen.LineCount, 0));
     }
 
     private void UseGallery()

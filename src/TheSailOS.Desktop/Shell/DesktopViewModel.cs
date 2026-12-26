@@ -1,15 +1,19 @@
-using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Notifications;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Shell;
+using TheSailOS.Core.Sound;
+using TheSailOS.Core.Storage;
 using TheSailOS.Core.Windowing;
 using TheSailOS.Desktop.Apps;
+using TheSailOS.Desktop.Apps.Common;
+using TheSailOS.Desktop.Apps.Files;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Panels;
 using TheSailOS.Desktop.Settings;
@@ -21,9 +25,7 @@ namespace TheSailOS.Desktop.Shell;
 public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 {
     private const int MaximumToasts = 3;
-
-    /// <summary>A picture may take four bytes for each of them.</summary>
-    private const int MaximumPicturePixels = 2560 * 1600;
+    private static readonly TimeSpan s_screenshotDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly DesktopContext _context;
     private readonly RootViewModel _root;
@@ -67,6 +69,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     /// <summary>Raised when <see cref="Windows"/> agrees with the manager again.</summary>
     public event EventHandler? WindowsChanged;
 
+    /// <summary>Raised when the active window should get the keys again.</summary>
+    public event Action? FocusRequested;
+
     public DesktopContext Context => _context;
 
     public RootViewModel Root => _root;
@@ -76,6 +81,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     public ShellSession Session { get; }
 
     public DesktopPreferences Preferences { get; private set; }
+
+    /// <summary>Files that wait to be pasted, in any window.</summary>
+    public FileClipboard? CopiedFiles { get; set; }
 
     /// <summary>The view sets the real size of the desktop.</summary>
     public WindowManager Manager { get; } = new(new WindowBounds(0, 0, 1280, 800));
@@ -255,7 +263,69 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(app);
         foreach (WindowViewModel window in Windows.Where(window => window.App == app).ToArray())
         {
+            _ = CloseAsync(window);
+        }
+    }
+
+    /// <summary>Closes a window unless its user wants to keep what is in it.</summary>
+    /// <returns>Whether it is closed.</returns>
+    public async Task<bool> CloseAsync(WindowViewModel window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (window.Content is ICloseGuard guard && !await guard.CanCloseAsync())
+        {
+            return false;
+        }
+
+        Manager.Close(window.Window);
+        return true;
+    }
+
+    /// <summary>Alt+Q.</summary>
+    public void CloseActive()
+    {
+        if (Windows.FirstOrDefault(window => window.Window == Manager.Active) is { } active)
+        {
+            _ = CloseAsync(active);
+        }
+    }
+
+    /// <summary>For an application that is done.</summary>
+    internal void CloseWindowOf(object content)
+    {
+        if (Windows.FirstOrDefault(window => window.Content == content) is { } window)
+        {
             Manager.Close(window.Window);
+        }
+    }
+
+    /// <summary>Opens a new window of an application with a file.</summary>
+    public void OpenWith(string appId, SailPath path)
+    {
+        CloseAll();
+        if (AppCatalog.Find(appId) is { } app && Open(app) is IFileApp opened)
+        {
+            opened.Open(path);
+        }
+    }
+
+    /// <summary>Opens a file with the application that fits.</summary>
+    public void OpenFile(FileEntry entry)
+    {
+        switch (FileKinds.Get(entry))
+        {
+            case FileKind.Folder:
+                OpenWith("files", entry.Path);
+                break;
+            case FileKind.Picture:
+                OpenWith("images", entry.Path);
+                break;
+            case FileKind.Sound:
+                _ = PlayAsync(entry.Path);
+                break;
+            default:
+                OpenWith("editor", entry.Path);
+                break;
         }
     }
 
@@ -315,7 +385,11 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         PanelViewModel? panel = Panel;
         Panel = null;
         panel?.OnClosed();
+        RequestFocus();
     }
+
+    /// <summary>Something that had the keys is gone: the menu, a question, the lock.</summary>
+    internal void RequestFocus() => FocusRequested?.Invoke();
 
     /// <summary>Alt+Tab, and the key above Tab for the other direction.</summary>
     public void SwitchWindow(int step)
@@ -354,10 +428,33 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         _context.Host.ShowTextConsole();
     }
 
+    /// <summary>Alt+P: puts a picture of the screen into the documents.</summary>
+    public async Task TakeScreenshotAsync()
+    {
+        using var picture = new MemoryStream();
+        try
+        {
+            _context.Host.SaveScreen(picture);
+            string name = _context.Runtime.Clock.GetLocalNow().ToString("'screen 'yyyy-MM-dd HH-mm-ss'.png'", CultureInfo.InvariantCulture);
+            SailPath path = Session.Account.HomeDirectory.Combine("Documents").Combine(name);
+            await _context.RunAsync("screenshot", () =>
+            {
+                _context.Runtime.System.Files.WriteAllBytes(Session.Identity, path, picture.GetBuffer().AsSpan(0, (int)picture.Length));
+                return true;
+            });
+            _context.Host.Log("desktop screenshot");
+            Notifications.Add(TextSet.Format(_context.Texts.Apps.ScreenshotSaved, path.Value));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notifications.Add(exception.Message, isImportant: true);
+        }
+    }
+
     public async Task LogOutAsync()
     {
         CloseAll();
-        if (await _root.AskAsync(_context.Texts.LogOutQuestion, Windows.Count > 0 ? _context.Texts.WindowsWillClose : "", _context.Texts.LogOut))
+        if (await MayLeaveAsync() && await _root.AskAsync(_context.Texts.LogOutQuestion, Windows.Count > 0 ? _context.Texts.WindowsWillClose : "", _context.Texts.LogOut))
         {
             _root.SignOut();
         }
@@ -367,7 +464,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     {
         CloseAll();
         TextSet texts = _context.Texts;
-        if (await _root.AskAsync(
+        if (await MayLeaveAsync() && await _root.AskAsync(
             isRestart ? texts.RestartQuestion : texts.ShutDownQuestion,
             Windows.Count > 0 ? texts.WindowsWillClose : "",
             isRestart ? texts.Restart : texts.ShutDown))
@@ -376,7 +473,38 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Open(AppDefinition app)
+    /// <summary>Asks about each window with something to lose.</summary>
+    private async Task<bool> MayLeaveAsync()
+    {
+        foreach (ICloseGuard guard in Windows.Select(window => window.Content).OfType<ICloseGuard>().ToArray())
+        {
+            if (!await guard.CanCloseAsync())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private async Task PlayAsync(SailPath path)
+    {
+        try
+        {
+            bool isPlaying = await _context.RunAsync("sound", () => _context.Runtime.Sound.Play(
+                WaveSource.Parse(_context.Runtime.System.Files.ReadAllBytes(Session.Identity, path))));
+            if (!isPlaying)
+            {
+                Notifications.Add(_context.Texts.NoSoundCard, isImportant: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notifications.Add(exception.Message, isImportant: true);
+        }
+    }
+
+    private object? Open(AppDefinition app)
     {
         object content;
         try
@@ -389,15 +517,16 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         {
             _context.Host.Log($"desktop {app.Id} failed: {exception.GetType().Name}");
             Notifications.Add(TextSet.Format(_context.Texts.AppFailed, app.Title(_context.Texts), exception.Message), isImportant: true);
-            return;
+            return null;
         }
 
         // The view model has to exist before the manager reports the window.
         Manager.Changed -= OnWindowsChanged;
         ManagedWindow window = Manager.Open(app.Id, app.Width, app.Height);
         Manager.Changed += OnWindowsChanged;
-        Windows.Add(new WindowViewModel(Manager, window, app, content, L));
+        Windows.Add(new WindowViewModel(this, window, app, content));
         OnWindowsChanged(this, EventArgs.Empty);
+        return content;
     }
 
     private MenuViewModel CreateMenu()
@@ -410,6 +539,13 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             Create("logout", "Leave", static set => set.LogOut, () => _ = LogOutAsync()),
             Create("restart", "Restart", static set => set.Restart, () => _ = TurnOffAsync(isRestart: true)),
             Create("shutdown", "Power", static set => set.ShutDown, () => _ = TurnOffAsync(isRestart: false)),
+            Create("screenshot", "Picture", static set => set.Apps.Screenshot, () =>
+            {
+                CloseAll();
+
+                // The menu has to be gone from the screen first.
+                DispatcherTimer.RunOnce(() => _ = TakeScreenshotAsync(), s_screenshotDelay);
+            }),
             CreatePanel("network", "Network", static set => set.Network),
             CreatePanel("sound", "Sound", static set => set.Sound),
             CreatePanel("language", "Keyboard", static set => set.Language),
@@ -450,33 +586,19 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         string file = Preferences.WallpaperFile;
         try
         {
-            Bitmap picture = await _context.RunAsync("wallpaper", () => LoadPicture(Session, file));
+            Bitmap picture = await _context.RunAsync("wallpaper", () => PictureLoader.Load(this, Session.Resolve(file)));
 
             // The user may have chosen something else meanwhile, or logged out.
             if (Preferences.WallpaperFile == file && _root.Desktop is { } desktop && desktop == this)
             {
                 _context.ShowPicture(file, picture);
+                _context.Host.Log("desktop shows the own wallpaper");
             }
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             Notifications.Add(TextSet.Format(_context.Texts.Settings.PictureFailed, exception.Message), isImportant: true);
         }
-    }
-
-    private Bitmap LoadPicture(ShellSession session, string file)
-    {
-        byte[] data = _context.Runtime.System.Files.ReadAllBytes(session.Identity, session.Resolve(file));
-
-        // Width and height stand at fixed places in a PNG file. Looking at them first saves the memory for a picture that is too large.
-        if (data.Length > 24
-            && (ulong)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16)) * BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)) > MaximumPicturePixels)
-        {
-            throw new InvalidDataException(_context.Texts.Settings.PictureTooLarge);
-        }
-
-        using var stream = new MemoryStream(data);
-        return new Bitmap(stream);
     }
 
     private void ShowToast(Notification notification)

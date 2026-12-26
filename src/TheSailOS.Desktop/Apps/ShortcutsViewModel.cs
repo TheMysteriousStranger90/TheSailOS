@@ -31,6 +31,7 @@ public sealed class ShortcutsViewModel : ObservableObject, IDisposable
                 new("Alt + 1 … 4", texts.ShortcutDesktops),
                 new("Alt + N", texts.ShortcutNotifications),
                 new("Alt + L", texts.ShortcutLock),
+                new("Alt + P", texts.Apps.Screenshot),
                 new("Alt + Shift", texts.ShortcutLayout),
                 new("Alt + F1, F2 …", texts.ShortcutConsoles),
             ];

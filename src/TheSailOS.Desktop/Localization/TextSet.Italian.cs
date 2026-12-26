@@ -135,5 +135,6 @@ public sealed partial class TextSet
         GalleryHint = "Tutto ciò che il sistema sa disegnare",
         AllSettings = "Tutte le impostazioni",
         Settings = SettingsTextSet.Italian,
+        Apps = AppTextSet.Italian,
     };
 }

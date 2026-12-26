@@ -10,9 +10,16 @@ namespace TheSailOS.Desktop.Windows;
 /// <summary>A window with its title bar. It only passes the mouse on; <see cref="WindowManager"/> decides what happens.</summary>
 public sealed partial class WindowFrame : UserControl
 {
+    /// <summary>Marks the control in an application that gets the keys first.</summary>
+    private const string StartClass = "start";
+
+    /// <summary>Where the user was typing.</summary>
+    private InputElement? _lastFocused;
+
     public WindowFrame()
     {
         InitializeComponent();
+        AddHandler(GotFocusEvent, (_, args) => _lastFocused = args.Source as InputElement, handledEventsToo: true);
 
         // Before the content gets the click, so that a click into any part of a window brings it to the front.
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
@@ -28,7 +35,10 @@ public sealed partial class WindowFrame : UserControl
 
     private WindowViewModel? ViewModel => DataContext as WindowViewModel;
 
-    /// <summary>Gives the keys to the content, to the first control there that takes them.</summary>
+    /// <summary>
+    /// Gives the keys to the content: to the control that had them last, or to the one with the class
+    /// <c>start</c>, or to the first one that takes them.
+    /// </summary>
     public void FocusContent()
     {
         if (IsKeyboardFocusWithin)
@@ -36,8 +46,18 @@ public sealed partial class WindowFrame : UserControl
             return;
         }
 
-        InputElement? target = Client.GetVisualDescendants().OfType<InputElement>()
-            .FirstOrDefault(element => element is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+        if (_lastFocused is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } last && last != this && this.IsVisualAncestorOf(last))
+        {
+            last.Focus();
+            return;
+        }
+
+        InputElement[] candidates =
+        [
+            .. Client.GetVisualDescendants().OfType<InputElement>()
+                .Where(element => element is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true }),
+        ];
+        InputElement? target = candidates.FirstOrDefault(element => element.Classes.Contains(StartClass)) ?? candidates.FirstOrDefault();
         if (target is not null)
         {
             target.Focus();

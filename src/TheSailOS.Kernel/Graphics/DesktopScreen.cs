@@ -52,6 +52,8 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         }
     }
 
+    public void SaveScreen(Stream target) => _host?.SaveFrame(target);
+
     public void ShowTextConsole() => SessionManager.Switch(TextConsole);
 
     public void Log(string message) => SerialLog.WriteLine(message);

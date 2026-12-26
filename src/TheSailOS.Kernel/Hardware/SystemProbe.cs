@@ -11,6 +11,8 @@ internal sealed class SystemProbe : ISystemProbe
 
     public TimeSpan BusyTime => ToTimeSpan(SchedulerDiagnostics.BusyCpuTimeNs);
 
+    public long TotalMemory => (long)(MemoryDiagnostics.TotalPages * MemoryDiagnostics.PageSizeBytes);
+
     public long FreeMemory => (long)(MemoryDiagnostics.FreePages * MemoryDiagnostics.PageSizeBytes);
 
     public TimeSpan Uptime => TimeSpan.FromMilliseconds(Environment.TickCount64);

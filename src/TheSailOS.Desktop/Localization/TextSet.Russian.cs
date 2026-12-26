@@ -135,5 +135,6 @@ public sealed partial class TextSet
         GalleryHint = "Всё, что умеет рисовать система",
         AllSettings = "Все настройки",
         Settings = SettingsTextSet.Russian,
+        Apps = AppTextSet.Russian,
     };
 }

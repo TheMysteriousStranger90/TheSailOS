@@ -1,4 +1,5 @@
 using TheSailOS.Core;
+using TheSailOS.Core.Consoles;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Shell;
 using TheSailOS.Kernel.Graphics;
@@ -26,7 +27,7 @@ internal sealed class ShellConsole
 
         // Every console has its own screen object, because it keeps the keys that were typed ahead.
         var screen = new ConsoleScreen();
-        _terminal = new ShellTerminal(new ConsoleWriter(ConsoleColor.Gray), new ConsoleWriter(ConsoleColor.Red), new ConsolePrompt(screen, runtime.Keyboard))
+        _terminal = new ShellTerminal(new ConsoleWriter(ConsoleColor.Gray), new ConsoleWriter(ConsoleColor.Red), new ScreenPrompt(screen, runtime.Keyboard))
         {
             Screen = screen,
             IsInterrupted = screen.TakeInterrupt,
@@ -76,21 +77,21 @@ internal sealed class ShellConsole
     private void RunSession(SessionEntry entry)
     {
         ShellSession session = entry.Session;
-        _shell.Start(session);
         Log("session started");
-        while (session.IsActive)
-        {
-            Guard(() =>
+        _shell.Run(
+            session,
+            static () => { },
+            exitCode =>
             {
-                if (_shell.RunOne(session) is { } exitCode)
+                if (exitCode is { } code)
                 {
                     _runtime.Sessions.CountCommand(entry);
 
                     // Only the exit code: a command line may contain a password.
-                    Log($"command finished with exit code {exitCode}");
+                    Log($"command finished with exit code {code}");
                 }
-            });
-        }
+            },
+            Report);
     }
 
     /// <summary>The kernel would run on without this console if an exception ended its thread.</summary>
@@ -104,9 +105,14 @@ internal sealed class ShellConsole
         catch (Exception exception)
 #pragma warning restore CA1031
         {
-            Log($"error {exception.GetType().Name}");
-            _terminal.Error.WriteLine(exception.Message);
+            Report(exception);
         }
+    }
+
+    private void Report(Exception exception)
+    {
+        Log($"error {exception.GetType().Name}");
+        _terminal.Error.WriteLine(exception.Message);
     }
 
     public static void ShowBanner()

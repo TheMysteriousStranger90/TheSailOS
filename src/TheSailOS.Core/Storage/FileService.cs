@@ -197,6 +197,30 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
         }
     }
 
+    /// <summary>A name in the same directory that nobody uses yet: <c>a.txt</c>, <c>a (2).txt</c> and so on.</summary>
+    public SailPath FindFreeName(Identity identity, SailPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        lock (store.SyncRoot)
+        {
+            string stem = global::System.IO.Path.GetFileNameWithoutExtension(path.Name);
+            string extension = global::System.IO.Path.GetExtension(path.Name);
+            if (stem.Length == 0)
+            {
+                (stem, extension) = (path.Name, "");
+            }
+
+            SailPath candidate = path;
+            for (int number = 2; Resolve(identity, candidate).Exists; number++)
+            {
+                candidate = path.Parent.Combine($"{stem} ({number}){extension}");
+            }
+
+            return candidate;
+        }
+    }
+
     /// <summary>Moves or renames. Owner and permissions stay as they were.</summary>
     /// <param name="identity">The caller.</param>
     /// <param name="source">A file or a directory.</param>

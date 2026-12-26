@@ -1,14 +1,10 @@
-using Cosmos.Kernel.HAL.Devices.Storage;
-using Cosmos.Kernel.System.Storage;
-using TheSailOS.Core;
 using TheSailOS.Core.Logging;
-using TheSailOS.Core.Shell;
-using TheSailOS.Kernel.Storage;
+using TheSailOS.Core.Storage;
 
-namespace TheSailOS.Kernel.Commands;
+namespace TheSailOS.Core.Shell.Commands.System;
 
-/// <summary>The only command that erases a disk.</summary>
-internal sealed class SetupDiskCommand(SailSystem system) : IShellCommand
+/// <summary>Erases a disk. The desktop does the same in the application for disks.</summary>
+public sealed class SetupDiskCommand(SystemRuntime runtime) : IShellCommand
 {
     public string Name => "setupdisk";
 
@@ -22,36 +18,34 @@ internal sealed class SetupDiskCommand(SailSystem system) : IShellCommand
 
     public int Execute(CommandContext context)
     {
+        ArgumentNullException.ThrowIfNull(context);
         if (context.Arguments is not [var name])
         {
             return ExitCode.InvalidUsage;
         }
 
-        if (StorageManager.Devices.FirstOrDefault(device => device.Name == name) is not { } disk)
+        string? problem;
+        int partitions;
+        lock (runtime.System.Store.SyncRoot)
         {
-            context.Error.WriteLine($"{Name}: there is no disk '{name}'");
-            return ExitCode.Failure;
+            problem = runtime.Disks.FindProblem(name);
+            partitions = runtime.Disks.GetDisks().FirstOrDefault(disk => disk.Name == name)?.Partitions.Count ?? 0;
         }
 
-        if (SystemDisk.FindProblem(disk) is { } problem)
+        if (problem is not null)
         {
             context.Error.WriteLine($"{Name}: {name} cannot be used, {problem}");
             return ExitCode.Failure;
         }
 
-        context.Output.WriteLine($"This erases everything on {name}, {StorageManager.GetPartitions(disk).Count} partition(s). It cannot be undone.");
+        context.Output.WriteLine($"This erases everything on {name}, {partitions} partition(s). It cannot be undone.");
         if (context.Terminal.Prompt.ReadLine($"Type {name} to continue: ").Trim() != name)
         {
             context.Output.WriteLine("Nothing was changed.");
             return ExitCode.Failure;
         }
 
-        lock (system.Store.SyncRoot)
-        {
-            SystemDisk.SetUp(disk);
-        }
-
-        system.Log.Write(EventLevel.Warning, context.Session.UserName, $"Disk {name} erased and set up");
+        runtime.SetUpDisk(context.Session.UserName, name);
         context.Output.WriteLine($"{name} is ready. Restart with 'reboot' to use it.");
         return ExitCode.Success;
     }

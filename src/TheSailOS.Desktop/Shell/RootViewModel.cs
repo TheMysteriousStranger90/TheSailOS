@@ -164,6 +164,24 @@ public sealed partial class RootViewModel : ObservableObject
     public Task<bool> AskAsync(string title, string text, string acceptText) =>
         Desktop is { } desktop ? ShowAsync(new DialogViewModel(_context, desktop.Session, title, text, acceptText)) : Task.FromResult(false);
 
+    /// <summary>Asks for a text, such as a name.</summary>
+    /// <param name="title">The question.</param>
+    /// <param name="text">What it is about.</param>
+    /// <param name="initial">What stands in the field at first.</param>
+    /// <param name="acceptText">The button.</param>
+    /// <param name="required">What has to be typed to go on, for things that cannot be undone.</param>
+    /// <returns>The text, or <see langword="null"/>.</returns>
+    public async Task<string?> AskTextAsync(string title, string text, string initial, string acceptText, string? required = null)
+    {
+        if (Desktop is not { } desktop)
+        {
+            return null;
+        }
+
+        var dialog = new DialogViewModel(_context, desktop.Session, title, text, acceptText) { HasInput = true, RequiredInput = required, Input = initial };
+        return await ShowAsync(dialog) ? dialog.Input.Trim() : null;
+    }
+
     /// <summary>
     /// Asks whether something may be done that changes the system for everybody. Administrators only confirm it,
     /// others need the name and the password of one.
@@ -244,6 +262,7 @@ public sealed partial class RootViewModel : ObservableObject
             if (Dialog == dialog)
             {
                 Dialog = null;
+                Desktop?.RequestFocus();
             }
         }
     }
@@ -271,6 +290,7 @@ public sealed partial class RootViewModel : ObservableObject
     private void Unlock()
     {
         Lock = null;
+        Desktop?.RequestFocus();
         NoteInput();
         _context.Host.Log("desktop unlocked");
     }

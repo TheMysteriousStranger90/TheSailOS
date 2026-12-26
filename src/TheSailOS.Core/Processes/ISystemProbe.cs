@@ -10,6 +10,9 @@ public interface ISystemProbe
 
     TimeSpan Uptime { get; }
 
+    /// <summary>In bytes.</summary>
+    long TotalMemory { get; }
+
     /// <summary>In bytes. The collector may be able to make more.</summary>
     long FreeMemory { get; }
 

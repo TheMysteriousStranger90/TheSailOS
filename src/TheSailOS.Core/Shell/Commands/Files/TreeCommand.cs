@@ -20,7 +20,7 @@ public sealed class TreeCommand(FileService files) : IShellCommand
 
         SailPath directory = context.Session.Resolve(context.Arguments.ElementAtOrDefault(0) ?? ".");
         context.Output.WriteLine(directory);
-        foreach ((FileEntry entry, int depth) in DirectoryWalk.Enumerate(context, files, directory))
+        foreach ((FileEntry entry, int depth) in DirectoryWalk.Enumerate(files, context.Session.Identity, directory, context.Terminal.ThrowIfInterrupted))
         {
             if (!entry.IsHidden)
             {
