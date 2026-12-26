@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:n="using:TheSailOS.Desktop.Apps.Notes"
+             x:Class="TheSailOS.Desktop.Apps.Notes.NotesView"
+             x:DataType="n:NotesViewModel">
+  <UserControl.KeyBindings><KeyBinding Gesture="Ctrl+N" Command="{Binding CreateCommand}" /></UserControl.KeyBindings>
+  <Grid ColumnDefinitions="250,*">
+    <Border Background="{DynamicResource Sail.Panel}">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,10,6,6">
+          <TextBox x:Name="SearchNotes" Classes="small" Text="{Binding SearchText}" PlaceholderText="{Binding L.Current.Apps.SearchNotes}" />
+          <Button x:Name="NewNoteButton" Grid.Column="1" Classes="sail tool" Margin="4,0,0,0" Command="{Binding CreateCommand}" ToolTip.Tip="{Binding L.Current.Apps.NewNote}"><c:IconView Icon="Add" /></Button>
+        </Grid>
+        <ListBox x:Name="NoteList" Classes="plain" ItemsSource="{Binding Notes}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="n:NoteViewModel">
+              <StackPanel Margin="0,8" Background="Transparent" AutomationProperties.AutomationId="{Binding Id}">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="{Binding Preview}" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Column="1">
+      <DockPanel DockPanel.Dock="Bottom" Margin="16,4,8,6" IsVisible="{Binding HasSelected}">
+        <Button x:Name="DeleteNoteButton" DockPanel.Dock="Right" Classes="sail tool" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding L.Current.Apps.MoveToTrash}"><c:IconView Icon="Trash" Width="18" Height="18" /></Button>
+        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <Panel>
+        <TextBox x:Name="NoteBox" Classes="note start" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="17" Padding="22,18" BorderThickness="0" CornerRadius="0"
+                 VerticalContentAlignment="Top" IsVisible="{Binding HasSelected}">
+          <TextBox.Styles>
+            <Style Selector="TextBox.note /template/ Border#PART_BorderElement"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+          </TextBox.Styles>
+        </TextBox>
+        <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSelected}">
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoNotes}" />
+          <Button x:Name="FirstNoteButton" Classes="sail primary text" HorizontalAlignment="Center" Content="{Binding L.Current.Apps.NewNote}" Command="{Binding CreateCommand}" />
+        </StackPanel>
+      </Panel>
+    </DockPanel>
+  </Grid>
+</UserControl>

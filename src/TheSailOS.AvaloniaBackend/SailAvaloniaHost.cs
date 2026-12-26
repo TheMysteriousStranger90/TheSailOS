@@ -157,7 +157,6 @@ public sealed class SailAvaloniaHost
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
         };
         host.Input.Draw = loop.DrawFrame;
-        loop.FrameDrawn = host.Input.NoteFrame;
         root.Content = createView();
         root.Prepare();
         root.StartRendering();

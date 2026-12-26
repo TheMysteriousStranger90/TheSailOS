@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:TheSailOS.Desktop.Apps.Common"
+             x:Class="TheSailOS.Desktop.Apps.Common.DocumentMessage"
+             x:DataType="a:DocumentViewModel">
+  <Panel>
+    <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource Sail.Danger}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsError}" />
+    <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource Sail.Muted}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsError}" />
+  </Panel>
+</UserControl>

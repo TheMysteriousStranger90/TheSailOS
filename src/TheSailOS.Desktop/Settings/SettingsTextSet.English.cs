@@ -180,6 +180,7 @@ public sealed partial class SettingsTextSet
             ["scheduler"] = "Runs scheduled tasks and timers",
             ["keyboard"] = "Switches the layout with Alt+Shift",
             ["history"] = "Takes snapshots and drops old versions",
+            ["reminders"] = "Rings alarms and reminds of the calendar",
             ["memory"] = "Frees memory at quiet moments",
         },
     };

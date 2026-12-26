@@ -8,6 +8,8 @@ using TheSailOS.AvaloniaBackend;
 using TheSailOS.AvaloniaBackend.Drawing;
 using TheSailOS.AvaloniaBackend.Imaging;
 using TheSailOS.AvaloniaBackend.Platform;
+using TheSailOS.Core.Applications.Drawing;
+using TheSailOS.Core.Applications.Sheets;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
@@ -18,9 +20,16 @@ using TheSailOS.Desktop.Apps.Calculator;
 using TheSailOS.Desktop.Apps.Disks;
 using TheSailOS.Desktop.Apps.Editor;
 using TheSailOS.Desktop.Apps.Files;
+using TheSailOS.Desktop.Apps.Games;
 using TheSailOS.Desktop.Apps.Images;
 using TheSailOS.Desktop.Apps.Events;
+using TheSailOS.Desktop.Apps.Clock;
 using TheSailOS.Desktop.Apps.Monitor;
+using TheSailOS.Desktop.Apps.Notes;
+using TheSailOS.Desktop.Apps.Paint;
+using TheSailOS.Desktop.Apps.Planner;
+using TheSailOS.Desktop.Apps.Player;
+using TheSailOS.Desktop.Apps.Sheets;
 using TheSailOS.Desktop.Apps.Terminal;
 using TheSailOS.Desktop.Apps.TimeTravel;
 using TheSailOS.Desktop.Controls;
@@ -68,6 +77,11 @@ public sealed class ScreenTests : IDisposable
         UseTerminal();
         UseSmallApplications();
         UseTimeMachine();
+        UseSheets();
+        UsePaint();
+        UsePlanners();
+        UsePlayer();
+        PlayGames();
         UseGallery();
         AskAnAdministrator();
         LockAndLeave();
@@ -444,6 +458,17 @@ public sealed class ScreenTests : IDisposable
         Press(Key.Q, KeyModifiers.Alt);
         Assert.Equal(length, Content<EditorViewModel>().Document.Text.Length);
 
+        // The same with the mouse: the menu closes, and a click at once behind it means the text, not the menu.
+        PixelRect code = BoundsOf("Code", Desktop.Manager.Active);
+        Press(Key.Home, KeyModifiers.Control);
+        Host.Input.PressKey(Key.LWin);
+        Host.Input.PressKey(Key.Escape);
+        Host.Input.MovePointer(code.X + 300, code.Y + 30);
+        Host.Input.SetLeftButton(true);
+        Host.Input.SetLeftButton(false);
+        Run();
+        Assert.Equal(1, Content<EditorViewModel>().Document.Row);
+
         // Closing asks only when there is something to lose.
         Type("x");
         Press(Key.Q, KeyModifiers.Alt);
@@ -668,6 +693,384 @@ public sealed class ScreenTests : IDisposable
         _test.Volume.System.Settings.Set("desktop.lock-minutes", lockMinutes);
     }
 
+    private void UseSheets()
+    {
+        OpenFromMenu("spreadsheet");
+        ManagedWindow window = Desktop.Manager.Active!;
+        var sheet = Content<SheetViewModel>();
+
+        // Typing begins in the cell; Tab and Enter go on to the next one.
+        foreach (string text in new[] { "Cargo", "Tons", "Price", "Total" })
+        {
+            Type(text);
+            Press(Key.Tab);
+        }
+
+        Assert.Equal("E1", sheet.CursorText);
+        foreach (string row in new[] { "Oranges|12|350", "Sailcloth|3.5|1200", "Tar|8|95", "Rope|2|410" })
+        {
+            Press(Key.Down);
+            Press(Key.Home);
+            foreach (string text in row.Split('|'))
+            {
+                Type(text);
+                Press(Key.Tab);
+            }
+        }
+
+        // A formula with the mouse, and filled down.
+        ClickCell(3, 1);
+        Type("=");
+        ClickCell(1, 1);
+        Type("*");
+        ClickCell(2, 1);
+        Assert.Equal("=B2*C2", sheet.EditText);
+        Save("sheet-formula");
+        Press(Key.Enter);
+        ClickCell(3, 1);
+        Press(Key.Down, KeyModifiers.Shift);
+        Press(Key.Down, KeyModifiers.Shift);
+        Press(Key.Down, KeyModifiers.Shift);
+        Click("FillButton", window);
+        Click("SumButton", window);
+        Assert.Equal("9980", sheet.Sheet.GetValue(new CellAddress(3, 5)).Text);
+        ClickCell(0, 1);
+        PixelRect from = CellBounds(0, 1);
+        PixelRect to = CellBounds(3, 4);
+        Drag(from.Center.X, from.Center.Y, to.Center.X, to.Center.Y, release: true);
+        Assert.Equal("A2:D5", sheet.Selection.ToString());
+        Click("SortUpButton", window);
+        Assert.Equal("Oranges Rope Sailcloth Tar", string.Join(' ', Enumerable.Range(1, 4).Select(row => sheet.Sheet.GetText(new CellAddress(0, row)))));
+        Save("sheet");
+        AssertScreenIsUpToDate();
+
+        // The names of rows and columns stay while the cells scroll.
+        ClickCell(0, 0);
+        Press(Key.PageDown);
+        Press(Key.PageDown);
+        Press(Key.PageDown);
+        Save("sheet-scrolled");
+        AssertScreenIsUpToDate();
+        Press(Key.Home, KeyModifiers.Control);
+
+        Click("FileBox", window);
+        Type("~/Documents/cargo");
+        Press(Key.S, KeyModifiers.Control);
+        WaitUntil(() => sheet.WindowTitle == "cargo.csv");
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+
+        PixelRect CellBounds(int column, int row)
+        {
+            SheetGrid grid = Host.View.GetVisualDescendants().OfType<SheetGrid>().Single();
+            Avalonia.Matrix toWindow = grid.TransformToVisual(Host.View)!.Value;
+            return PixelRect.FromRect(grid.GetBounds(new CellAddress(column, row)).TransformToAABB(toWindow), Host.Scaling);
+        }
+
+        void ClickCell(int column, int row)
+        {
+            PixelRect bounds = CellBounds(column, row);
+            ClickAt(bounds.Center.X, bounds.Center.Y);
+        }
+    }
+
+    private void UsePaint()
+    {
+        OpenFromMenu("paint");
+        ManagedWindow window = Desktop.Manager.Active!;
+        var paint = Content<PaintViewModel>();
+        PixelRect paper = BoundsOf("Surface", window);
+
+        // A boat: the sea, the hull, two sails and the sun.
+        Click("tool-Rectangle", window);
+        Click("color-0D47A1", window);
+        Drag(paper.X + 10, paper.Y + 300, paper.X + 700, paper.Y + 380, release: true);
+        Click("tool-Fill", window);
+        ClickAt(paper.X + 300, paper.Y + 340);
+        Click("tool-Line", window);
+        Click("color-68217A", window);
+        Drag(paper.X + 340, paper.Y + 290, paper.X + 340, paper.Y + 60, release: true);
+        Drag(paper.X + 330, paper.Y + 70, paper.X + 220, paper.Y + 280, release: true);
+        Drag(paper.X + 220, paper.Y + 280, paper.X + 330, paper.Y + 280, release: true);
+        Click("tool-Fill", window);
+        Click("color-C084FC", window);
+        ClickAt(paper.X + 310, paper.Y + 250);
+        Click("tool-Ellipse", window);
+        Click("color-F5B56B", window);
+        Drag(paper.X + 560, paper.Y + 40, paper.X + 640, paper.Y + 120, release: true);
+        Click("tool-Brush", window);
+        Click("ThickerButton", window);
+        Drag(paper.X + 60, paper.Y + 240, paper.X + 180, paper.Y + 200, release: true);
+        Save("paint");
+        AssertScreenIsUpToDate();
+        Assert.Equal(unchecked((int)0xFF0D47A1), paint.Picture[300, 340]);
+        Assert.Equal(unchecked((int)0xFFC084FC), paint.Picture[310, 250]);
+
+        Click("tool-Picker", window);
+        ClickAt(paper.X + 300, paper.Y + 340);
+        Assert.Equal(unchecked((int)0xFF0D47A1), paint.Color);
+        Press(Key.Z, KeyModifiers.Control);
+        Assert.True(paint.CanRedo);
+        Press(Key.Y, KeyModifiers.Control);
+        int[] painted = paint.Picture.Pixels.ToArray();
+        Click("FileBox", window);
+        Type("~/Documents/boat");
+        Click("SaveButton", window);
+        WaitUntil(() => paint.WindowTitle == "boat.png");
+        Click("NewButton", window);
+        Assert.Equal(Picture.White, paint.Picture[300, 340]);
+        Click("FileBox", window);
+        Type("~/Documents/boat.png");
+        Press(Key.Enter);
+        WaitUntil(() => paint.WindowTitle == "boat.png");
+        Assert.True(paint.Picture.Pixels.SequenceEqual(painted));
+        Click("ZoomInButton", window);
+        Click("ZoomInButton", window);
+        Save("paint-zoomed");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void UsePlanners()
+    {
+        OpenFromMenu("notes");
+        var notes = Content<NotesViewModel>();
+        WaitUntil(() => _test.Log[^1] == "notes loaded");
+        Click("FirstNoteButton");
+        WaitUntil(() => notes.HasSelected);
+        Type("Before the storm");
+        Press(Key.Enter);
+        Type("Reef the sails, close the hatches.");
+        WaitUntil(() => _test.Log.Contains("notes saved"));
+        Press(Key.N, KeyModifiers.Control);
+        WaitUntil(() => notes.Notes.Count == 2);
+        Type("Ports: Genoa, Venice");
+        Save("notes");
+        AssertScreenIsUpToDate();
+        Click("note-1.txt");
+        Assert.StartsWith("Before the storm\n", notes.Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Press(Key.Q, KeyModifiers.Alt);
+        WaitUntil(() => Desktop.Windows.Count == 0);
+        Assert.Equal("Ports: Genoa, Venice", _test.Volume.ReadFile("/Home/anna/Notes/note-2.txt"));
+
+        OpenFromMenu("calendar");
+        var calendar = Content<CalendarViewModel>();
+        DateOnly today = calendar.TodayDate;
+        Click("EntryBox");
+        Type("Regatta");
+        Click("TimeBox");
+        Type("14:30");
+        Press(Key.Enter);
+        WaitUntil(() => calendar.Entries.Count == 1);
+        Click($"day-{today.AddDays(3):yyyy-MM-dd}");
+        Click("EntryBox");
+        Type("Paint the hull");
+        Click("RepetitionButton");
+        Click("RepetitionButton");
+        Click("AddEntryButton");
+        WaitUntil(() => calendar.Entries.Count == 1);
+        Save("calendar");
+        AssertScreenIsUpToDate();
+        Click("NextMonth");
+        Assert.Equal(today.AddDays(3).AddMonths(1), calendar.Selected);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("clock");
+        var clock = Content<ClockViewModel>();
+        Assert.Equal("clock", Desktop.Manager.Active?.AppId);
+        Save("clock");
+        Click("AlarmsTabButton");
+        Click("AlarmTimeBox");
+        Type("6:45");
+        Click("AlarmTextBox");
+        Type("Watch");
+        Click("on-Saturday");
+        Click("on-Sunday");
+        Click("AddAlarmButton");
+        WaitUntil(() => clock.Alarms.Count == 1);
+        Save("clock-alarms");
+        Click("alarm-0");
+        WaitUntil(() => !clock.Alarms[0].IsOn);
+        Click("TimersTabButton");
+        Click("timer-5");
+        Click("timer-15");
+        Assert.Equal(2, clock.Timers.Count);
+        Save("clock-timers");
+        Click("StopwatchTabButton");
+        Click("StartButton");
+        _test.Volume.Clock.Advance(TimeSpan.FromSeconds(12.3));
+        Click("LapButton");
+        Click("StartButton");
+        Assert.Equal("00:12.3", clock.StopwatchText);
+        Save("clock-stopwatch");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void UsePlayer()
+    {
+        WriteTone("/Home/anna/Documents/horn.wav", 12);
+        WriteTone("/Home/anna/Documents/bell.wav", 6);
+        OpenFromMenu("files");
+        Click("place-documents");
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: > 0 });
+        Click("file-horn.wav");
+        Press(Key.Enter);
+        WaitUntil(() => Desktop.Manager.Active?.AppId == "player" && Content<PlayerViewModel>() is { IsPlaying: true });
+        var player = Content<PlayerViewModel>();
+        PixelRect wave = BoundsOf("Wave", Desktop.Manager.Active);
+        ClickAt(wave.X + (wave.Width / 4), wave.Center.Y);
+        Assert.InRange(player.Progress, 0.24, 0.26);
+        Save("player");
+        AssertScreenIsUpToDate();
+        Press(Key.Space);
+        WaitUntil(() => !_test.Sound.IsPlaying);
+        Press(Key.Right);
+        WaitUntil(() => player is { IsPlaying: true, Title: "bell" });
+        Click("ShuffleButton");
+        Click("RepeatButton");
+        Assert.True(player is { Shuffles: true, Repeats: true });
+        Press(Key.Q, KeyModifiers.Alt);
+        Press(Key.Q, KeyModifiers.Alt);
+        WaitUntil(() => !_test.Sound.IsPlaying);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void PlayGames()
+    {
+        OpenFromMenu("snake");
+        var snake = Content<SnakeViewModel>();
+        Press(Key.Up);
+        int row = snake.Game.Head.Row;
+        WaitUntil(() => snake.Game.Head.Row < row);
+        Press(Key.P);
+        Save("snake");
+        AssertScreenIsUpToDate();
+        snake.StartNew();
+        Run();
+
+        // The menu takes the keys, so the game waits.
+        Press(Key.LWin);
+        Assert.True(snake.IsPaused);
+        Press(Key.Escape);
+        Tap(Key.Space);
+        Assert.True(snake.IsRunning);
+        WaitUntil(() => snake.IsOver);
+        Save("snake-over");
+        Press(Key.Enter);
+        Assert.False(snake.IsOver);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("tetris");
+        var tetris = Content<TetrisViewModel>();
+        foreach (int columns in new[] { -4, 4, -2, 2, 0, -3, 3, 1 })
+        {
+            Tap(Key.Up);
+            for (int i = 0; i < Math.Abs(columns); i++)
+            {
+                Tap(columns < 0 ? Key.Left : Key.Right);
+            }
+
+            Tap(Key.Space);
+        }
+
+        Assert.True(tetris.Game.Score > 100);
+        Tap(Key.P);
+        Assert.True(tetris.IsPaused);
+        Save("tetris");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("tic-tac");
+        var crosses = Content<TicTacToeViewModel>();
+        while (!crosses.IsOver)
+        {
+            int field = crosses.Game.Board.Index().First(pair => pair.Item == ' ').Index;
+            Rect bounds = Host.View.GetVisualDescendants().OfType<TicTacToeBoard>().Single().GetBounds(field % 3, field / 3);
+            ClickOnBoard<TicTacToeBoard>(bounds.Center);
+        }
+
+        Save("tictactoe");
+        Click("level-1");
+        Assert.False(crosses.IsOver);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("2048");
+        var doubling = Content<DoublingViewModel>();
+        for (int i = 0; i < 60 && !doubling.IsOver; i++)
+        {
+            Press((i % 4) switch { 0 => Key.Left, 1 => Key.Down, 2 => Key.Right, _ => i % 12 == 11 ? Key.Up : Key.Down });
+        }
+
+        Assert.True(doubling.Game.Score > 0);
+        Save("2048");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("minesweeper");
+        var mines = Content<MineViewModel>();
+        Click("level-1");
+        ClickOnBoard<MineBoard>(Host.View.GetVisualDescendants().OfType<MineBoard>().Single().GetBounds(8, 8).Center);
+        Assert.True(mines.Game.IsStarted);
+        Core.Games.Cell mine = Enumerable.Range(0, 256).Select(index => new Core.Games.Cell(index % 16, index / 16)).First(mines.Game.HasMine);
+        Rect place = Host.View.GetVisualDescendants().OfType<MineBoard>().Single().GetBounds(mine.Column, mine.Row);
+        PixelRect board = BoundsOf("Board", Desktop.Manager.Active);
+        Host.Input.MovePointer(board.X + (int)(place.Center.X * Host.Scaling), board.Y + (int)(place.Center.Y * Host.Scaling));
+        Host.Input.SetRightButton(true);
+        Host.Input.SetRightButton(false);
+        Run();
+        Assert.True(mines.Game.HasFlag(mine));
+        Save("minesweeper");
+        AssertScreenIsUpToDate();
+        Host.Input.SetRightButton(true);
+        Host.Input.SetRightButton(false);
+        ClickOnBoard<MineBoard>(place.Center);
+        Assert.Equal("Game over", mines.Headline);
+        Save("minesweeper-over");
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+        Assert.NotEmpty(_test.Context.Runtime.Scores.GetBest(Desktop.Session, "tetris"));
+    }
+
+    private void ClickOnBoard<T>(Avalonia.Point place)
+        where T : Control
+    {
+        PixelRect board = BoundsOf("Board", Desktop.Manager.Active);
+        ClickAt(board.X + (int)(place.X * Host.Scaling), board.Y + (int)(place.Y * Host.Scaling));
+        Assert.IsType<T>(Host.View.GetVisualDescendants().OfType<T>().Single());
+    }
+
+    /// <summary>A tone that swells and fades several times.</summary>
+    private void WriteTone(string path, int seconds)
+    {
+        const int Rate = 8000;
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream))
+        {
+            writer.Write("RIFF"u8);
+            writer.Write(36 + (2 * seconds * Rate));
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(Rate);
+            writer.Write(2 * Rate);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write("data"u8);
+            writer.Write(2 * seconds * Rate);
+            for (int i = 0; i < seconds * Rate; i++)
+            {
+                double time = (double)i / Rate;
+                writer.Write((short)(Math.Sin(time * 2 * Math.PI * 220) * Math.Abs(Math.Sin(time * 1.3) * Math.Cos(time * 0.31)) * 28000));
+            }
+        }
+
+        File.WriteAllBytes(_test.Volume.Directory + path, stream.ToArray());
+    }
+
     private TimeMachineViewModel Time => Content<TimeMachineViewModel>();
 
     private void ClickMark(ManagedWindow window, int index)
@@ -874,6 +1277,13 @@ public sealed class ScreenTests : IDisposable
         }
 
         Run();
+    }
+
+    /// <summary>A key in a game that goes on by itself: waiting until nothing happens would take forever.</summary>
+    private void Tap(Key key)
+    {
+        Host.Input.PressKey(key);
+        Host.RunUntilIdle(20);
     }
 
     private void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)

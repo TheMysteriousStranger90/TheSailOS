@@ -1,6 +1,6 @@
 namespace TheSailOS.Core.Games;
 
-/// <summary>The rules of Tic-Tac-Toe, and a computer that never loses.</summary>
+/// <summary>The rules of Tic-Tac-Toe, and a computer that never loses unless it is told to be careless.</summary>
 public sealed class TicTacToeGame
 {
     public const char Player = 'X';
@@ -12,10 +12,21 @@ public sealed class TicTacToeGame
     private readonly Random _random;
     private readonly char[] _board = [.. Enumerable.Repeat(Empty, 9)];
 
-    public TicTacToeGame(Random random) => _random = random;
+    private readonly double _carelessness;
+
+    /// <param name="random">Chooses between fields of the same worth.</param>
+    /// <param name="carelessness">How often the computer sets just anywhere, from 0 to 1.</param>
+    public TicTacToeGame(Random random, double carelessness = 0)
+    {
+        _random = random;
+        _carelessness = carelessness;
+    }
 
     /// <summary>The nine fields, row by row.</summary>
     public IReadOnlyList<char> Board => _board;
+
+    /// <summary>The three fields that have won, or nothing.</summary>
+    public IReadOnlyList<int> WinningLine => Array.Find(s_lines, line => _board[line[0]] != Empty && line.All(place => _board[place] == _board[line[0]])) ?? [];
 
     /// <summary>X, O, or <see langword="null"/>.</summary>
     public char? Winner => FindWinner();
@@ -41,6 +52,13 @@ public sealed class TicTacToeGame
     {
         if (IsOver)
         {
+            return;
+        }
+
+        if (_random.NextDouble() < _carelessness)
+        {
+            int[] free = FreeFields();
+            _board[free[_random.Next(free.Length)]] = Computer;
             return;
         }
 

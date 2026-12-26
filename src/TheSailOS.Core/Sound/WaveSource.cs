@@ -21,6 +21,9 @@ public sealed class WaveSource : ISoundSource
     private readonly double _step;
     private double _position;
 
+    /// <summary>The frame to go on with, or -1. Another thread reads the sound meanwhile.</summary>
+    private long _wanted = -1;
+
     private WaveSource(byte[] file, int start, int length, int channels, int bitsPerSample, int sampleRate)
     {
         _file = file;
@@ -36,6 +39,37 @@ public sealed class WaveSource : ISoundSource
     public int SampleRate { get; }
 
     public TimeSpan Duration { get; }
+
+    /// <summary>What is read next. It can be set while the sound is playing.</summary>
+    public TimeSpan Position
+    {
+        get => Duration * Math.Clamp((Interlocked.Read(ref _wanted) is >= 0 and long wanted ? wanted : Volatile.Read(ref _position)) / Math.Max(1, _frameCount), 0, 1);
+        set => Interlocked.Exchange(ref _wanted, _frameCount == 0 ? -1 : (long)(Math.Clamp(value / Duration, 0, 1) * _frameCount));
+    }
+
+    /// <summary>Whether everything was read.</summary>
+    public bool IsAtEnd => Interlocked.Read(ref _wanted) < 0 && Volatile.Read(ref _position) >= _frameCount;
+
+    /// <summary>How loud the parts of the sound are, from 0 to 1, for a picture of it.</summary>
+    /// <param name="count">The number of parts of the same length.</param>
+    public IReadOnlyList<double> GetLevels(int count)
+    {
+        const int SamplesPerPart = 400;
+
+        var levels = new double[count];
+        for (int part = 0; part < count; part++)
+        {
+            long start = (long)_frameCount * part / count;
+            long end = (long)_frameCount * (part + 1) / count;
+            long step = Math.Max(1, (end - start) / SamplesPerPart);
+            for (long frame = start; frame < end; frame += step)
+            {
+                levels[part] = Math.Max(levels[part], Math.Abs(GetSample((int)frame, 0)) / (double)short.MaxValue);
+            }
+        }
+
+        return levels;
+    }
 
     /// <exception cref="InvalidDataException">This is not a WAV file that can be played.</exception>
     public static WaveSource Parse(byte[] file)
@@ -86,6 +120,12 @@ public sealed class WaveSource : ISoundSource
     public int Read(Span<short> samples)
     {
         int count = 0;
+        long wanted = Interlocked.Exchange(ref _wanted, -1);
+        if (wanted >= 0)
+        {
+            _position = wanted;
+        }
+
         while (count + SoundFormat.Channels <= samples.Length && _position < _frameCount)
         {
             int frame = (int)_position;

@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:a="using:TheSailOS.Desktop.Apps.Common"
+             xmlns:s="using:TheSailOS.Desktop.Apps.Sheets"
+             x:Class="TheSailOS.Desktop.Apps.Sheets.SheetView"
+             x:DataType="s:SheetViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding CreateNewCommand}" />
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,4"><a:DocumentBar /></Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,0,8,6">
+      <Grid ColumnDefinitions="Auto,64,*">
+        <StackPanel Orientation="Horizontal">
+          <Button x:Name="UndoButton" Classes="sail tool" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding L.Current.Apps.Undo}"><c:IconView Icon="Undo" Width="18" Height="18" /></Button>
+          <Button x:Name="RedoButton" Classes="sail tool" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding L.Current.Apps.Redo}"><c:IconView Icon="Redo" Width="18" Height="18" /></Button>
+          <Button x:Name="SumButton" Classes="sail tool" Command="{Binding AddSumCommand}" ToolTip.Tip="{Binding L.Current.Apps.AddSum}"><c:IconView Icon="Sum" Width="18" Height="18" /></Button>
+          <Button x:Name="FillButton" Classes="sail tool" Command="{Binding FillCommand}" ToolTip.Tip="{Binding L.Current.Apps.FillCells}"><c:IconView Icon="FillDown" Width="18" Height="18" /></Button>
+          <Button x:Name="SortUpButton" Classes="sail tool" Command="{Binding SortUpCommand}" ToolTip.Tip="{Binding L.Current.Apps.SortUp}"><c:IconView Icon="SortUp" Width="18" Height="18" /></Button>
+          <Button x:Name="SortDownButton" Classes="sail tool" Command="{Binding SortDownCommand}" ToolTip.Tip="{Binding L.Current.Apps.SortDown}"><c:IconView Icon="SortDown" Width="18" Height="18" /></Button>
+        </StackPanel>
+        <TextBlock x:Name="CursorName" Grid.Column="1" Text="{Binding CursorText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+        <TextBox x:Name="FormulaBox" Grid.Column="2" Classes="small" Text="{Binding EditText}" PlaceholderText="{Binding L.Current.Apps.FormulaHint}" />
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+      <DockPanel>
+        <TextBlock x:Name="Status" DockPanel.Dock="Right" Classes="muted" Text="{Binding StatusText}" FontSize="12" />
+        <a:DocumentMessage />
+      </DockPanel>
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto">
+      <s:SheetGrid x:Name="Cells" Classes="start" Owner="{Binding}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

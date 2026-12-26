@@ -123,6 +123,67 @@ public sealed class SoundTests : IDisposable
     }
 
     /// <summary>A WAV file with a chunk of odd length that players have to skip.</summary>
+    [Fact]
+    public void WaveSource_Position_CanBeReadAndSet()
+    {
+        byte[] data = new byte[2 * 48000];
+        data[2 * 24000] = 1;
+        WaveSource source = WaveSource.Parse(Wave(1, 16, 48000, data));
+
+        source.Position = TimeSpan.FromSeconds(0.5);
+        Assert.Equal(TimeSpan.FromSeconds(0.5), source.Position);
+        short[] rest = ReadAll(source);
+
+        Assert.Equal(48000, rest.Length);
+        Assert.Equal(1, rest[0]);
+        Assert.True(source.IsAtEnd);
+        source.Position = TimeSpan.Zero;
+        Assert.False(source.IsAtEnd);
+    }
+
+    [Fact]
+    public void WaveSource_Levels_ShowWhereItIsLoud()
+    {
+        byte[] data = new byte[2 * 1000];
+        for (int i = 500; i < 750; i++)
+        {
+            data[(2 * i) + 1] = 0x40;
+        }
+
+        Assert.Equal([0, 0, 0.5, 0], WaveSource.Parse(Wave(1, 16, 48000, data)).GetLevels(4).Select(level => Math.Round(level, 2)));
+    }
+
+    [Fact]
+    public void Beep_IntoAFile_CanBePlayed()
+    {
+        Assert.Equal(ExitCode.Success, _shell.Execute("beep 440 500 -o tone.wav"));
+        Assert.Equal(0, _shell.Sound.Started);
+
+        WaveSource source = WaveSource.Parse(File.ReadAllBytes(_shell.Volume.Directory + "/Home/anna/tone.wav"));
+
+        Assert.Equal(TimeSpan.FromSeconds(0.5), source.Duration);
+        Assert.Equal(48000, ReadAll(source).Length);
+    }
+
+    [Fact]
+    public void Ring_OverMusic_IsMixedAndGoesOnAfterIt()
+    {
+        SoundPlayer player = _shell.Runtime.Sound;
+        player.Volume = 100;
+        WaveSource music = WaveSource.Parse(Wave(1, 16, 48000, [.. Enumerable.Repeat<byte[]>([0, 0x30], 4800).SelectMany(sample => sample)]));
+        player.Play(music);
+        Assert.Same(music, player.Current);
+
+        player.Ring();
+        Assert.Same(music, player.Current);
+        short[] played = _shell.Sound.PlayAll();
+
+        Assert.Equal(2 * 8 * 48000, played.Length);
+        Assert.Contains(played, sample => sample > 0x3000);
+        Assert.Contains(played[(2 * 5 * 48000)..], sample => sample > 0x3000);
+        Assert.Null(player.Current);
+    }
+
     private static byte[] Wave(int channels, int bits, int rate, params byte[] data)
     {
         using var stream = new MemoryStream();

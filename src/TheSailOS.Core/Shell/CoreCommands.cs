@@ -4,6 +4,7 @@ using TheSailOS.Core.Shell.Commands.Files;
 using TheSailOS.Core.Shell.Commands.Games;
 using TheSailOS.Core.Shell.Commands.Input;
 using TheSailOS.Core.Shell.Commands.Network;
+using TheSailOS.Core.Shell.Commands.Planning;
 using TheSailOS.Core.Shell.Commands.Scripting;
 using TheSailOS.Core.Shell.Commands.Sound;
 using TheSailOS.Core.Shell.Commands.System;
@@ -110,6 +111,8 @@ public static class CoreCommands
         registry.Register(new UptimeCommand(runtime.Processes.Probe));
         registry.Register(new ScheduleCommand(runtime));
         registry.Register(new TimerCommand(runtime.Timers));
+        registry.Register(new AlarmCommand(runtime.Alarms));
+        registry.Register(new CalendarCommand(runtime.Calendar, clock));
         registry.Register(new DisksCommand(runtime));
         registry.Register(new SetupDiskCommand(runtime));
         registry.Register(new FreeSpaceCommand(runtime));
@@ -127,14 +130,14 @@ public static class CoreCommands
         registry.Register(new PlayAudioCommand(system.Files, runtime.Sound));
         registry.Register(new StopAudioCommand(runtime.Sound));
         registry.Register(new VolumeCommand(runtime.Sound));
-        registry.Register(new BeepCommand(runtime.Sound));
+        registry.Register(new BeepCommand(runtime.Sound, system.Files));
 
         registry.Register(new KeyboardCommand(runtime.Keyboard));
 
         registry.Register(new CalculatorCommand());
         registry.Register(new TextEditorCommand(system.Files));
-        registry.Register(new SnakeCommand());
-        registry.Register(new TetrisCommand());
+        registry.Register(new SnakeCommand(runtime.Scores));
+        registry.Register(new TetrisCommand(runtime.Scores));
         registry.Register(new TicTacToeCommand());
     }
 }

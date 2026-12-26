@@ -1,9 +1,10 @@
 using TheSailOS.Core.Games;
+using TheSailOS.Core.Planning;
 using TheSailOS.Core.Shell.Editing;
 
 namespace TheSailOS.Core.Shell.Commands.Games;
 
-public sealed class TetrisCommand : IShellCommand
+public sealed class TetrisCommand(HighScoreTable scores) : IShellCommand
 {
     private static readonly ConsoleColor[] s_colors =
     [
@@ -33,7 +34,7 @@ public sealed class TetrisCommand : IShellCommand
             () => game.Fall(),
             () => Draw(game, frame),
             () => game.IsOver);
-        context.Output.WriteLine($"Tetris: {game.Score} points, {game.Lines} lines");
+        GameScreen.Finish(context, scores, "tetris", game.Score, $"Tetris: {game.Score} points, {game.Lines} lines");
         return ExitCode.Success;
     }
 

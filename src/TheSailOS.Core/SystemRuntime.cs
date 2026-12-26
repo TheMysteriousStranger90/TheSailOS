@@ -1,6 +1,7 @@
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network;
+using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
 using TheSailOS.Core.Services;
@@ -53,12 +54,18 @@ public sealed class SystemRuntime
         Interpreter = new CommandInterpreter(Commands, system.Files, Processes);
         _scheduler = new SchedulerService(system, Processes, Sessions, Tasks, Timers, Sound, Interpreter);
 
+        Alarms = new AlarmBook(system.Files);
+        Calendar = new CalendarBook(system.Files);
+        Scores = new HighScoreTable(system.Files, clock);
+        Notes = new NoteBook(system.Files, Trash);
+
         Services = new ServiceManager(system.Store, Processes, system.Log);
         Services.Register(_scheduler);
         Services.Register(Network);
         Services.Register(Keyboard);
         Services.Register(Memory);
         Services.Register(new HistoryService(system, disks));
+        Services.Register(new ReminderService(system, Sessions, Alarms, Calendar, Sound));
         CoreCommands.Register(this);
     }
 
@@ -81,6 +88,14 @@ public sealed class SystemRuntime
     public TaskTable Tasks { get; }
 
     public TimerTable Timers { get; }
+
+    public AlarmBook Alarms { get; }
+
+    public CalendarBook Calendar { get; }
+
+    public HighScoreTable Scores { get; }
+
+    public NoteBook Notes { get; }
 
     public SoundPlayer Sound { get; }
 

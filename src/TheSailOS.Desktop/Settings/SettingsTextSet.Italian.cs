@@ -180,6 +180,7 @@ public sealed partial class SettingsTextSet
             ["scheduler"] = "Esegue attività pianificate e timer",
             ["keyboard"] = "Cambia layout con Alt+Maiusc",
             ["history"] = "Crea istantanee ed elimina le versioni vecchie",
+            ["reminders"] = "Suona le sveglie e ricorda il calendario",
             ["memory"] = "Libera memoria nei momenti tranquilli",
         },
     };

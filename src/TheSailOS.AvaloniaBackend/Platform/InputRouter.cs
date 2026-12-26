@@ -39,11 +39,8 @@ public sealed class InputRouter
     /// <summary>Something has happened since the last <see cref="Settle"/> that may open, close or move something. Typed text does not.</summary>
     private bool _isUnsettled;
 
-    /// <summary>The same since the last frame.</summary>
+    /// <summary>The same since the last click. A frame alone does not end it: the change may still wait for its turn.</summary>
     private bool _isUndrawn;
-
-    /// <summary>A frame was drawn.</summary>
-    internal void NoteFrame() => _isUndrawn = false;
 
     /// <param name="x">The column on the screen, in pixels.</param>
     /// <param name="y">The row on the screen, in pixels.</param>
@@ -147,9 +144,15 @@ public sealed class InputRouter
 
         if (isPressed && _isUndrawn)
         {
-            SettleIfNeeded();
-            Draw?.Invoke();
             _isUndrawn = false;
+            _isUnsettled = false;
+
+            // Avalonia passes a change on only after the one before was drawn, so the first frame may be an old one.
+            for (int i = 0; i < 2; i++)
+            {
+                Settle?.Invoke();
+                Draw?.Invoke();
+            }
         }
 
         _buttons ^= button;

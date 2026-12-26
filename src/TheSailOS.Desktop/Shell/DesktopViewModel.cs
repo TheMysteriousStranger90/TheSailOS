@@ -9,12 +9,12 @@ using TheSailOS.Core.History;
 using TheSailOS.Core.Notifications;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Shell;
-using TheSailOS.Core.Sound;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Windowing;
 using TheSailOS.Desktop.Apps;
 using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Apps.Files;
+using TheSailOS.Desktop.Apps.Player;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Panels;
 using TheSailOS.Desktop.Settings;
@@ -38,6 +38,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     /// <summary>What of the time machine the desktop has seen.</summary>
     private int _historyRevision;
     private int _lastStep;
+    private long _nextLookAtHistory;
 
     public DesktopViewModel(DesktopContext context, ShellSession session, RootViewModel root)
     {
@@ -188,7 +189,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (_historyRevision != TimeMachine.Revision)
+        if (_historyRevision != TimeMachine.Revision && Environment.TickCount64 >= _nextLookAtHistory)
         {
             _historyRevision = TimeMachine.Revision;
             FollowHistory();
@@ -254,15 +255,29 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private async void FollowHistory()
     {
         DesktopPreferences before = Preferences;
-        (bool hasTravelled, DesktopPreferences? loaded) = await _context.RunAsync("history", () =>
+        bool hasTravelled;
+        DesktopPreferences? loaded;
+        try
         {
-            int last = _lastStep;
-            HistoryStep[] steps = [.. TimeMachine.GetSteps(Session.Identity).Where(step => step.Id > last)];
-            _lastStep = steps is [.., var newest] ? newest.Id : last;
-            HistoryChange[] changes = [.. steps.Where(step => step.Kind != StepKind.Normal).SelectMany(step => step.Changes)];
-            string file = Session.Resolve(PreferencesFile.Path).Value;
-            return (changes.Length > 0, changes.Any(change => change.Subject == file) ? _preferencesFile.Load(Session, _context.DefaultPreferences) : null);
-        });
+            (hasTravelled, loaded) = await _context.RunAsync("history", () =>
+            {
+                int last = _lastStep;
+                HistoryStep[] steps = [.. TimeMachine.GetSteps(Session.Identity).Where(step => step.Id > last)];
+                HistoryChange[] changes = [.. steps.Where(step => step.Kind != StepKind.Normal).SelectMany(step => step.Changes)];
+                string file = Session.Resolve(PreferencesFile.Path).Value;
+                DesktopPreferences? found = changes.Any(change => change.Subject == file) ? _preferencesFile.Load(Session, _context.DefaultPreferences) : null;
+                _lastStep = steps is [.., var newest] ? newest.Id : last;
+                return (changes.Length > 0, found);
+            });
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            // No memory for a process, for example. Nobody asked for this, so it is tried again a little later without a word.
+            _context.Host.Log($"desktop history postponed {exception.GetType().Name}");
+            _historyRevision = -1;
+            _nextLookAtHistory = Environment.TickCount64 + 5000;
+            return;
+        }
 
         // What the user has chosen meanwhile is newer.
         if (loaded is not null && Preferences == before && _unsaved is null && !_isSaving)
@@ -370,7 +385,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
                 OpenWith("images", entry.Path);
                 break;
             case FileKind.Sound:
-                _ = PlayAsync(entry.Path);
+                Play(entry.Path);
                 break;
             default:
                 OpenWith("editor", entry.Path);
@@ -536,20 +551,17 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    private async Task PlayAsync(SailPath path)
+    /// <summary>One player is enough: the sound card plays only one sound at a time.</summary>
+    private void Play(SailPath path)
     {
-        try
+        if (Windows.FirstOrDefault(window => window.Content is PlayerViewModel) is { } open)
         {
-            bool isPlaying = await _context.RunAsync("sound", () => _context.Runtime.Sound.Play(
-                WaveSource.Parse(_context.Runtime.System.Files.ReadAllBytes(Session.Identity, path))));
-            if (!isPlaying)
-            {
-                Notifications.Add(_context.Texts.NoSoundCard, isImportant: true);
-            }
+            Manager.Activate(open.Window);
+            ((PlayerViewModel)open.Content).Open(path);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+        else
         {
-            Notifications.Add(exception.Message, isImportant: true);
+            OpenWith("player", path);
         }
     }
 

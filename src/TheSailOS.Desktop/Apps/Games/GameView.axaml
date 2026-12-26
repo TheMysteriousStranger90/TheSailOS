@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:g="using:TheSailOS.Desktop.Apps.Games"
+             x:Class="TheSailOS.Desktop.Apps.Games.GameView"
+             x:DataType="g:GameViewModel">
+  <Grid ColumnDefinitions="*,196" Margin="16">
+    <Panel>
+      <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.DataTemplates>
+          <DataTemplate x:DataType="g:SnakeViewModel"><g:SnakeBoard x:Name="Board" /></DataTemplate>
+          <DataTemplate x:DataType="g:TetrisViewModel"><g:TetrisBoard x:Name="Board" /></DataTemplate>
+          <DataTemplate x:DataType="g:TicTacToeViewModel"><g:TicTacToeBoard x:Name="Board" /></DataTemplate>
+          <DataTemplate x:DataType="g:DoublingViewModel"><g:DoublingBoard x:Name="Board" /></DataTemplate>
+          <DataTemplate x:DataType="g:MineViewModel"><g:MineBoard x:Name="Board" /></DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
+      <!-- The mouse goes through it to the board. -->
+      <Border Classes="panel" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26,14" IsHitTestVisible="False"
+              IsVisible="{Binding Headline, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="HeadlineText" Text="{Binding Headline}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{Binding PlaceText}" FontSize="13" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="260"
+                     IsVisible="{Binding PlaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </Border>
+    </Panel>
+    <DockPanel Grid.Column="1" Margin="20,0,0,0">
+      <StackPanel DockPanel.Dock="Top" Spacing="12">
+        <ItemsControl ItemsSource="{Binding Facts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="g:GameFact">
+              <StackPanel Margin="0,0,0,8">
+                <TextBlock Classes="muted" Text="{Binding Title}" FontSize="13" />
+                <TextBlock Text="{Binding Value}" FontSize="26" FontWeight="SemiBold" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Levels}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="g:GameLevelViewModel">
+              <Button Classes="sail tool" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,0" Content="{Binding Title}" Command="{Binding SelectCommand}"
+                      AutomationProperties.AutomationId="{Binding Id}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="NewGameButton" Classes="sail primary text" Focusable="False" Height="38" HorizontalAlignment="Stretch" Content="{Binding L.Current.Apps.NewGame}" Command="{Binding StartNewCommand}" />
+        <Button x:Name="PauseButton" Classes="sail text quiet" Focusable="False" Height="38" HorizontalAlignment="Stretch" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" IsVisible="{Binding HasClock}" />
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{Binding KeysText}" FontSize="12" TextWrapping="Wrap" />
+      <StackPanel Margin="0,18,0,0">
+        <TextBlock Text="{Binding L.Current.Apps.BestResults}" FontWeight="SemiBold" Margin="0,0,0,4" />
+        <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoResults}" IsVisible="{Binding HasNoResults}" />
+        <ItemsControl ItemsSource="{Binding Best}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Margin="0,1" /></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</UserControl>

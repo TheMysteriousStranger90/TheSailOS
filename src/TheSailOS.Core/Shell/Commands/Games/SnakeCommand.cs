@@ -1,9 +1,10 @@
 using TheSailOS.Core.Games;
+using TheSailOS.Core.Planning;
 using TheSailOS.Core.Shell.Editing;
 
 namespace TheSailOS.Core.Shell.Commands.Games;
 
-public sealed class SnakeCommand : IShellCommand
+public sealed class SnakeCommand(HighScoreTable scores) : IShellCommand
 {
     public string Name => "snake";
 
@@ -28,7 +29,7 @@ public sealed class SnakeCommand : IShellCommand
             game.Step,
             () => Draw(game, frame),
             () => game.IsOver);
-        context.Output.WriteLine($"Snake: {game.Score} points");
+        GameScreen.Finish(context, scores, "snake", game.Score, $"Snake: {game.Score} points");
         return ExitCode.Success;
     }
 

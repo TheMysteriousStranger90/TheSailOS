@@ -10,10 +10,15 @@ public sealed class SoundPlayer(ISoundOutput output, SystemSettings settings)
 
     private readonly Lock _lock = new();
     private volatile int _volume = settings[VolumeSetting];
+    private VolumeSource? _playing;
+    private volatile ISoundSource? _current;
 
     public bool IsAvailable => output.IsAvailable;
 
     public bool IsPlaying => output.IsPlaying;
+
+    /// <summary>What is playing, so that a player notices when another sound has taken its place.</summary>
+    public ISoundSource? Current => output.IsPlaying ? _current : null;
 
     /// <summary>From 0 to 100. The next start of the system uses it too.</summary>
     public int Volume
@@ -33,7 +38,7 @@ public sealed class SoundPlayer(ISoundOutput output, SystemSettings settings)
         lock (_lock)
         {
             Stop();
-            return output.TryStart(new VolumeSource(source, () => _volume));
+            return Start(source);
         }
     }
 
@@ -42,7 +47,23 @@ public sealed class SoundPlayer(ISoundOutput output, SystemSettings settings)
     {
         lock (_lock)
         {
-            return !output.IsPlaying && output.TryStart(new VolumeSource(new ToneSource(frequency, milliseconds), () => _volume));
+            return !output.IsPlaying && Start(new ToneSource(frequency, milliseconds));
+        }
+    }
+
+    /// <summary>Rings for some seconds, also over music.</summary>
+    public void Ring()
+    {
+        lock (_lock)
+        {
+            if (output.IsPlaying && _playing is { } playing)
+            {
+                playing.Mix(new AlarmSource(playing.SampleRate));
+            }
+            else
+            {
+                Start(new AlarmSource(SoundFormat.DefaultSampleRate));
+            }
         }
     }
 
@@ -57,5 +78,18 @@ public sealed class SoundPlayer(ISoundOutput output, SystemSettings settings)
                 Thread.Sleep(5);
             }
         }
+    }
+
+    private bool Start(ISoundSource source)
+    {
+        var played = new VolumeSource(source, () => _volume);
+        if (!output.TryStart(played))
+        {
+            return false;
+        }
+
+        _playing = played;
+        _current = source;
+        return true;
     }
 }

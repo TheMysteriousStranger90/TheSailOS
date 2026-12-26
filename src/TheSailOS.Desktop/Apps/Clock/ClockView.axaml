@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:k="using:TheSailOS.Desktop.Apps.Clock"
+             xmlns:sys="using:System"
+             x:Class="TheSailOS.Desktop.Apps.Clock.ClockView"
+             x:DataType="k:ClockViewModel" Classes="start" Focusable="True">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="10,6">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button x:Name="ClockTabButton" Classes="sail tool" Classes.selected="{Binding ShowsClock}" Padding="14,0" Content="{Binding L.Current.Apps.ClockTab}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static k:ClockTab.Clock}" />
+        <Button x:Name="AlarmsTabButton" Classes="sail tool" Classes.selected="{Binding ShowsAlarms}" Padding="14,0" Content="{Binding L.Current.Apps.AlarmsTab}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static k:ClockTab.Alarms}" />
+        <Button x:Name="TimersTabButton" Classes="sail tool" Classes.selected="{Binding ShowsTimers}" Padding="14,0" Content="{Binding L.Current.Apps.TimersTab}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static k:ClockTab.Timers}" />
+        <Button x:Name="StopwatchTabButton" Classes="sail tool" Classes.selected="{Binding ShowsStopwatch}" Padding="14,0" Content="{Binding L.Current.Apps.StopwatchTab}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static k:ClockTab.Stopwatch}" />
+      </StackPanel>
+    </Border>
+    <TextBlock x:Name="ClockMessage" DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" Margin="20,0,20,10" TextWrapping="Wrap"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Panel Margin="20,16">
+      <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsClock}">
+        <c:ClockFace Time="{Binding Time}" Stroke="{DynamicResource Sail.Text}" Marks="{DynamicResource Sail.Muted}" Accent="{DynamicResource Sail.Highlight}" />
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,12,0,0">
+          <TextBlock x:Name="BigTime" Text="{Binding TimeText}" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{Binding DateText}" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding NextAlarmText}" Foreground="{DynamicResource Sail.Highlight}" HorizontalAlignment="Center" MinHeight="20" Margin="0,4,0,0" />
+        </StackPanel>
+      </Grid>
+
+      <DockPanel IsVisible="{Binding ShowsAlarms}">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+          <Grid ColumnDefinitions="90,8,*">
+            <TextBox x:Name="AlarmTimeBox" Classes="small" Text="{Binding NewAlarmTime}" PlaceholderText="07:30">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddAlarmCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+            <TextBox x:Name="AlarmTextBox" Grid.Column="2" Classes="small" Text="{Binding NewAlarmText}" PlaceholderText="{Binding L.Current.Apps.AlarmText}">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddAlarmCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+          </Grid>
+          <DockPanel>
+            <Button x:Name="AddAlarmButton" DockPanel.Dock="Right" Classes="sail primary text" Height="36" Content="{Binding L.Current.Apps.AddAlarm}" Command="{Binding AddAlarmCommand}" />
+            <ItemsControl ItemsSource="{Binding NewDays}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="k:DayToggleViewModel">
+                  <Button Classes="sail tool" Classes.selected="{Binding IsSelected}" Width="38" Content="{Binding Title}" Command="{Binding ToggleCommand}" AutomationProperties.AutomationId="{Binding Id}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+        </StackPanel>
+        <Panel>
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoAlarms}" IsVisible="{Binding HasNoAlarms}" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Alarms}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="k:AlarmViewModel">
+                  <DockPanel Margin="0,0,8,12">
+                    <Button DockPanel.Dock="Right" Classes="sail tool" Command="{Binding DeleteCommand}"><c:IconView Icon="Trash" Width="16" Height="16" /></Button>
+                    <ToggleSwitch DockPanel.Dock="Right" OnContent="" OffContent="" MinWidth="0" Margin="8,0" IsChecked="{Binding IsOn}" AutomationProperties.AutomationId="{Binding Id}" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding Time}" FontSize="24" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" Text="{Binding Detail}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+
+      <DockPanel IsVisible="{Binding ShowsTimers}">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+          <TextBox x:Name="TimerTextBox" Classes="small" Text="{Binding NewTimerText}" PlaceholderText="{Binding L.Current.Apps.TimerName}" />
+          <ItemsControl ItemsSource="{Binding TimerChoices}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:Int32">
+                <Button Classes="sail key" Focusable="False" Height="40" Margin="3" HorizontalAlignment="Stretch" Command="{Binding $parent[UserControl].((k:ClockViewModel)DataContext).AddTimerCommand}" CommandParameter="{Binding}"
+                        AutomationProperties.AutomationId="{Binding StringFormat='timer-{0}'}">
+                  <TextBlock Text="{Binding StringFormat='{}{0}:00'}" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Panel>
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoTimers}" IsVisible="{Binding HasNoTimers}" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Timers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="k:TimerViewModel">
+                  <DockPanel Margin="0,0,8,12">
+                    <Button DockPanel.Dock="Right" Classes="sail tool" Command="{Binding DeleteCommand}"><c:IconView Icon="Trash" Width="16" Height="16" /></Button>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Remaining}" FontSize="24" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" Text="{Binding Text}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+
+      <DockPanel IsVisible="{Binding ShowsStopwatch}">
+        <TextBlock x:Name="StopwatchTime" DockPanel.Dock="Top" Text="{Binding StopwatchText}" FontSize="52" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,12" />
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,0,0,16">
+          <Button x:Name="LapButton" Classes="sail text quiet" Content="{Binding LapText}" Command="{Binding LapOrResetCommand}" />
+          <Button x:Name="StartButton" Classes="sail primary text" Content="{Binding StartText}" Command="{Binding StartOrStopCommand}" />
+        </StackPanel>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Laps}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="k:LapViewModel">
+                <Grid ColumnDefinitions="*,110,110" Margin="8,4">
+                  <TextBlock Text="{Binding Title}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Time}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Total}" HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

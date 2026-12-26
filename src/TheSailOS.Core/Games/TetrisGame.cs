@@ -51,6 +51,21 @@ public sealed class TetrisGame
 
     public int FallingPiece => _piece;
 
+    /// <summary>Where the falling piece would land.</summary>
+    public IEnumerable<Cell> Shadow
+    {
+        get
+        {
+            int rows = 0;
+            while (IsFree(_cells, _corner with { Row = _corner.Row + rows + 1 }))
+            {
+                rows++;
+            }
+
+            return [.. Falling.Select(cell => cell with { Row = cell.Row + rows })];
+        }
+    }
+
     /// <summary>The pieces fall faster on each level.</summary>
     public TimeSpan FallInterval => TimeSpan.FromMilliseconds(Math.Max(80, 700 - (60 * (Level - 1))));
 
@@ -99,12 +114,7 @@ public sealed class TetrisGame
 
     private bool TryPlace(Cell[] cells, Cell corner)
     {
-        bool isFree = !IsOver && cells.All(cell =>
-        {
-            int column = corner.Column + cell.Column;
-            int row = corner.Row + cell.Row;
-            return column is >= 0 and < Width && row is >= 0 and < Height && _board[row, column] == 0;
-        });
+        bool isFree = !IsOver && IsFree(cells, corner);
         if (isFree)
         {
             _cells = cells;
@@ -113,6 +123,13 @@ public sealed class TetrisGame
 
         return isFree;
     }
+
+    private bool IsFree(Cell[] cells, Cell corner) => cells.All(cell =>
+    {
+        int column = corner.Column + cell.Column;
+        int row = corner.Row + cell.Row;
+        return column is >= 0 and < Width && row is >= 0 and < Height && _board[row, column] == 0;
+    });
 
     private void Land()
     {

@@ -12,6 +12,13 @@
              xmlns:disks="using:TheSailOS.Desktop.Apps.Disks"
              xmlns:calculator="using:TheSailOS.Desktop.Apps.Calculator"
              xmlns:time="using:TheSailOS.Desktop.Apps.TimeTravel"
+             xmlns:paint="using:TheSailOS.Desktop.Apps.Paint"
+             xmlns:sheets="using:TheSailOS.Desktop.Apps.Sheets"
+             xmlns:planner="using:TheSailOS.Desktop.Apps.Planner"
+             xmlns:clock="using:TheSailOS.Desktop.Apps.Clock"
+             xmlns:notes="using:TheSailOS.Desktop.Apps.Notes"
+             xmlns:player="using:TheSailOS.Desktop.Apps.Player"
+             xmlns:games="using:TheSailOS.Desktop.Apps.Games"
              xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
@@ -25,6 +32,13 @@
     <DataTemplate x:DataType="disks:DisksViewModel"><disks:DisksView /></DataTemplate>
     <DataTemplate x:DataType="time:TimeMachineViewModel"><time:TimeMachineView /></DataTemplate>
     <DataTemplate x:DataType="calculator:CalculatorViewModel"><calculator:CalculatorView /></DataTemplate>
+    <DataTemplate x:DataType="paint:PaintViewModel"><paint:PaintView /></DataTemplate>
+    <DataTemplate x:DataType="sheets:SheetViewModel"><sheets:SheetView /></DataTemplate>
+    <DataTemplate x:DataType="planner:CalendarViewModel"><planner:CalendarView /></DataTemplate>
+    <DataTemplate x:DataType="clock:ClockViewModel"><clock:ClockView /></DataTemplate>
+    <DataTemplate x:DataType="notes:NotesViewModel"><notes:NotesView /></DataTemplate>
+    <DataTemplate x:DataType="player:PlayerViewModel"><player:PlayerView /></DataTemplate>
+    <DataTemplate x:DataType="games:GameViewModel"><games:GameView /></DataTemplate>
     <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
     <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>
     <DataTemplate x:DataType="s:SettingsViewModel"><s:SettingsView /></DataTemplate>

@@ -263,6 +263,207 @@ public sealed partial class AppTextSet
 
     public required string KeptInTimeMachine { get; init; }
 
+    public required string Paint { get; init; }
+
+    public required string PaintHint { get; init; }
+
+    public required string Sheets { get; init; }
+
+    public required string SheetsHint { get; init; }
+
+    public required string CalendarApp { get; init; }
+
+    public required string CalendarHint { get; init; }
+
+    public required string ClockApp { get; init; }
+
+    public required string ClockHint { get; init; }
+
+    public required string NotesApp { get; init; }
+
+    public required string NotesHint { get; init; }
+
+    public required string Player { get; init; }
+
+    public required string PlayerHint { get; init; }
+
+    public required string Snake { get; init; }
+
+    public required string SnakeHint { get; init; }
+
+    public required string Tetris { get; init; }
+
+    public required string TetrisHint { get; init; }
+
+    public required string TicTacToe { get; init; }
+
+    public required string TicTacToeHint { get; init; }
+
+    public required string Doubling { get; init; }
+
+    public required string DoublingHint { get; init; }
+
+    public required string Mines { get; init; }
+
+    public required string MinesHint { get; init; }
+
+    public required string ClearPicture { get; init; }
+
+    public required string PictureInfo { get; init; }
+
+    public required string BrushSize { get; init; }
+
+    public required string Zoom { get; init; }
+
+    public required string FormulaHint { get; init; }
+
+    public required string FillCells { get; init; }
+
+    public required string SortUp { get; init; }
+
+    public required string SortDown { get; init; }
+
+    public required string AddSum { get; init; }
+
+    public required string SelectionSum { get; init; }
+
+    public required string Today { get; init; }
+
+    public required string EntryText { get; init; }
+
+    public required string EntryTime { get; init; }
+
+    public required string AddEntry { get; init; }
+
+    public required string NothingPlanned { get; init; }
+
+    public required string AllDay { get; init; }
+
+    public required string WrongTime { get; init; }
+
+    public required string ClockTab { get; init; }
+
+    public required string AlarmsTab { get; init; }
+
+    public required string TimersTab { get; init; }
+
+    public required string StopwatchTab { get; init; }
+
+    public required string AddAlarm { get; init; }
+
+    public required string AlarmText { get; init; }
+
+    public required string NoAlarms { get; init; }
+
+    public required string OnlyOnce { get; init; }
+
+    public required string EveryDay { get; init; }
+
+    public required string OnWeekdays { get; init; }
+
+    public required string NextAlarm { get; init; }
+
+    public required string NoTimers { get; init; }
+
+    public required string TimerName { get; init; }
+
+    public required string MinutesShort { get; init; }
+
+    public required string StartWatch { get; init; }
+
+    public required string StopWatch { get; init; }
+
+    public required string LapWatch { get; init; }
+
+    public required string ResetWatch { get; init; }
+
+    public required string LapNumber { get; init; }
+
+    public required string NewNote { get; init; }
+
+    public required string SearchNotes { get; init; }
+
+    public required string EmptyNote { get; init; }
+
+    public required string NoNotes { get; init; }
+
+    public required string NotSavedYet { get; init; }
+
+    public required string NoMusic { get; init; }
+
+    public required string Play { get; init; }
+
+    public required string Pause { get; init; }
+
+    public required string RepeatTracks { get; init; }
+
+    public required string ShuffleTracks { get; init; }
+
+    public required string NextTrack { get; init; }
+
+    public required string PreviousTrack { get; init; }
+
+    public required string NewGame { get; init; }
+
+    public required string Resume { get; init; }
+
+    public required string Points { get; init; }
+
+    public required string BestResults { get; init; }
+
+    public required string NoResults { get; init; }
+
+    public required string GameOver { get; init; }
+
+    public required string GamePaused { get; init; }
+
+    public required string YouWin { get; init; }
+
+    public required string ComputerWins { get; init; }
+
+    public required string NobodyWins { get; init; }
+
+    public required string PlaceReached { get; init; }
+
+    public required string RowsText { get; init; }
+
+    public required string GameLevel { get; init; }
+
+    public required string NextPiece { get; init; }
+
+    public required string WinsInARow { get; init; }
+
+    public required string MinesLeft { get; init; }
+
+    public required string PlayedTime { get; init; }
+
+    public required string HighestTile { get; init; }
+
+    public required string SnakeKeys { get; init; }
+
+    public required string TetrisKeys { get; init; }
+
+    public required string TicTacToeKeys { get; init; }
+
+    public required string DoublingKeys { get; init; }
+
+    public required string MinesKeys { get; init; }
+
+    /// <summary>The months as a heading, not as a part of a date.</summary>
+    public required IReadOnlyList<string> MonthNames { get; init; }
+
+    /// <summary>The names of <see cref="Core.Applications.Drawing.DrawingTool"/> in its order.</summary>
+    public required IReadOnlyList<string> ToolNames { get; init; }
+
+    /// <summary>The names of <see cref="Core.Planning.Repetition"/> in its order.</summary>
+    public required IReadOnlyList<string> RepetitionNames { get; init; }
+
+    /// <summary>The days of the week in the order of <see cref="DayOfWeek"/>, very short.</summary>
+    public required IReadOnlyList<string> ShortDays { get; init; }
+
+    /// <summary>From easy to hard.</summary>
+    public required IReadOnlyList<string> Difficulties { get; init; }
+
     /// <summary>The names of <see cref="Core.History.StepAction"/> in its order. {0} is the subject, {1} the target.</summary>
     public required IReadOnlyList<string> StepActions { get; init; }
 

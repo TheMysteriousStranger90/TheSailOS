@@ -8,6 +8,14 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!--
+    Limine loads the whole file of the kernel into memory. Two thirds of it were symbols for a debugger, 90 MB
+    that the system then lacked. Stack traces do not need them. For GDB: dotnet build -p:KeepKernelSymbols=true
+  -->
+  <ItemGroup Condition="'$(KeepKernelSymbols)' != 'true'">
+    <LinkerArgs Include="--strip-all" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Cosmos.Kernel" />
     <PackageReference Include="Cosmos.Kernel.System" />

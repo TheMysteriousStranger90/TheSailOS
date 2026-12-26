@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TheSailOS.Core.Planning;
 using TheSailOS.Core.Shell.Editing;
 
 namespace TheSailOS.Core.Shell.Commands.Games;
@@ -48,6 +49,16 @@ internal static class GameScreen
         }
 
         terminal.ThrowIfInterrupted();
+    }
+
+    /// <summary>Writes the result down and tells whether it was one of the best.</summary>
+    public static void Finish(CommandContext context, HighScoreTable scores, string game, int points, string result)
+    {
+        context.Output.WriteLine(result);
+        if (scores.Add(context.Session, game, points) is { } place)
+        {
+            context.Output.WriteLine(place == 1 ? "This is your best result." : $"This is number {place} of your best results.");
+        }
     }
 
     public static void WaitForEnter(ILineScreen screen)

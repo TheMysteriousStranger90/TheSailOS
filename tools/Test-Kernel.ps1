@@ -18,6 +18,7 @@
        into a file and measures it, and works on two consoles.
     8. In a seventh one it goes back in time: undo, versions and the timeline of the desktop, and the
        history after the power failed while files were written.
+    9. In an eighth one it uses the spreadsheet, paint, notes, calendar, alarms, the player and the games.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -27,7 +28,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -990,7 +991,7 @@ function Get-FreePort {
 }
 
 # The tones in a 16-bit stereo recording, which has no pauses: pieces of 20 ms with the same level and frequency belong together.
-function Measure-Sound([string] $Path) {
+function Measure-Sound([string] $Path, [int] $MinimumPieces = 5) {
     $bytes = [IO.File]::ReadAllBytes($Path)
     $rate = [BitConverter]::ToInt32($bytes, 24)
     $size = [int] ($rate / 50)
@@ -1006,11 +1007,11 @@ function Measure-Sound([string] $Path) {
         $isSame = $tone -and [Math]::Abs($peak - $tone.Peak) -lt 0.03 * $tone.Peak -and [Math]::Abs($crossings - $tone.Crossings / $tone.Pieces) -le 1.5
         if ($isSame) { $tone.Crossings += $crossings; $tone.Pieces++ }
         else {
-            if ($tone.Pieces -gt 5) { $tone }
+            if ($tone.Pieces -gt $MinimumPieces) { $tone }
             $tone = @{ Peak = $peak; Crossings = $crossings; Pieces = 1 }
         }
     }
-    if ($tone.Pieces -gt 5) { $tone }
+    if ($tone.Pieces -gt $MinimumPieces) { $tone }
 }
 
 function Test-Services {
@@ -1107,6 +1108,159 @@ function Test-Services {
     "PASS  the sound card played two tones and the timer: $text"
 }
 
+function Test-Programs {
+    $sound = Join-Path $artifacts 'programs.wav'
+    Remove-Item $sound -ErrorAction SilentlyContinue
+    $machine = Start-Machine 'programs' -Console 1 -Devices @(
+        '-audiodev', "wav,id=snd,path=`"$sound`"", '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd')
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop started in' 'the desktop'
+        Start-Sleep -Seconds 2
+        $machine.X = 640; $machine.Y = 400
+
+        # Two numbers and their sum. The formula goes with the cursor.
+        Open-FromMenu $machine 'spreadsheet'
+        Wait-Line $machine 'active=sheets' 'the spreadsheet'
+        Start-Sleep -Milliseconds 1200
+        Send-Text $qmp "12`n30`n=A1*A2`n=SUM(A1:A3)`n"
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-sheet.png')
+        Send-Click $machine 640 144
+        Send-Text $qmp 'cargo'
+        Send-Key $qmp 'ctrl', 's'
+        Wait-Line $machine 'sheets saved a file' 'the saved sheet'
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        'PASS  the spreadsheet calculates and saves'
+
+        Open-FromMenu $machine 'paint'
+        Wait-Line $machine 'active=paint' 'paint'
+        Start-Sleep -Milliseconds 1500
+        Send-Drag $machine 500 300 700 420
+        Send-Drag $machine 700 420 860 280
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-paint.png')
+        Send-Click $machine 640 137
+        Send-Text $qmp 'boat'
+        Send-Key $qmp 'ctrl', 's'
+        Wait-Line $machine 'paint saved a file' 'the saved picture'
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        'PASS  paint draws and saves'
+
+        Open-FromMenu $machine 'notes'
+        Wait-Line $machine 'notes loaded' 'the notes'
+        Start-Sleep -Milliseconds 700
+        Send-Key $qmp 'ctrl', 'n'
+        Start-Sleep -Milliseconds 1200
+        Send-Text $qmp "Before the storm`nreef the sails"
+        Wait-Line $machine 'notes saved' 'the note that saves itself'
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-notes.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        'PASS  a note saves itself'
+
+        # The files from the shell, and an alarm that rings in the next minute.
+        Show-Console $machine 2
+        [void](Wait-Event $machine 'the session on the text console')
+        Invoke-Line $machine 'grep "SUM" cargo.csv && grep "=A1\*A2" cargo.csv' 0 'the sheet as a file'
+        Invoke-Line $machine 'test -f boat.png && checksum boat.png' 0 'the picture as a file'
+        Invoke-Line $machine 'grep storm Notes/note-1.txt' 0 'the note as a file'
+        Invoke-Line $machine 'beep 440 3000 -o tone.wav' 0
+        Invoke-Line $machine 'calendar -a $(date | cut -f 1 -d " ") regatta; calendar | grep regatta' 0 'an entry in the calendar'
+        Invoke-Line $machine 'settime 2030-05-05 10:29 && alarm 10:30 watch' 0 'an alarm in the next minute'
+        Show-Console $machine 1
+
+        Open-FromMenu $machine 'calendar'
+        Wait-Line $machine 'active=calendar' 'the calendar'
+        Start-Sleep -Milliseconds 1500
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-calendar.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'clock'
+        Wait-Line $machine 'active=clock' 'the clock'
+        Start-Sleep -Milliseconds 1500
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-clock.png')
+        Wait-Line $machine 'desktop notification' 'the alarm'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-alarm.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        'PASS  the calendar and the clock open, and the alarm rings'
+
+        Start-Sleep -Seconds 9 # until it is quiet again
+        Open-FromMenu $machine 'music'
+        Wait-Line $machine 'active=player' 'the player'
+        Start-Sleep -Milliseconds 1200
+        Send-Key $qmp 'spc'
+        Wait-Line $machine 'player plays' 'the sound'
+        Start-Sleep -Milliseconds 1200
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-player.png')
+        Start-Sleep -Seconds 3
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+
+        Open-FromMenu $machine 'snake'
+        Wait-Line $machine 'active=snake' 'snake'
+        Start-Sleep -Milliseconds 900
+        foreach ($key in 'up', 'left', 'down') { Send-Key $qmp $key; Start-Sleep -Milliseconds 400 }
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-snake.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'tetris'
+        Wait-Line $machine 'active=tetris' 'tetris'
+        Start-Sleep -Milliseconds 900
+        foreach ($key in 'left', 'left', 'left', 'spc', 'up', 'right', 'right', 'spc', 'spc') { Send-Key $qmp $key; Start-Sleep -Milliseconds 60 }
+        Start-Sleep -Milliseconds 400
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-tetris.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'game result saved' 'the result of tetris'
+        Open-FromMenu $machine '2048'
+        Wait-Line $machine 'active=2048' '2048'
+        Start-Sleep -Milliseconds 900
+        1..6 | ForEach-Object { foreach ($key in 'left', 'down') { Send-Key $qmp $key; Start-Sleep -Milliseconds 40 } }
+        Start-Sleep -Milliseconds 500
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-2048.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'minesweeper'
+        Wait-Line $machine 'active=minesweeper' 'minesweeper'
+        Start-Sleep -Milliseconds 900
+        foreach ($key in 'up', 'spc') { Send-Key $qmp $key; Start-Sleep -Milliseconds 300 }
+        Start-Sleep -Milliseconds 500
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-mines.png')
+        Send-Key $qmp 'alt', 'q'
+        Open-FromMenu $machine 'tic-tac'
+        Wait-Line $machine 'active=tictactoe' 'tic-tac-toe'
+        Start-Sleep -Milliseconds 900
+        foreach ($key in '5', '1', '9') { Send-Key $qmp $key; Start-Sleep -Milliseconds 200 }
+        Start-Sleep -Milliseconds 400
+        Save-Screenshot $qmp (Join-Path $artifacts 'programs-tictactoe.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        Show-Console $machine 2
+        Invoke-Line $machine 'grep tetris .scores' 0 'the best results as a file'
+        'PASS  five games open and take the keys'
+
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|desktop \w+ failed: \w+|calendar failed') { throw "The desktop reported '$($Matches[0])'" }
+        Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | Select-Object -Last 2 | ForEach-Object { "      $($_.Matches[0].Value)" }
+        Send-Text $qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'programs-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+    }
+
+    # The tones of the alarm are short: 0.11 s.
+    $tones = @(Measure-Sound $sound -MinimumPieces 2)
+    $frequencies = @($tones | ForEach-Object { [int] (50 * $_.Crossings / $_.Pieces) })
+    if (-not ($frequencies | Where-Object { [Math]::Abs($_ - 440) -le 10 })) { throw "The player was not heard. Recorded: $($frequencies -join ', ') Hz" }
+    if (@($frequencies | Where-Object { [Math]::Abs($_ - 988) -le 30 }).Count -lt 12) { throw "The alarm was not heard. Recorded: $($frequencies -join ', ') Hz" }
+    "PASS  the sound card played the alarm and the player: $($frequencies.Count) tones"
+}
+
 function Test-Soak {
     $machine = Start-Machine "soak-$Accelerator" -Console 1
     $qmp = $machine.Qmp
@@ -1152,8 +1306,8 @@ function Test-Soak {
             }
 
             if ($round % 4 -eq 0) {
-                # The history grows all the time; the timeline looks at all of it.
-                Open-FromMenu $machine 'time machine'; $menus++
+                # The history grows all the time, and the timeline looks at all of it. The others need large pictures and timers.
+                Open-FromMenu $machine ('time machine', 'paint', 'calendar', 'snake', '2048', 'spreadsheet')[($round / 4) % 6]; $menus++
                 Start-Sleep -Milliseconds 800
                 1..4 | ForEach-Object { Send-Key $qmp 'left' }
                 Send-Key $qmp 'alt', 'q'
@@ -1228,6 +1382,8 @@ else {
     $jobs += Start-Part 'Apps'
     $jobs[1].Process.WaitForExit()
     $jobs += Start-Part 'History'
+    $jobs[4].Process.WaitForExit()
+    $jobs += Start-Part 'Programs'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

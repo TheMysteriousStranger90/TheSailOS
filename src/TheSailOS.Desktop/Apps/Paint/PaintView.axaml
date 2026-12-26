@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:a="using:TheSailOS.Desktop.Apps.Common"
+             xmlns:p="using:TheSailOS.Desktop.Apps.Paint"
+             x:Class="TheSailOS.Desktop.Apps.Paint.PaintView"
+             x:DataType="p:PaintViewModel" Classes="start" Focusable="True">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding CreateNewCommand}" />
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <Style Selector="Button.swatch">
+      <Setter Property="Width" Value="26" /><Setter Property="Height" Value="26" /><Setter Property="Margin" Value="2" />
+      <Setter Property="Focusable" Value="False" /><Setter Property="CornerRadius" Value="13" />
+      <Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{DynamicResource Sail.Raised}" />
+    </Style>
+    <Style Selector="Button.swatch.selected"><Setter Property="BorderBrush" Value="{DynamicResource Sail.Text}" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,4"><a:DocumentBar /></Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding StatusText}" FontSize="12" />
+        <a:DocumentMessage />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Left" Background="{DynamicResource Sail.Panel}" Width="112" Padding="10,6">
+      <StackPanel Spacing="10">
+        <ItemsControl ItemsSource="{Binding Tools}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:ToolViewModel">
+              <Button Classes="sail tool" Classes.selected="{Binding IsSelected}" Height="38" Margin="2" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
+                      ToolTip.Tip="{Binding Title}" AutomationProperties.AutomationId="{Binding Id}"><c:IconView Icon="{Binding Icon}" /></Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel>
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.BrushSize}" FontSize="12" HorizontalAlignment="Center" />
+          <Grid ColumnDefinitions="28,*,28">
+            <Button x:Name="ThinnerButton" Classes="sail tool" MinWidth="0" Command="{Binding ChangeSizeCommand}" CommandParameter="-"><c:IconView Icon="Minimize" Width="14" Height="14" /></Button>
+            <TextBlock Grid.Column="1" Text="{Binding SizeText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" />
+            <Button x:Name="ThickerButton" Grid.Column="2" Classes="sail tool" MinWidth="0" Command="{Binding ChangeSizeCommand}" CommandParameter="+"><c:IconView Icon="Add" Width="14" Height="14" /></Button>
+          </Grid>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Swatches}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:SwatchViewModel">
+              <Button Classes="sail swatch" Classes.selected="{Binding IsSelected}" Background="{Binding Brush}" Command="{Binding SelectCommand}" AutomationProperties.AutomationId="{Binding Id}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <DockPanel DockPanel.Dock="Top" Margin="8,4">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="ZoomOutButton" Classes="sail tool" Command="{Binding ChangeZoomCommand}" CommandParameter="-" ToolTip.Tip="{Binding L.Current.Apps.Zoom}"><c:IconView Icon="Minimize" Width="16" Height="16" /></Button>
+        <TextBlock Text="{Binding ZoomText}" Width="52" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" />
+        <Button x:Name="ZoomInButton" Classes="sail tool" Command="{Binding ChangeZoomCommand}" CommandParameter="+" ToolTip.Tip="{Binding L.Current.Apps.Zoom}"><c:IconView Icon="Add" Width="16" Height="16" /></Button>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="UndoButton" Classes="sail tool" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding L.Current.Apps.Undo}"><c:IconView Icon="Undo" Width="18" Height="18" /></Button>
+        <Button x:Name="RedoButton" Classes="sail tool" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding L.Current.Apps.Redo}"><c:IconView Icon="Redo" Width="18" Height="18" /></Button>
+        <Button x:Name="ClearButton" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.ClearPicture}" Command="{Binding ClearCommand}" />
+      </StackPanel>
+    </DockPanel>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" Background="{DynamicResource Sail.Raised}">
+      <p:PaintSurface x:Name="Surface" Owner="{Binding}" Zoom="{Binding Zoom}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" />
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
