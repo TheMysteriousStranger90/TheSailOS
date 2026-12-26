@@ -50,6 +50,7 @@ public sealed partial class AppTextSet
         VolumeUnknown = "У {0} неизвестный формат. TheSailOS читает FAT и компакт-диски.",
         VolumeLost = "{0} вынут без извлечения. Файлы на нём могли повредиться.",
         NoTrashThere = "На флешках нет корзины, и машина времени не хранит эти файлы.",
+        Copying = "{0}: {1} из {2}",
         CannotBeUndone = "Это нельзя отменить.",
         ShowHidden = "Скрытые файлы",
         Reload = "Обновить",

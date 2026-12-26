@@ -207,6 +207,51 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         }
     }
 
+    /// <summary>Looks what a copy consists of, and whether the caller may do it.</summary>
+    /// <param name="identity">The caller.</param>
+    /// <param name="source">A file or a directory.</param>
+    /// <param name="destination">The new name, or an existing directory to copy into.</param>
+    /// <param name="isMove">Whether the source is to be deleted afterwards.</param>
+    internal CopyPlan PlanCopy(Identity identity, SailPath source, SailPath destination, bool isMove)
+    {
+        lock (store.SyncRoot)
+        {
+            SailPath from = isMove ? GetDeletable(identity, source).Path : ResolveExisting(identity, source);
+            SailPath to = ResolveTarget(identity, from, destination);
+            RequireChange(identity, to.Parent);
+            return new CopyPlan(from, to, ListTree(identity, from));
+        }
+    }
+
+    /// <summary>Gives a finished copy its name. With a move the source goes at the same time, as one step.</summary>
+    /// <exception cref="IOException">Something has changed meanwhile.</exception>
+    internal void Complete(Identity identity, CopyPlan plan, SailPath part, bool isMove)
+    {
+        lock (store.SyncRoot)
+        {
+            // Somebody may have written to a file that was copied already. It must not be deleted then.
+            if (isMove && !ListTree(identity, plan.From).SequenceEqual(plan.Items))
+            {
+                throw new IOException($"{plan.From} has changed while it was moved. It is still there.");
+            }
+
+            InOneStep(identity, () =>
+            {
+                Adopt(identity, part, plan.To);
+                if (isMove)
+                {
+                    Delete(identity, plan.From);
+                }
+            });
+        }
+    }
+
+    /// <summary>What <see cref="MakeRoom"/> could give back at most.</summary>
+    internal long RoomOfHistory => history?.Usage.Bytes ?? 0;
+
+    /// <summary>Gives up some old versions, because what users do now is more important.</summary>
+    internal bool MakeRoom() => history?.MakeRoom() == true;
+
     /// <summary>A name in the same directory that nobody uses yet: <c>a.txt</c>, <c>a (2).txt</c> and so on.</summary>
     public SailPath FindFreeName(Identity identity, SailPath path)
     {
@@ -265,7 +310,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         }
     }
 
-    /// <summary>Gives a user a file that a part of the system has made in <c>/System</c>. Nothing is copied.</summary>
+    /// <summary>Gives a user a file or a directory that a part of the system has made aside. Nothing is copied.</summary>
     /// <param name="identity">Who gets it.</param>
     /// <param name="source">Where it is. The caller answers for it: this path is not checked.</param>
     /// <param name="target">A name that is not taken yet.</param>
@@ -286,7 +331,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
                 store.DeleteFile(source);
             }
 
-            catalog.SetCreator(file, identity, isDirectory: false);
+            catalog.SetCreator(file, identity, store.DirectoryExists(file));
         }
     }
 
@@ -320,6 +365,18 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
                     catalog.Set(file, ownership, isDirectory: false);
                 }
             });
+        }
+    }
+
+    /// <summary>Opens a file of any size to read parts of it.</summary>
+    public FileReader OpenReader(Identity identity, SailPath path)
+    {
+        lock (store.SyncRoot)
+        {
+            SailPath file = ResolveExisting(identity, path);
+            RequireFile(file);
+            Require(identity, file, Access.Read);
+            return new FileReader(store, file, store.GetFileSize(file));
         }
     }
 
@@ -423,6 +480,27 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         {
             throw new UnauthorizedAccessException($"{path} belongs to the system.");
         }
+    }
+
+    private List<CopyItem> ListTree(Identity identity, SailPath path)
+    {
+        var items = new List<CopyItem>();
+        var waiting = new Stack<SailPath>([path]);
+        while (waiting.TryPop(out SailPath? current))
+        {
+            bool isDirectory = store.DirectoryExists(current);
+            Require(identity, current, isDirectory ? Access.Read | Access.Enter : Access.Read);
+            items.Add(new CopyItem(current, isDirectory, isDirectory ? 0 : store.GetFileSize(current)));
+            if (isDirectory)
+            {
+                foreach (string name in store.GetNames(current))
+                {
+                    waiting.Push(current.Combine(name));
+                }
+            }
+        }
+
+        return items;
     }
 
     /// <summary>Copies all of it or nothing: a stick may be full, or somebody pulls it out.</summary>

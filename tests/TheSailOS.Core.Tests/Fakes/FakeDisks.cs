@@ -41,5 +41,7 @@ internal sealed class FakeDisks : IDiskControl
 
     public void Unmount(string rootDirectory) => Sticks.Single(stick => stick.Directory == rootDirectory).IsMounted = false;
 
-    public VolumeSpace GetSpace() => new("sata0p1", 511 * Mebibyte, 400 * Mebibyte);
+    public VolumeSpace GetSpace() => new("sata0p1", 511 * Mebibyte, FreeSpace);
+
+    public ulong FreeSpace { get; set; } = 400 * Mebibyte;
 }

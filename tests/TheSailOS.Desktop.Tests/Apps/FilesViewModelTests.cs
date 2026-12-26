@@ -150,6 +150,31 @@ public sealed class FilesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void LargeCopy_IsShownAndCanBeCancelled()
+    {
+        string file = _anna.Test.Volume.Directory + "/Home/anna/film.bin";
+        File.WriteAllBytes(file, new byte[60_000_000]);
+        Run(Folder.ReloadAsync);
+        Select("film.bin");
+        Folder.Copy();
+
+        Task pasting = Folder.PasteAsync();
+        LoggedInDesktop.WaitUntil(() =>
+        {
+            _files.Refresh();
+            return _files.Transfers.Count == 1 && _files.Transfers[0].Percent > 0;
+        });
+        Assert.StartsWith("film.bin: ", _files.Transfers[0].Text, StringComparison.Ordinal);
+        _files.Transfers[0].CancelCommand.Execute(null);
+        Wait(pasting);
+        _files.Refresh();
+
+        Assert.Empty(_files.Transfers);
+        Assert.Null(Folder.Message);
+        Assert.DoesNotContain("film (2).bin", Names, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Stick_PulledOutWhileOpen_IsSaidAndLeft()
     {
         using FakeStick stick = PlugIn("KINGSTON");

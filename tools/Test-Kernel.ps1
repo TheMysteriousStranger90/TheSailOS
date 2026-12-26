@@ -26,6 +26,8 @@
        HTTPS and a Telnet client. It also tries wrong passwords and ends a connection from the desktop.
    12. In an eleventh one it reads the CD it was started from, and somebody plugs in a USB stick, works with it, ejects it,
        and pulls it out without a warning.
+   13. In a twelfth one, with two sound cards, it plays music from a stick, copies a large file at the same time and beeps over
+       the music, and then listens to the recordings of both cards.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -35,7 +37,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media', 'Sound')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -1473,11 +1475,11 @@ function Test-Remote {
     'PASS  no password reached the serial log'
 }
 
-# A stick as one buys it: one FAT32 partition of 300 MB with clusters of 4 KiB. It gets a label and one small file.
-function New-StickImage([string] $Path, [string] $Label, [string] $Text) {
+# A stick as one buys it: one FAT32 partition of 300 MB with clusters of 4 KiB. It gets a label, one small file and a song.
+function New-StickImage([string] $Path, [string] $Label, [string] $Text, [byte[]] $Song = @()) {
     $sectors, $reserved, $tableSectors, $first = 600000, 32, 600, 2048
     # Only the beginning is written, the rest of the file stays empty.
-    $image = [byte[]]::new(2MB)
+    $image = [byte[]]::new(2MB + $Song.Length)
     $boot = [byte[]]::new(512)
     [byte[]] (0xEB, 0x58, 0x90) + [Text.Encoding]::ASCII.GetBytes('MSWIN4.1') | ForEach-Object { $i = 0 } { $boot[$i++] = $_ }
     $numbers = @(, @(11, 512, 2)) + @(, @(13, 8, 1)) + @(, @(14, $reserved, 2)) + @(, @(16, 2, 1)) + @(, @(21, 0xF8, 1)) + @(, @(24, 63, 2)) +
@@ -1497,6 +1499,11 @@ function New-StickImage([string] $Path, [string] $Label, [string] $Text) {
         $table = ($reserved + $copy * $tableSectors) * 512
         [BitConverter]::GetBytes([uint32] 0x0FFFFFF8).CopyTo($image, $table)
         1..3 | ForEach-Object { [BitConverter]::GetBytes([uint32] 0x0FFFFFFF).CopyTo($image, $table + 4 * $_) }
+        # The song lies in one piece from cluster 4 on.
+        $clusters = [int] [Math]::Ceiling($Song.Length / 4096)
+        for ($i = 0; $i -lt $clusters; $i++) {
+            [BitConverter]::GetBytes([uint32] $(if ($i -eq $clusters - 1) { 0x0FFFFFFF } else { $i + 5 })).CopyTo($image, $table + 4 * ($i + 4))
+        }
     }
 
     $root = ($reserved + 2 * $tableSectors) * 512
@@ -1504,6 +1511,11 @@ function New-StickImage([string] $Path, [string] $Label, [string] $Text) {
     [Text.Encoding]::ASCII.GetBytes('HELLO   TXT').CopyTo($image, $root + 32); $image[$root + 32 + 11] = 0x20
     $image[$root + 32 + 26] = 3; [BitConverter]::GetBytes([uint32] $Text.Length).CopyTo($image, $root + 32 + 28)
     [Text.Encoding]::ASCII.GetBytes($Text).CopyTo($image, $root + 4096)
+    if ($Song.Length) {
+        [Text.Encoding]::ASCII.GetBytes('SONG    WAV').CopyTo($image, $root + 64); $image[$root + 64 + 11] = 0x20
+        $image[$root + 64 + 26] = 4; [BitConverter]::GetBytes([uint32] $Song.Length).CopyTo($image, $root + 64 + 28)
+        $Song.CopyTo($image, $root + 2 * 4096)
+    }
 
     $mbr = [byte[]]::new(512)
     $mbr[446] = 0x80; $mbr[450] = 0x0C; $mbr[510] = 0x55; $mbr[511] = 0xAA
@@ -1600,6 +1612,135 @@ function Test-Media {
         Stop-Machine $machine
         Remove-Item $stick -ErrorAction SilentlyContinue
     }
+}
+
+# A sine of 480 Hz in 16-bit stereo at 48 kHz: one wave is exactly 100 frames, so it can be put together from copies.
+function New-Song([int] $Seconds) {
+    $wave = [byte[]]::new(400)
+    for ($i = 0; $i -lt 100; $i++) {
+        $sample = [BitConverter]::GetBytes([int16] (12000 * [Math]::Sin(2 * [Math]::PI * $i / 100)))
+        $sample.CopyTo($wave, 4 * $i); $sample.CopyTo($wave, 4 * $i + 2)
+    }
+
+    $length = $Seconds * 192000
+    $song = [byte[]]::new(44 + $length)
+    [Text.Encoding]::ASCII.GetBytes('RIFF').CopyTo($song, 0); [BitConverter]::GetBytes([int] ($length + 36)).CopyTo($song, 4)
+    [Text.Encoding]::ASCII.GetBytes('WAVEfmt ').CopyTo($song, 8); [BitConverter]::GetBytes([int] 16).CopyTo($song, 16)
+    [byte[]] (1, 0, 2, 0) | ForEach-Object { $at = 20 } { $song[$at++] = $_ }
+    [BitConverter]::GetBytes([int] 48000).CopyTo($song, 24); [BitConverter]::GetBytes([int] 192000).CopyTo($song, 28)
+    $song[32] = 4; $song[34] = 16
+    [Text.Encoding]::ASCII.GetBytes('data').CopyTo($song, 36); [BitConverter]::GetBytes([int] $length).CopyTo($song, 40)
+    for ($at = 0; $at -lt $length; $at += 400) { [Buffer]::BlockCopy($wave, 0, $song, 44 + $at, 400) }
+    , $song
+}
+
+# How strong a tone is in each 20 ms of a recording.
+function Get-ToneLevels([string] $Path, [double] $Frequency) {
+    if (-not ('SailSound' -as [type])) {
+        Add-Type -TypeDefinition @'
+public static class SailSound
+{
+    public static double[] Levels(byte[] file, double frequency)
+    {
+        int rate = System.BitConverter.ToInt32(file, 24), size = rate / 50;
+        var levels = new double[(file.Length - 44) / 4 / size];
+        for (int part = 0; part < levels.Length; part++)
+        {
+            double real = 0, imaginary = 0;
+            for (int i = 0; i < size; i++)
+            {
+                double sample = System.BitConverter.ToInt16(file, 44 + 4 * (part * size + i)), angle = 2 * System.Math.PI * frequency * i / rate;
+                real += sample * System.Math.Cos(angle); imaginary += sample * System.Math.Sin(angle);
+            }
+            levels[part] = 2 * System.Math.Sqrt(real * real + imaginary * imaginary) / size;
+        }
+        return levels;
+    }
+}
+'@
+    }
+
+    , [SailSound]::Levels([IO.File]::ReadAllBytes($Path), $Frequency)
+}
+
+function Test-Sound {
+    # This password exists only on the disk image made here.
+    $admin = 'harbour master 1'
+    $disk, $stick = (Join-Path $artifacts 'sound.img'), (Join-Path $artifacts 'music.img')
+    $first, $second = (Join-Path $artifacts 'sound-1.wav'), (Join-Path $artifacts 'sound-2.wav')
+    Remove-Item $disk, $first, $second -ErrorAction SilentlyContinue
+    & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 300M
+    if ($LASTEXITCODE) { throw 'qemu-img could not create the disk image' }
+    New-StickImage $stick 'MUSIC' 'songs' (New-Song 60)
+    $machine = Start-Machine 'sound-1-live' $disk
+    try {
+        Invoke-Line $machine 'setupdisk sata0', 'sata0' 0 'setupdisk sata0'
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'sound-2' $disk -Devices @('-device', 'qemu-xhci,id=xhci'
+        '-audiodev', "wav,id=snd1,path=`"$first`"", '-device', 'intel-hda,id=card1', '-device', 'hda-duplex,audiodev=snd1,bus=card1.0'
+        '-audiodev', "wav,id=snd2,path=`"$second`"", '-device', 'intel-hda,id=card2', '-device', 'hda-duplex,audiodev=snd2,bus=card2.0')
+    $qmp = $machine.Qmp
+    try {
+        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        Add-Stick $machine $stick
+        Start-Sleep -Seconds 4
+        Invoke-Line $machine 'mount MUSIC; volume 100; memory' 0 'a stick with music'
+
+        # Music, a large copy from the same stick and a tone, all at once.
+        Invoke-Line $machine 'play /Media/MUSIC/SONG.WAV' 0 'music from the stick'
+        Start-Sleep -Seconds 1
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Line $machine 'cp /Media/MUSIC/SONG.WAV song.wav && echo copied' 0 'a large copy while the music plays'
+        '      11 MiB in {0:N1} s' -f $clock.Elapsed.TotalSeconds
+        Invoke-Line $machine 'beep 1500 600' 0 'a tone over the music'
+        Invoke-Line $machine 'cp song.wav again.wav &' 0 'a copy in the background'
+        $clock.Restart()
+        Invoke-Line $machine 'write a.txt x; cat a.txt' 0 'others use the disk meanwhile'
+        '      {0:N1} s' -f $clock.Elapsed.TotalSeconds
+        Invoke-Line $machine 'compare /Media/MUSIC/SONG.WAV song.wav' 0 'the copy is the same'
+
+        # Cancelled in the middle.
+        Send-Text $qmp "cp song.wav fourth.wav`n"
+        Start-Sleep -Milliseconds 700
+        Send-Key $qmp 'ctrl', 'c'
+        if ((Wait-Event $machine 'the cancelled copy') -ne 130) { throw 'Ctrl+C did not end the copy' }
+        Invoke-Line $machine 'ls | grep fourth' 1 'nothing is left of a cancelled copy'
+        Invoke-Line $machine 'ls /System/Transfers | wc -l | grep 0' 0 'and nothing aside'
+
+        # The other card takes over.
+        Invoke-Line $machine 'settings sound.card 1' 0 'another sound card'
+        Start-Sleep -Seconds 4
+        Invoke-Line $machine 'stopaudio' 0
+        Invoke-Line $machine 'memory' 0
+        Save-Screenshot $qmp (Join-Path $artifacts 'sound-memory.png')
+        Invoke-Line $machine 'seq 60 > n; for i in $(cat n); do beep 700 20; done; memory' 0 'sixty short tones'
+        Save-Screenshot $qmp (Join-Path $artifacts 'sound-end.png')
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'sound-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Remove-Item $disk, $stick -ErrorAction SilentlyContinue
+    }
+
+    $music, $tone = (Get-ToneLevels $first 480), (Get-ToneLevels $first 1500)
+    $playing = @(0..($music.Length - 1) | Where-Object { $music[$_] -gt 1000 })
+    if ($playing.Count -lt 500) { throw "The first card has played only $($playing.Count / 50) s of music" }
+    $gaps = @($playing[0]..$playing[-1] | Where-Object { $music[$_] -lt 1000 }).Count
+    '      {0:N1} s of music on the first card, {1} ms of silence in it' -f ($playing.Count / 50), ($gaps * 20)
+    if ($gaps -gt 25) { throw "The music was silent for $($gaps * 20) ms" }
+    $both = @($playing | Where-Object { $tone[$_] -gt 1000 }).Count
+    if ($both -lt 20) { throw "The tone was heard over the music for $($both * 20) ms only" }
+    'PASS  the music goes on during the copy, and the tone is heard over it'
+    $other = @((Get-ToneLevels $second 480) | Where-Object { $_ -gt 1000 }).Count
+    if ($other -lt 100) { throw "The second card has played only $($other / 50) s" }
+    'PASS  the second card goes on with the music'
 }
 
 function Test-Programs {
@@ -1891,6 +2032,8 @@ else {
     $jobs += Start-Part 'Remote'
     $jobs[5].Process.WaitForExit()
     $jobs += Start-Part 'Media'
+    $jobs[6].Process.WaitForExit()
+    $jobs += Start-Part 'Sound'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

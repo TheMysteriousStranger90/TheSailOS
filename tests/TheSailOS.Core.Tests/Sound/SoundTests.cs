@@ -71,7 +71,7 @@ public sealed class SoundTests : IDisposable
         _shell.Runtime.Sound.Play(WaveSource.Parse(Wave(1, 16, 48000, 0x10, 0x27)));
 
         Assert.Equal([(short)expected, (short)expected], _shell.Sound.PlayAll());
-        Assert.Equal(volume, new SoundPlayer(new FakeSound(), _shell.Volume.Reopen().Settings).Volume);
+        Assert.Equal(volume, new SoundPlayer(new FakeSound(), _shell.Volume.Reopen().Settings, _shell.Runtime.Processes).Volume);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class SoundTests : IDisposable
 
         Assert.Equal(ExitCode.Success, _shell.Execute("playaudio a.wav"));
         Assert.True(_shell.Sound.IsPlaying);
-        Assert.Equal(ExitCode.Failure, _shell.Execute("beep"));
+        Assert.Equal(ExitCode.Success, _shell.Execute("beep"));
         Assert.Equal(ExitCode.Success, _shell.Execute("playaudio a.wav"));
         Assert.Equal(ExitCode.Success, _shell.Execute("stopaudio; volume +10; volume -5"));
         Assert.False(_shell.Sound.IsPlaying);
@@ -182,6 +182,152 @@ public sealed class SoundTests : IDisposable
         Assert.Contains(played, sample => sample > 0x3000);
         Assert.Contains(played[(2 * 5 * 48000)..], sample => sample > 0x3000);
         Assert.Null(player.Current);
+    }
+
+    [Fact]
+    public void Beep_OverMusic_IsMixedAndTheMusicComesBack()
+    {
+        SoundPlayer player = _shell.Runtime.Sound;
+        player.Volume = 100;
+        WaveSource music = WaveSource.Parse(Wave(1, 16, 44100, [.. Enumerable.Repeat<byte[]>([0, 0x20], 44100).SelectMany(static sample => sample)]));
+        player.Play(music);
+
+        Assert.True(player.Beep(1000, 100));
+        Assert.True(player.Beep(1500, 100));
+        Assert.Same(music, player.Current);
+        Assert.Equal(1, _shell.Sound.Started);
+        short[] played = _shell.Sound.PlayAll();
+
+        Assert.Equal(2 * 44100, played.Length);
+        Assert.Contains(played[..8820], static sample => sample > 0x4000);
+        Assert.All(played[20_000..], static sample => Assert.Equal(0x2000, sample));
+    }
+
+    [Theory]
+    [InlineData(50, 0.25)]
+    [InlineData(0, 0)]
+    public void EffectsVolume_ConcernsTonesOnly(int volume, double expected)
+    {
+        SoundPlayer player = _shell.Runtime.Sound;
+        player.Volume = 100;
+        player.EffectsVolume = volume;
+        player.Beep(1000, 100);
+        Assert.Equal(expected, _shell.Sound.PlayAll().Max() / (0.5 * short.MaxValue), 2);
+
+        player.Ring();
+        Assert.InRange(_shell.Sound.PlayAll().Max(), 14000, 15000);
+        Assert.Equal(volume, _shell.System.Settings["sound.effects-volume"]);
+    }
+
+    [Fact]
+    public void Play_NextTrackOfTheSameRate_FollowsWithoutAGap()
+    {
+        SoundPlayer player = _shell.Runtime.Sound;
+        player.Volume = 100;
+        WaveSource first = WaveSource.Parse(Wave(1, 16, 48000, [.. Enumerable.Repeat<byte>(1, 9600)]));
+        WaveSource second = WaveSource.Parse(Wave(1, 16, 48000, [.. Enumerable.Repeat<byte>(2, 9600)]));
+
+        player.Play(first);
+        player.Play(second);
+
+        Assert.Same(second, player.Current);
+        Assert.Equal(1, _shell.Sound.Started);
+        Assert.All(_shell.Sound.PlayAll(), static sample => Assert.Equal(0x0202, sample));
+
+        // The one that has ended before must not stop the one after it.
+        player.Play(second);
+        player.Stop(first);
+        Assert.Same(second, player.Current);
+        player.Play(WaveSource.Parse(Wave(1, 16, 44100, new byte[100])));
+        Assert.Equal(3, _shell.Sound.Started);
+    }
+
+    [Fact]
+    public void Open_LargeFile_IsReadWhileItPlays()
+    {
+        byte[] data = new byte[5_000_000];
+        for (int i = 0; i < data.Length / 2; i++)
+        {
+            // Never zero, because silence means that the disk was late.
+            BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(2 * i), (short)((i % 30_000) + 1));
+        }
+
+        File.WriteAllBytes(_shell.Volume.Directory + "/Home/anna/long.wav", Wave(1, 16, 48000, data));
+        WaveSource source = _shell.Runtime.Sound.Open(_shell.System.Files, _shell.Session!.Identity, _shell.Session.Resolve("long.wav"));
+        Assert.Equal(TimeSpan.FromSeconds(2_500_000 / 48000.0), source.Duration);
+
+        short[] played = PlayPatiently(source, frames: int.MaxValue);
+        Assert.Equal(2 * 2_500_000, played.Length);
+        Assert.All(Enumerable.Range(0, 2_500_000), i => Assert.Equal((i % 30_000) + 1, played[2 * i]));
+
+        // Back to the middle, as with a click on the picture.
+        source.Position = source.Duration / 2;
+        Assert.InRange(PlayPatiently(source, frames: 10)[0], 20_000, 20_002);
+        Assert.InRange(source.GetLevels(10).Max(), 0.1, 1);
+    }
+
+    [Fact]
+    public void Open_FileDisappearsWhileItPlays_Ends()
+    {
+        string file = _shell.Volume.Directory + "/Home/anna/long.wav";
+        File.WriteAllBytes(file, Wave(1, 16, 48000, [.. Enumerable.Repeat<byte>(1, 8_000_000)]));
+        WaveSource source = _shell.Runtime.Sound.Open(_shell.System.Files, _shell.Session!.Identity, _shell.Session.Resolve("long.wav"));
+        PlayPatiently(source, frames: 1000);
+
+        Assert.True(SpinWait.SpinUntil(() => TryDelete(file), TimeSpan.FromSeconds(5)));
+
+        Assert.InRange(PlayPatiently(source, frames: int.MaxValue).Length, 0, 8_000_000 - 1);
+        Assert.True(source.IsAtEnd);
+    }
+
+    [Fact]
+    public void Card_ChosenWhileMusicPlays_TakesItOver()
+    {
+        SoundPlayer player = _shell.Runtime.Sound;
+        WaveSource music = WaveSource.Parse(Wave(1, 16, 48000, new byte[9600]));
+        player.Play(music);
+        Assert.Equal(0, _shell.Sound.Card);
+
+        _shell.System.Settings.Set("sound.card", 1);
+        Assert.Equal(1, _shell.Sound.Card);
+        Assert.Same(music, player.Current);
+
+        // The card was taken out since.
+        _shell.System.Settings.Set("sound.card", 7);
+        Assert.Equal(0, player.Card);
+    }
+
+    private static bool TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+            return true;
+        }
+        catch (IOException)
+        {
+            // It is just being read.
+            return false;
+        }
+    }
+
+    /// <summary>Leaves out the silence with which a sound waits for the disk. A real card gives it enough time.</summary>
+    private static short[] PlayPatiently(WaveSource source, int frames)
+    {
+        var samples = new List<short>();
+        short[] buffer = new short[2048];
+        while (samples.Count / 2 < frames && source.Read(buffer) is > 0 and int count)
+        {
+            if (buffer[0] == 0)
+            {
+                Thread.Sleep(1);
+                continue;
+            }
+
+            samples.AddRange(buffer.AsSpan(0, count));
+        }
+
+        return [.. samples];
     }
 
     private static byte[] Wave(int channels, int bits, int rate, params byte[] data)

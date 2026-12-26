@@ -11,8 +11,6 @@ public class DiskStore(string rootDirectory)
 {
     private const int CopyBufferSize = 64 * 1024;
 
-    /// <summary>To reach a place in a file FAT looks at everything before it, so there are few pieces.</summary>
-    private const int PieceSize = 512 * 1024;
     private static readonly SailPath s_journalPath = SailPath.Parse("/System/journal.tmp");
 
     /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
@@ -201,7 +199,7 @@ public class DiskStore(string rootDirectory)
 
     private void ReadInPieces(SailPath path, long position, Func<ReadOnlySpan<byte>, bool> read)
     {
-        byte[] buffer = new byte[PieceSize];
+        byte[] buffer = new byte[PieceBuffers.Size];
         while (true)
         {
             int count;
@@ -218,6 +216,23 @@ public class DiskStore(string rootDirectory)
             }
 
             position += count;
+        }
+    }
+
+    /// <summary>Reads a part of a file.</summary>
+    /// <returns>How many bytes there were; less than asked for only at the end.</returns>
+    internal int ReadAt(SailPath path, long offset, Span<byte> target)
+    {
+        lock (SyncRoot)
+        {
+            using var stream = new FileStream(Map(path), FileMode.Open, FileAccess.Read);
+            if (offset >= stream.Length)
+            {
+                return 0;
+            }
+
+            stream.Position = offset;
+            return stream.ReadAtLeast(target, target.Length, throwOnEndOfStream: false);
         }
     }
 

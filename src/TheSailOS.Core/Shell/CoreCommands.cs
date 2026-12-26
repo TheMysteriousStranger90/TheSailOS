@@ -43,8 +43,8 @@ public static class CoreCommands
         registry.Register(new ReadCommand(system.Files));
         registry.Register(new WriteCommand(system.Files));
         registry.Register(new MakeDirectoryCommand(system.Files));
-        registry.Register(new CopyCommand(system.Files));
-        registry.Register(new MoveCommand(system.Files));
+        registry.Register(new CopyCommand(system.Files, system.Transfers));
+        registry.Register(new MoveCommand(system.Files, system.Transfers));
         registry.Register(new DeleteCommand(system.Files));
         registry.Register(new TrashCommand(runtime.Trash));
         registry.Register(new MountCommand(runtime.Volumes));

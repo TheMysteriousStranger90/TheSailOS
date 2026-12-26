@@ -37,6 +37,7 @@ public sealed class SystemRuntime
         SystemClock clock = system.Clock;
         NetworkControl = network;
         Disks = disks;
+        system.Transfers.GetFreeSpace = () => disks.GetSpace().Free;
         Processes = new ProcessTable(probe, clock);
         Sessions = new SessionTable(clock);
         Tasks = new TaskTable(system.Store, clock);
@@ -51,7 +52,7 @@ public sealed class SystemRuntime
             }
         };
         Timers = new TimerTable(clock);
-        Sound = new SoundPlayer(sound, system.Settings);
+        Sound = new SoundPlayer(sound, system.Settings, Processes);
         Network = new NetworkService(network, system.Store, system.Log);
         Time = new TimeService(clock, network, system.Log);
         Memory = new MemoryService(probe, () => Sound.IsPlaying, GC.Collect);

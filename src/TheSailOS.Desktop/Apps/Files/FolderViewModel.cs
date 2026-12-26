@@ -310,11 +310,11 @@ public sealed partial class FolderViewModel : ObservableObject
                 SailPath place = Files.FindFreeName(_desktop.Session.Identity, target.Combine(path.Name));
                 if (copied.IsCut)
                 {
-                    Files.Move(_desktop.Session.Identity, path, place);
+                    _desktop.Context.Runtime.System.Transfers.Move(_desktop.Session.Identity, path, place, RequireSession);
                 }
                 else
                 {
-                    Files.Copy(_desktop.Session.Identity, path, place);
+                    _desktop.Context.Runtime.System.Transfers.Copy(_desktop.Session.Identity, path, place, RequireSession);
                 }
             }
         });
@@ -495,6 +495,10 @@ public sealed partial class FolderViewModel : ObservableObject
                 return true;
             });
         }
+        catch (OperationCanceledException)
+        {
+            // The user has cancelled a copy, and nothing of it is left.
+        }
         catch (Exception exception) when (IsExpected(exception))
         {
             problem = exception.Message;
@@ -531,6 +535,15 @@ public sealed partial class FolderViewModel : ObservableObject
         {
             _desktop.Context.Host.Log("files went back in time");
             _desktop.Notifications.Add(step is null ? Texts.NothingToUndo : TextSet.Format(done, StepDescription.Create(step, Texts, static path => path)));
+        }
+    }
+
+    /// <summary>Who logs out does not leave a copy behind that goes on for minutes.</summary>
+    private void RequireSession(FileTransfer transfer)
+    {
+        if (!_desktop.Session.IsActive)
+        {
+            transfer.Cancel();
         }
     }
 

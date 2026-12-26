@@ -50,6 +50,7 @@ public sealed partial class AppTextSet
         VolumeUnknown = "{0} has a format that TheSailOS does not know. It reads FAT and CDs.",
         VolumeLost = "{0} was taken out without being ejected. Files on it may be damaged.",
         NoTrashThere = "There is no trash on sticks, and the time machine does not keep these files.",
+        Copying = "{0}: {1} of {2}",
         CannotBeUndone = "This cannot be undone.",
         ShowHidden = "Hidden files",
         Reload = "Reload",

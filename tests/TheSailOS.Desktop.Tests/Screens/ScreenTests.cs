@@ -936,7 +936,7 @@ public sealed class ScreenTests : IDisposable
         Save("player");
         AssertScreenIsUpToDate();
         Press(Key.Space);
-        WaitUntil(() => !_test.Sound.IsPlaying);
+        WaitUntil(() => _test.Context.Runtime.Sound.Current is null);
         Press(Key.Right);
         WaitUntil(() => player is { IsPlaying: true, Title: "bell" });
         Click("ShuffleButton");
@@ -944,7 +944,7 @@ public sealed class ScreenTests : IDisposable
         Assert.True(player is { Shuffles: true, Repeats: true });
         Press(Key.Q, KeyModifiers.Alt);
         Press(Key.Q, KeyModifiers.Alt);
-        WaitUntil(() => !_test.Sound.IsPlaying);
+        WaitUntil(() => _test.Context.Runtime.Sound.Current is null);
         Assert.Empty(Desktop.Windows);
     }
 
@@ -1072,11 +1072,28 @@ public sealed class ScreenTests : IDisposable
         WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: 2 });
         Save("files-stick");
         AssertScreenIsUpToDate();
+
+        // A large copy from the stick shows how far it is.
+        File.WriteAllBytes(Path.Combine(stick.Directory, "film.bin"), new byte[150_000_000]);
+        Click("ReloadButton");
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: 3 });
+        Click("file-film.bin");
+        Click("CopyButton");
+        Click("place-home");
+        Click("PasteButton");
+        WaitUntil(() => Content<FilesViewModel>().Transfers is [{ Percent: > 0 }]);
+        Save("files-copying");
+        Content<FilesViewModel>().Transfers.FirstOrDefault()?.CancelCommand.Execute(null);
+        WaitUntil(() => _test.Context.Runtime.System.Transfers.Running.Count == 0);
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false });
         Click("eject-KINGSTON");
         WaitUntil(() => !stick.IsMounted);
         Press(Key.Q, KeyModifiers.Alt);
 
         OpenFromMenu("settings");
+        Settings.Show("sound");
+        Run();
+        Save("settings-sound-cards");
         Settings.Show("devices");
         Run();
         Save("settings-devices");

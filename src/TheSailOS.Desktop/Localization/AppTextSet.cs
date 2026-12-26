@@ -95,6 +95,8 @@ public sealed partial class AppTextSet
 
     public required string NoTrashThere { get; init; }
 
+    public required string Copying { get; init; }
+
     public required string CannotBeUndone { get; init; }
 
     public required string ShowHidden { get; init; }

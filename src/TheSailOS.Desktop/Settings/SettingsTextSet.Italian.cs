@@ -94,6 +94,8 @@ public sealed partial class SettingsTextSet
         ScrollReversed = new("Scorrimento inverso", "Il contenuto segue la rotella, come sul telefono"),
         PointerSize = new("Dimensione del puntatore"),
         Volume = new("Volume"),
+        EffectsVolume = new("Notifiche", "Rispetto al resto. Le sveglie suonano sempre a volume pieno"),
+        SoundCardChoice = new("Scheda audio", "Se non senti nulla, il suono può andare allo schermo via HDMI. Prova un’altra scheda"),
         TestSound = new("Prova dell’audio"),
         NotificationSound = new("Suono delle notifiche", "Un breve tono quando ne arriva una"),
         Quiet = new("Non disturbare", "Le nuove notifiche restano nell’elenco"),

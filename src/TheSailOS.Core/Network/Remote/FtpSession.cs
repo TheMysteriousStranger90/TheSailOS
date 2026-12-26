@@ -243,7 +243,7 @@ internal sealed class FtpSession(SystemRuntime runtime, SailProcess process, Soc
                 Reply(350, "And the new name?");
                 return true;
             case "RNTO" when renamed is not null:
-                Files.Move(identity, renamed, Resolve(argument));
+                runtime.System.Transfers.Move(identity, renamed, Resolve(argument));
                 Reply(250, "OK");
                 return true;
             case "RNTO":

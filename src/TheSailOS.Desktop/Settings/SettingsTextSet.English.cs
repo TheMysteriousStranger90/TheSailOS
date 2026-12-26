@@ -94,6 +94,8 @@ public sealed partial class SettingsTextSet
         ScrollReversed = new("Reverse scrolling", "The content follows the wheel, as on a phone"),
         PointerSize = new("Size of the pointer"),
         Volume = new("Volume"),
+        EffectsVolume = new("Notifications", "Compared with everything else. Alarms are always as loud as the rest"),
+        SoundCardChoice = new("Sound card", "If you hear nothing, the sound may go to a screen by HDMI. Try another card"),
         TestSound = new("Sound check"),
         NotificationSound = new("Tone for notifications", "A short tone when something appears"),
         Quiet = new("Do not disturb", "New notifications wait in the list"),

@@ -53,6 +53,8 @@ public sealed class SystemSettings
         new("log.max-kilobytes", 256, 16, 16384, "Size at which the event log starts a new file"),
         new("log.files", 4, 1, 20, "Older event log files to keep"),
         new("sound.volume", 60, 0, 100, "Loudness in percent; the command 'volume' changes it too"),
+        new("sound.effects-volume", 100, 0, 100, "Loudness of notifications and reminders in percent of 'sound.volume'"),
+        new("sound.card", 0, 0, 15, "Number of the sound card that plays, 0 for the first"),
         new("console.count", 3, 1, 6, "Consoles to log in at, Alt+F1 and so on; takes effect at the next start"),
         new("keyboard.layout", 0, 0, KeyboardLayouts.All.Count - 1, "Keyboard after a start: 0 English, 1 Russian, 2 Italian"),
         new("desktop.start", 1, 0, 1, "1 starts the desktop on the first console, 0 the shell; takes effect at the next start"),

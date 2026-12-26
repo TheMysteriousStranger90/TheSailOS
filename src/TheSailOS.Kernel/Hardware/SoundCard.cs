@@ -5,27 +5,71 @@ using TheSailOS.Core.Sound;
 
 namespace TheSailOS.Kernel.Hardware;
 
-/// <summary>The first sound card. Cosmos plays on a thread of its own.</summary>
+/// <summary>
+/// The sound cards. <see cref="AudioPlayer"/> plays on the thread that calls it, so the threads are our own:
+/// <see cref="AudioPlayback"/> would make a new one for each sound, whose stack is never freed.
+/// </summary>
 internal sealed class SoundCard : ISoundOutput
 {
-    private volatile AudioPlayback? _playback;
+    private volatile AudioPlayer? _player;
 
-    public bool IsAvailable => AudioManager.Primary is not null;
+    public IReadOnlyList<string> Cards => [.. GetDevices().Select(static device => device.NodePath ?? device.Name)];
 
-    public bool IsPlaying => _playback is { IsPlaying: true };
+    public bool IsPlaying => _player is not null;
 
-    public bool TryStart(ISoundSource source)
+    public bool TryStart(ISoundSource source, int card, Action<Action> run)
     {
-        if (!AudioManager.TryStartPlayback(new SourceStream(source), null, out AudioPlayback? playback))
+        AudioDevice[] devices = [.. GetDevices()];
+        if (_player is not null || devices.Length == 0)
         {
             return false;
         }
 
-        _playback = playback;
+        var player = new AudioPlayer(devices[card < devices.Length ? card : 0]);
+        _player = player;
+        try
+        {
+            run(() =>
+            {
+                Play(player, new SourceStream(source));
+                _player = null;
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            _player = null;
+            throw;
+        }
+
         return true;
     }
 
-    public void StopPlaying() => _playback?.Stop();
+    public void StopPlaying() => _player?.RequestStop();
+
+    private static IEnumerable<AudioDevice> GetDevices()
+    {
+        for (int i = 0; i < AudioManager.Count; i++)
+        {
+            if (AudioManager.TryGet(i, out AudioDevice? device))
+            {
+                yield return device;
+            }
+        }
+    }
+
+    private static void Play(AudioPlayer player, SourceStream stream)
+    {
+        try
+        {
+            player.Play(stream);
+        }
+#pragma warning disable CA1031 // Whatever is wrong with the sound or the card, the next sound must be able to play.
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            SerialLog.WriteLine($"sound failed: {exception.GetType().Name}");
+        }
+    }
 
     private sealed class SourceStream(ISoundSource source) : AudioStream
     {

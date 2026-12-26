@@ -70,6 +70,11 @@ public sealed class VolumeManager(SailSystem system, IDiskControl disks, Session
                     throw new UnauthorizedAccessException($"{entry.Name} is open for {volume.Ownership.Owner}.");
                 }
 
+                if (system.Transfers.Uses(entry.Path))
+                {
+                    throw new IOException($"{entry.Name} is in use: files are still being copied.");
+                }
+
                 Close(entry, volume, identity.Name);
             }
         }
@@ -103,7 +108,11 @@ public sealed class VolumeManager(SailSystem system, IDiskControl disks, Session
 
                     if (volume is not null && !IsAtMachine(volume.Ownership.Owner))
                     {
-                        CloseQuietly(entry, volume);
+                        // A copy that is still going on ends soon, and the next look closes it.
+                        if (!system.Transfers.Uses(entry.Path))
+                        {
+                            CloseQuietly(entry, volume);
+                        }
                     }
                     else
                     {

@@ -37,11 +37,13 @@ public sealed class BeepCommand(SoundPlayer player, FileService files) : IShellC
 
         if (!player.Beep(frequency, milliseconds))
         {
-            context.Error.WriteLine($"{Name}: there is no sound card, or it is busy");
+            context.Error.WriteLine($"{Name}: there is no sound card");
             return ExitCode.Failure;
         }
 
-        while (player.IsPlaying)
+        // Music may go on much longer.
+        long end = Environment.TickCount64 + milliseconds;
+        while (player.IsPlaying && Environment.TickCount64 < end)
         {
             context.Terminal.ThrowIfInterrupted();
             Thread.Sleep(10);

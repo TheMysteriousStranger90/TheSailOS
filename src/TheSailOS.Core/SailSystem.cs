@@ -42,6 +42,7 @@ public sealed class SailSystem
             }
         };
         Files = new FileService(store, Permissions, History);
+        Transfers = new FileTransfers(store, Files);
         TimeMachine = new TimeMachine(store, Permissions, Files, History, Settings);
         PasswordPolicy = new PasswordPolicy(Settings);
         Users = new UserDirectory(store, Permissions, hasher, PasswordPolicy, Clock, History);
@@ -68,6 +69,9 @@ public sealed class SailSystem
     public PermissionCatalog Permissions { get; }
 
     public FileService Files { get; }
+
+    /// <summary>Copies of any size.</summary>
+    public FileTransfers Transfers { get; }
 
     public FileHistory History { get; }
 

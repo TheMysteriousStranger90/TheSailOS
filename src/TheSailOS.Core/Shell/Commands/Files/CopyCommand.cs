@@ -2,7 +2,7 @@ using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Shell.Commands.Files;
 
-public sealed class CopyCommand(FileService files) : IShellCommand
+public sealed class CopyCommand(FileService files, FileTransfers transfers) : IShellCommand
 {
     public string Name => "copy";
 
@@ -31,7 +31,7 @@ public sealed class CopyCommand(FileService files) : IShellCommand
         foreach (string source in context.Arguments.SkipLast(1))
         {
             context.Terminal.ThrowIfInterrupted();
-            context.Output.WriteLine(files.Copy(session.Identity, session.Resolve(source), destination));
+            context.Output.WriteLine(transfers.Copy(session.Identity, session.Resolve(source), destination, _ => context.Terminal.ThrowIfInterrupted()));
         }
 
         return ExitCode.Success;

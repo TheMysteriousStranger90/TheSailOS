@@ -6,9 +6,6 @@ namespace TheSailOS.Core.Shell.Commands.Sound;
 
 public sealed class PlayAudioCommand(FileService files, SoundPlayer player) : IShellCommand
 {
-    /// <summary>The whole file is held in memory while it plays.</summary>
-    private const long MaximumFileSize = 64 * 1024 * 1024;
-
     public string Name => "playaudio";
 
     public IReadOnlyList<string> OtherNames => ["play"];
@@ -26,23 +23,17 @@ public sealed class PlayAudioCommand(FileService files, SoundPlayer player) : IS
         }
 
         ShellSession session = context.Session;
-        SailPath path = session.Resolve(options.Operands[0]);
-        if (files.GetEntry(session.Identity, path).Size > MaximumFileSize)
-        {
-            throw new IOException($"the file is larger than {MaximumFileSize / (1024 * 1024)} MiB");
-        }
-
-        WaveSource source = WaveSource.Parse(files.ReadAllBytes(session.Identity, path));
+        WaveSource source = player.Open(files, session.Identity, session.Resolve(options.Operands[0]));
         if (!player.Play(source))
         {
-            context.Error.WriteLine($"{Name}: there is no sound card, or it is busy");
+            context.Error.WriteLine($"{Name}: there is no sound card");
             return ExitCode.Failure;
         }
 
         context.Output.WriteLine($"Playing {TimeText.Format(source.Duration)} at {source.SampleRate} Hz, volume {player.Volume}. 'stopaudio' ends it.");
         try
         {
-            while (options.Has('w') && player.IsPlaying)
+            while (options.Has('w') && player.Current == source)
             {
                 context.Terminal.ThrowIfInterrupted();
                 Thread.Sleep(20);
@@ -50,7 +41,7 @@ public sealed class PlayAudioCommand(FileService files, SoundPlayer player) : IS
         }
         catch (OperationCanceledException)
         {
-            player.Stop();
+            player.Stop(source);
             throw;
         }
 

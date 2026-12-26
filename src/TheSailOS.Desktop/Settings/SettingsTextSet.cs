@@ -186,6 +186,10 @@ public sealed partial class SettingsTextSet
 
     public required SettingText Volume { get; init; }
 
+    public required SettingText EffectsVolume { get; init; }
+
+    public required SettingText SoundCardChoice { get; init; }
+
     public required SettingText TestSound { get; init; }
 
     public required SettingText NotificationSound { get; init; }

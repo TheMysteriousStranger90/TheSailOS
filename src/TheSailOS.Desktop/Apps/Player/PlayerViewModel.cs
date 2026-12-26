@@ -239,28 +239,35 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
     private async Task LoadAsync(TrackViewModel track)
     {
         int request = ++_request;
-        await RunAsync(() =>
-        {
-            WaveSource source = WaveSource.Parse(_desktop.Context.Runtime.System.Files.ReadAllBytes(_desktop.Session.Identity, track.Path));
-            return (source, source.GetLevels(Bars));
-        }, loaded =>
+        await RunAsync(() => _sound.Open(_desktop.Context.Runtime.System.Files, _desktop.Session.Identity, track.Path), source =>
         {
             if (request != _request || _isDisposed)
             {
                 return;
             }
 
-            (_source, Levels) = loaded;
+            _source = source;
+            Levels = [];
             Current = Selected = track;
             foreach (TrackViewModel other in Tracks)
             {
                 other.IsCurrent = other == track;
             }
 
-            DurationText = ClockViewModel.Format(loaded.source.Duration, hasTenths: false);
-            _ = PlayAsync(loaded.source);
+            DurationText = ClockViewModel.Format(source.Duration, hasTenths: false);
+            _ = PlayAsync(source);
+            _ = ShowLevelsAsync(source, request);
         });
     }
+
+    /// <summary>The picture of the sound comes later, so that a long file begins to play at once.</summary>
+    private Task ShowLevelsAsync(WaveSource source, int request) => RunAsync(() => source.GetLevels(Bars), levels =>
+    {
+        if (request == _request)
+        {
+            Levels = levels;
+        }
+    });
 
     private async Task PlayAsync(WaveSource source)
     {
@@ -282,16 +289,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
     private void Stop()
     {
         IsPlaying = false;
-        SoundPlayer sound = _sound;
-        WaveSource? source = _source;
-        _ = RunAsync(() =>
+
+        // Something else may have begun to play meanwhile, and a tone may sound over the music.
+        if (_source is { } source)
         {
-            // Something else may have begun to play meanwhile.
-            if (sound.Current == source)
-            {
-                sound.Stop();
-            }
-        });
+            _sound.Stop(source);
+        }
     }
 
     private void ShowPosition()

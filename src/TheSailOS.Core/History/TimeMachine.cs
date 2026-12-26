@@ -12,7 +12,7 @@ namespace TheSailOS.Core.History;
 public sealed class TimeMachine(DiskStore store, PermissionCatalog catalog, FileService files, FileHistory history, SystemSettings settings)
 {
     /// <summary>What belongs to the machine and not to a decision of somebody.</summary>
-    internal static readonly string[] SettingsWithoutHistory = ["time.correction-seconds", "sound.volume"];
+    internal static readonly string[] SettingsWithoutHistory = ["time.correction-seconds", "sound.volume", "sound.effects-volume"];
 
     /// <summary>The moment after the last step.</summary>
     public const int Now = int.MaxValue;

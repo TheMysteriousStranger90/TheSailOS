@@ -231,7 +231,7 @@ public sealed class ProductivityTests : IDisposable
         player.Progress = 0.5;
         Assert.Equal("00:05", player.PositionText);
         player.PlayOrPause();
-        LoggedInDesktop.WaitUntil(() => !_anna.Test.Sound.IsPlaying);
+        LoggedInDesktop.WaitUntil(() => _anna.Test.Context.Runtime.Sound.Current is null);
         player.Refresh();
         Assert.Equal("00:05", player.PositionText);
         player.PlayOrPause();
@@ -250,7 +250,7 @@ public sealed class ProductivityTests : IDisposable
         LoggedInDesktop.WaitUntil(() => player is { IsPlaying: true, Title: "a" });
         Assert.Single(_anna.Desktop.Windows);
         _anna.Desktop.CloseActive();
-        LoggedInDesktop.WaitUntil(() => !_anna.Test.Sound.IsPlaying);
+        LoggedInDesktop.WaitUntil(() => _anna.Test.Context.Runtime.Sound.Current is null);
     }
 
     [Theory]

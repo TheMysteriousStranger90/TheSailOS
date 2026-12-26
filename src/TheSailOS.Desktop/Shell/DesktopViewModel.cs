@@ -706,11 +706,24 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The card may need a moment to finish the sound before.</summary>
+    private async Task BeepAsync()
+    {
+        try
+        {
+            await _context.RunAsync("sound", () => _context.Runtime.Sound.Beep(740, 120));
+        }
+        catch (InvalidOperationException)
+        {
+            // There is no memory for it now. The notification can be seen.
+        }
+    }
+
     private void ShowToast(Notification notification)
     {
         if (Preferences.HasNotificationSound)
         {
-            _context.Runtime.Sound.Beep(740, 120);
+            _ = BeepAsync();
         }
 
         // The list of notifications shows it already.

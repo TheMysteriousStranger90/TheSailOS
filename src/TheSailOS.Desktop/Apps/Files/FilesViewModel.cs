@@ -32,6 +32,9 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
     /// <summary>The sticks and discs in the machine.</summary>
     public ObservableCollection<VolumeViewModel> Volumes { get; } = [];
 
+    /// <summary>The large copies of this user, whatever has started them.</summary>
+    public ObservableCollection<TransferViewModel> Transfers { get; } = [];
+
     public FolderViewModel? Folder => Current as FolderViewModel;
 
     public string? WindowTitle => Folder?.Title;
@@ -52,6 +55,7 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
         }
 
         ShowVolumes();
+        ShowTransfers();
         OnPropertyChanged(nameof(WindowTitle));
     }
 
@@ -90,6 +94,28 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
             {
                 folder.GoTo(Desktop.Session.Account.HomeDirectory);
             }
+        }
+    }
+
+    private void ShowTransfers()
+    {
+        FileTransfer[] running = [.. Desktop.Context.Runtime.System.Transfers.Running.Where(transfer => Identity.Is(transfer.UserName))];
+        for (int i = Transfers.Count - 1; i >= 0; i--)
+        {
+            if (!running.Contains(Transfers[i].Transfer))
+            {
+                Transfers.RemoveAt(i);
+            }
+        }
+
+        foreach (FileTransfer transfer in running.Except(Transfers.Select(static shown => shown.Transfer)).ToArray())
+        {
+            Transfers.Add(new TransferViewModel(transfer, L));
+        }
+
+        foreach (TransferViewModel shown in Transfers)
+        {
+            shown.Refresh();
         }
     }
 

@@ -2,7 +2,7 @@ using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Shell.Commands.Files;
 
-public sealed class MoveCommand(FileService files) : IShellCommand
+public sealed class MoveCommand(FileService files, FileTransfers transfers) : IShellCommand
 {
     public string Name => "move";
 
@@ -31,7 +31,7 @@ public sealed class MoveCommand(FileService files) : IShellCommand
         foreach (string source in context.Arguments.SkipLast(1))
         {
             context.Terminal.ThrowIfInterrupted();
-            context.Output.WriteLine(files.Move(session.Identity, session.Resolve(source), destination));
+            context.Output.WriteLine(transfers.Move(session.Identity, session.Resolve(source), destination, _ => context.Terminal.ThrowIfInterrupted()));
         }
 
         return ExitCode.Success;
