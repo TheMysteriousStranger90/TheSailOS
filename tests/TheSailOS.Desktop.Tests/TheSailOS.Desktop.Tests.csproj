@@ -22,6 +22,8 @@
     <Compile Include="..\TheSailOS.Core.Tests\FakeClock.cs" Link="Shared\FakeClock.cs" />
     <Compile Include="..\TheSailOS.Core.Tests\Fakes\*.cs" LinkBase="Shared" />
     <Compile Include="..\TheSailOS.Core.Tests\Users\TemporarySystem.cs" Link="Shared\TemporarySystem.cs" />
+    <Compile Include="..\TheSailOS.Core.Tests\Network\Remote\Screen\DesktopBrowser.cs" Link="Shared\DesktopBrowser.cs" />
+    <Compile Include="..\TheSailOS.Core.Tests\Network\Remote\Screen\ScreenDecoder.cs" Link="Shared\ScreenDecoder.cs" />
   </ItemGroup>
 
 </Project>

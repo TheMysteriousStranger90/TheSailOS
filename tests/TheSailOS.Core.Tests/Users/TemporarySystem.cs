@@ -1,6 +1,7 @@
 using System.Text;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Tests.Fakes;
 
 namespace TheSailOS.Core.Tests.Users;
 
@@ -30,7 +31,21 @@ internal sealed class TemporarySystem : IDisposable
     /// <summary>Reads everything from the disk again, as after a restart.</summary>
     public SailSystem Reopen() => System = Open();
 
-    public string ReadFile(string path) => File.ReadAllText(Directory + path);
+    /// <summary>Reads a file that another thread may just be writing. The disk of the kernel has a lock for that.</summary>
+    public string ReadFile(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(Directory + path);
+            }
+            catch (IOException exception) when (attempt < 100 && exception is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     public void WriteFile(string path, string text)
     {
@@ -38,7 +53,7 @@ internal sealed class TemporarySystem : IDisposable
         File.WriteAllText(Directory + path, text, new UTF8Encoding(false));
     }
 
-    public void Dispose() => global::System.IO.Directory.Delete(Directory, recursive: true);
+    public void Dispose() => TestFolder.Delete(Directory);
 
     private SailSystem Open() => SailSystem.Open(Directory, Clock, new PasswordHasher(memoryKib: 64, iterations: 1));
 }

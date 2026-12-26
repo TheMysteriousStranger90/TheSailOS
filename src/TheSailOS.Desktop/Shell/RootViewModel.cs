@@ -140,6 +140,7 @@ public sealed partial class RootViewModel : ObservableObject
         Dialog?.Cancel();
         EndGrant();
         Desktop = null;
+        _context.Runtime.Screen.SetOwner(null);
         Lock = null;
         desktop.Dispose();
         if (_entry is { } entry)
@@ -284,6 +285,8 @@ public sealed partial class RootViewModel : ObservableObject
             _entry = _context.Runtime.Sessions.Add(session, console: 1);
         }
 
+        // Before anything of this user is drawn.
+        _context.Runtime.Screen.SetOwner(session.UserName);
         Desktop = new DesktopViewModel(_context, session, this);
         _context.Host.Log("desktop session started");
     }

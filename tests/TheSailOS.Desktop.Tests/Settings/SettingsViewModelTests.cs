@@ -211,7 +211,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         settings.Show("remote");
         Allow(settings);
-        ToggleRow telnet = settings.Selected.Rows.OfType<ToggleRow>().ElementAt(2);
+        ToggleRow telnet = settings.Selected.Rows.OfType<ToggleRow>().Single(row => row.Title == Test.Context.Texts.Settings.RemoteTelnet.Title);
 
         telnet.IsOn = true;
         WaitUntil(() => Root.Dialog is not null);

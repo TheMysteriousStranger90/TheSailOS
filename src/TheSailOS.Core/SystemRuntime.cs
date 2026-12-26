@@ -3,6 +3,7 @@ using TheSailOS.Core.Input;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network;
 using TheSailOS.Core.Network.Remote;
+using TheSailOS.Core.Network.Remote.Screen;
 using TheSailOS.Core.Network.Web;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
@@ -71,7 +72,7 @@ public sealed class SystemRuntime
 
         Certificate = new ServerCertificate(system.Store, clock);
         Remote = new RemoteAccess(system, Sessions, network);
-        RemoteServers = [new TelnetServer(this), new FtpServer(this), new StatusServer(this)];
+        RemoteServers = [new TelnetServer(this), new FtpServer(this), new StatusServer(this), new DesktopServer(this)];
 
         Services = new ServiceManager(system.Store, Processes, system.Log);
         Services.Register(_scheduler);
@@ -154,6 +155,9 @@ public sealed class SystemRuntime
     public RemoteAccess Remote { get; }
 
     public IReadOnlyList<RemoteServer> RemoteServers { get; }
+
+    /// <summary>What a browser on another machine sees of the desktop.</summary>
+    public RemoteScreen Screen { get; } = new();
 
     public bool IsNetworkOn => Services.IsRunning(Network.Name);
 

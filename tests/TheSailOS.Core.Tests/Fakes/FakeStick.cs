@@ -46,7 +46,7 @@ internal sealed class FakeStick : IDisposable
     {
         if (System.IO.Directory.Exists(Directory))
         {
-            System.IO.Directory.Delete(Directory, recursive: true);
+            TestFolder.Delete(Directory);
         }
     }
 

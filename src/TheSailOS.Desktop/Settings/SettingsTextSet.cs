@@ -32,6 +32,10 @@ public sealed partial class SettingsTextSet
 
     public required string Remote { get; init; }
 
+    public required SettingText RemoteDesktop { get; init; }
+
+    public required SettingText RemoteViewOnly { get; init; }
+
     public required SettingText RemoteWeb { get; init; }
 
     public required SettingText RemoteFtp { get; init; }

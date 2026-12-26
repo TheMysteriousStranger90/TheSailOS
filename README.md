@@ -73,6 +73,8 @@ for f in *.txt; do copy $f ~/Documents; done
 
 Other examples: `schedule add 'daily 07:30' 'run ~/backup.sail'`, `timer 5m tea is ready`, `ping example.com`, `playaudio song.wav`. Alt+F1 to Alt+F3 switch between consoles. For the network and sound in QEMU, start with `cosmos run -p src/TheSailOS.Kernel -a x64 --audio intel-hda`.
 
+The desktop can also be used from a browser on another computer or a phone: `remote on desktop`, or Settings, Remote access. It needs an installed system, because the live one has no password. In QEMU, add `--hostfwd tcp::8443-:8443` and open `https://localhost:8443`. The system signs its certificate itself, so the browser asks before it opens the page; `remote` shows the fingerprint to compare.
+
 Tab completes names, Up and Down go through the history, and `help all | more` describes every command.
 
 ## Important Note: Version 0.0.4 - Alpha Stage

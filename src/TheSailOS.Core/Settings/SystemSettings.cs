@@ -71,6 +71,8 @@ public sealed class SystemSettings
         new("remote.ftp-port", 21, 1, 65535, "Port of the service 'ftp'"),
         new("remote.ftp-encrypted", 1, 0, 1, "1 lets nobody in with FTP who does not encrypt the connection"),
         new("remote.web-port", 443, 1, 65535, "Port of the service 'web'"),
+        new("remote.desktop-port", 8443, 1, 65535, "Port of the service 'desktop'"),
+        new("remote.desktop-view-only", 0, 0, 1, "1 only shows the desktop in the browser, and nobody can touch it there"),
         new("time.zone-minutes", 0, -12 * 60, 14 * 60, "Difference of the time zone to UTC in minutes, without summer time"),
         new("time.summer", 0, 0, 1, "1 adds the hour of summer time"),
         new("time.correction-seconds", 0, -MaximumClockCorrection, MaximumClockCorrection, "What the hardware clock is wrong by"),

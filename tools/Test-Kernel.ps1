@@ -29,6 +29,8 @@
        to unpack; an empty stick is formatted with FAT32 and with ext2.
    13. In a twelfth one, with two sound cards, it plays music from a stick, copies a large file at the same time and beeps over
        the music, and then listens to the recordings of both cards.
+   14. In a thirteenth one a browser on Windows (ScreenClient.cs) shows the desktop: it logs in, opens an application, copies and
+       pastes, and compares its picture with the real screen. Then the desktop ends it, and with "view only" it changes nothing.
     The part Arm is not among them, because it needs the ISO for ARM64: cosmos build -p src/TheSailOS.Kernel -a arm64
     It starts that one on the "virt" machine of QEMU, types commands and opens the menu of the desktop.
     The first part runs alone, the others at the same time, each in its own process and machine.
@@ -40,7 +42,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media', 'Sound', 'Arm')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Screen', 'Media', 'Sound', 'Arm')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -1354,8 +1356,18 @@ function Test-Web {
         $isOnline = try { [void] (Invoke-WebRequest 'https://example.com' -TimeoutSec 10); $true } catch { $false }
         if ($isOnline) {
             $clock = [Diagnostics.Stopwatch]::StartNew()
-            Invoke-Line $machine 'download -o - https://example.com | grep "Example Domain"' 0 'a real secure page'
-            '      {0:N1} s for the page' -f $clock.Elapsed.TotalSeconds
+            Send-Text $machine.Qmp "download -o - https://example.com | grep `"Example Domain`"`n"
+            if ((Wait-Event $machine 'a real secure page') -eq 0) { 'PASS  a real secure page, {0:N1} s' -f $clock.Elapsed.TotalSeconds }
+            else {
+                # The kernel tells the reason to the server of this test, as the name of a page.
+                Send-Text $machine.Qmp "download -o - https://example.com > why.txt 2>&1; download `"$web/why-`$(head -n 1 why.txt | tr ' :/.' '____')`"`n"
+                [void] (Wait-Event $machine 'the reason')
+                $reason = @($servers.Requests | Where-Object { $_ -match '^GET /why-' })[-1] -split "`n" | Select-Object -First 1
+                # What strangers on the internet do must not decide about a build.
+                if (-not $env:CI) { throw "A real secure page failed: $reason" }
+                "::warning::A real secure page failed: $reason"
+                $isOnline = $false
+            }
         }
         else { 'SKIP  a real secure page: this computer has no internet' }
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'web-console.png')
@@ -1395,6 +1407,117 @@ function Send-Telnet($Telnet, [string] $Line) {
     $bytes = [Text.Encoding]::UTF8.GetBytes("$Line`r`n"); $Telnet.Stream.Write($bytes, 0, $bytes.Length)
 }
 
+function Test-Screen {
+    # This password exists only on the disk image made here.
+    $admin = 'harbour master 1'
+    $disk = Join-Path $artifacts 'screen.img'
+    Remove-Item $disk -ErrorAction SilentlyContinue
+    & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 80M
+    if ($LASTEXITCODE) { throw 'qemu-img could not create the disk image' }
+    $machine = Start-Machine 'screen-1-live' $disk
+    try {
+        Invoke-Line $machine 'setupdisk sata0', 'sata0' 0 'setupdisk sata0'
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    $port = Get-FreePort
+    $machine = Start-Machine 'screen-2' $disk -Devices @('-nic', "user,model=e1000e,hostfwd=tcp:127.0.0.1:${port}-:8443")
+    $qmp = $machine.Qmp
+    try {
+        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        Invoke-Line $machine 'netconfig dhcp; remote on desktop; sleep 2; remote | grep "desktop *on"' 0 'an administrator turns it on'
+        # The address of the certificate, as the system says it: the browser trusts only this one.
+        $fingerprint = [Net.Security.SslStream]::new([Net.Sockets.TcpClient]::new('127.0.0.1', $port).GetStream(), $false, { $true })
+        $fingerprint.AuthenticateAsClient('127.0.0.1'); $hash = $fingerprint.RemoteCertificate.GetCertHashString('SHA256'); $fingerprint.Dispose()
+        Invoke-Line $machine "remote | tr -d : | grep $hash" 0 'the certificate is the one the system names'
+
+        $sources = Join-Path $artifacts 'usings.cs'
+        Set-Content $sources (('System', 'System.Collections.Generic', 'System.IO', 'System.Linq', 'System.Net.Http', 'System.Threading', 'System.Threading.Tasks' | ForEach-Object { "global using $_;" }) + '#nullable enable')
+        Add-Type -Path $sources, (Join-Path $PSScriptRoot 'ScreenClient.cs'), (Join-Path $root 'tests/TheSailOS.Core.Tests/Network/Remote/Screen/ScreenDecoder.cs') -IgnoreWarnings -WarningAction SilentlyContinue
+        if ([ScreenClient]::Open($port, 'captain', 'wrong', $hash)) { throw 'A wrong password lets a browser in' }
+        Show-Console $machine 1
+        $browser = [ScreenClient]::Open($port, 'captain', $admin, $hash)
+        '      the first picture after {0:N0} ms, {1:N0} KB' -f $browser.Watch(20000, $true), ($browser.Bytes / 1KB)
+        $browser.Type('captain'); $browser.Key('Tab'); $browser.Type($admin); $browser.Key('Enter')
+        Wait-Line $machine 'desktop session started' 'the login from the browser'
+        [void] $browser.Watch(3000)
+        $browser.Key('MetaLeft'); $browser.Type('calc'); [void] $browser.Watch(1500); $browser.Key('Enter')
+        Wait-Line $machine 'desktop windows=1 active=calculator' 'the calculator'
+        [void] $browser.Watch(2500)
+        $browser.Paste('6*7'); $browser.Key('KeyA', '', 2); $browser.Key('KeyC', '', 2)
+        [void] $browser.Watch(2500)
+        if ($browser.Copied -ne '6*7') { throw "The clipboard came back as '$($browser.Copied)'" }
+        'PASS  a browser logs in, opens the calculator, and the clipboard goes there and back'
+
+        # The same pixels as on the real screen, but for the mouse and the blinking line in the field.
+        $picture = Join-Path $artifacts 'screen.ppm'
+        for ($i = 0; $i -lt 5; $i++) {
+            Invoke-Qmp $qmp 'screendump' @{ filename = $picture }
+            [void] $browser.Watch(700)
+            $different = $browser.CompareWith($picture)
+            if ($different -lt 1200) { break }
+        }
+        Remove-Item $picture
+        Save-Screenshot $qmp (Join-Path $artifacts 'screen-remote.png')
+        if ($different -ge 1200) { throw "$different pixels in the browser are not as on the screen" }
+        "PASS  the browser shows what the screen shows, but for $different pixels of the mouse"
+
+        $times = foreach ($x in 566, 700, 566, 700, 566, 700) { [void] $browser.Watch(300); $browser.Mouse($x, 738); $browser.Watch(5000, $true) }
+        '      {0:N0} ms from the mouse to the picture, {1:N1} frames/s while a window is dragged' -f ($times | Sort-Object)[3], $browser.Drag(560, 140, 5000)
+
+        # The machine may show another console meanwhile.
+        Show-Console $machine 2
+        $frames = $browser.Frames
+        $browser.Key('KeyQ', '', 4)
+        Wait-Line $machine 'desktop windows=0' 'the end of the calculator'
+        [void] $browser.Watch(1500)
+        if ($browser.Frames -eq $frames) { throw 'The browser gets nothing while the machine shows a console' }
+        Invoke-Line $machine 'remote | grep "captain *Desktop *10.0.2.2"' 0 'the browser works while the machine shows a console'
+
+        # Seen at the machine, and ended there. The browser needs the password again.
+        Show-Console $machine 1
+        $machine.X = 640; $machine.Y = 400
+        Start-Sleep -Seconds 1
+        Send-Click $machine 898 38
+        Wait-Line $machine 'desktop panel=remote' 'the panel with the connections'
+        [void] $browser.Watch(1200)
+        Save-Screenshot $qmp (Join-Path $artifacts 'screen-panel.png')
+        Send-Click $machine 1176 172
+        Wait-Line $machine 'desktop remote connection ended' 'the end of the connection'
+        [void] $browser.Watch(5000)
+        if ($browser.EndReason -ne 4) { throw "The browser was told $($browser.EndReason), expected 4" }
+        $browser.Dispose()
+        'PASS  the desktop shows the browser and ends it'
+
+        Show-Console $machine 2
+        Invoke-Line $machine 'settings remote.desktop-view-only 1' 0
+        $browser = [ScreenClient]::Open($port, 'captain', $admin, $hash)
+        [void] $browser.Watch(20000, $true)
+        $browser.Key('MetaLeft'); $browser.Type('calc'); $browser.Key('Enter'); [void] $browser.Watch(3000)
+        $log = Get-Content $machine.Log -Raw
+        if (-not $browser.IsViewOnly -or $log.Substring($machine.Position) -match 'desktop menu') { throw 'A browser that may only look has opened the menu' }
+        'PASS  with "view only" a browser changes nothing'
+        Invoke-Line $machine 'remote off desktop; sleep 1; remote | grep "desktop *off"' 0 'and it is off again'
+        [void] $browser.Watch(5000)
+        if (-not $browser.EndReason) { throw 'The browser is still connected' }
+        $browser.Dispose()
+        Send-Text $qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'screen-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Remove-Item $disk -ErrorAction SilentlyContinue
+    }
+    if (Select-String -Path (Join-Path $artifacts 'screen-2.log') -SimpleMatch $admin -Quiet) { throw 'A password reached the serial log' }
+    'PASS  no password reached the serial log'
+}
+
 function Test-Remote {
     # This password exists only on the disk image made here.
     $admin = 'harbour master 1'
@@ -1419,7 +1542,7 @@ function Test-Remote {
     try {
         Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
         Invoke-Line $machine 'netconfig dhcp' 0
-        Invoke-Line $machine "remote | grep -c ' off`$' | grep 3" 0 'everything is off on a new system'
+        Invoke-Line $machine "remote | grep -c ' off`$' | grep 4" 0 'everything is off on a new system'
         $closed = [Net.Sockets.TcpClient]::new()
         # QEMU takes the connection itself, but nobody behind it says anything.
         [void] $closed.ConnectAsync('127.0.0.1', $telnet).Wait(1500); Start-Sleep -Seconds 2
@@ -1507,7 +1630,7 @@ function Test-Remote {
         if (-not $LASTEXITCODE) { throw 'The right password still works from the blocked address' }
         Show-Console $machine 2
         Invoke-Line $machine 'log 40 | grep "is blocked for 5 min"' 0 'three wrong passwords block the address, not the account'
-        Invoke-Line $machine 'remote off web; remote off ftp; remote off telnet; remote | grep -c " off$" | grep 3' 0 'and everything is off again'
+        Invoke-Line $machine 'remote off web; remote off ftp; remote off telnet; remote | grep -c " off$" | grep 4' 0 'and everything is off again'
         Send-Text $machine.Qmp "shutdown`n"
         if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
     }
@@ -2148,6 +2271,8 @@ else {
     $jobs += Start-Part 'Media'
     $jobs[6].Process.WaitForExit()
     $jobs += Start-Part 'Sound'
+    $jobs[7].Process.WaitForExit()
+    $jobs += Start-Part 'Screen'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()
@@ -2157,3 +2282,6 @@ else {
     }
     if ($failed) { throw "Failed: $($failed -join ', ')" }
 }
+
+# Failures are exceptions. Otherwise GitHub takes the last exit code of curl, which may have had to fail, for that of this script.
+exit 0

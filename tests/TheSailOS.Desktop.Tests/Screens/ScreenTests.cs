@@ -14,12 +14,14 @@ using TheSailOS.Core.Applications.Sheets;
 using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Network.Remote;
+using WebServer = TheSailOS.Core.Tests.Fakes.WebServer;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
 using TheSailOS.Core.Windowing;
+using TheSailOS.Core.Tests.Network.Remote.Screen;
 using TheSailOS.Desktop.Apps.Browser;
 using TheSailOS.Desktop.Apps.Calculator;
 using TheSailOS.Desktop.Apps.Clock;
@@ -39,6 +41,7 @@ using TheSailOS.Desktop.Apps.Sheets;
 using TheSailOS.Desktop.Apps.Terminal;
 using TheSailOS.Desktop.Apps.TimeTravel;
 using TheSailOS.Desktop.Controls;
+using TheSailOS.Desktop.Remote;
 using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Settings.Rows;
 using TheSailOS.Desktop.Shell;
@@ -1148,11 +1151,11 @@ public sealed class ScreenTests : IDisposable
         Press(Key.Enter);
         WaitUntil(() => Settings.IsUnlocked);
         RemoteServer web = runtime.RemoteServers.Single(static server => server.Protocol == RemoteProtocol.Web);
-        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = true;
+        ((ToggleRow)Settings.Selected.Rows[2]).IsOn = true;
         WaitUntil(() => web.Port > 0);
 
         // Telnet asks whether one really wants it, and does nothing after a no.
-        ((ToggleRow)Settings.Selected.Rows[2]).IsOn = true;
+        ((ToggleRow)Settings.Selected.Rows[4]).IsOn = true;
         WaitUntil(() => Root.Dialog is not null);
         Save("remote-telnet-warning");
         Press(Key.Escape);
@@ -1185,10 +1188,70 @@ public sealed class ScreenTests : IDisposable
         Click($"panel-disconnect-{runtime.Remote.Connections[0].Id}");
         WaitUntil(() => !Desktop.HasRemote && runtime.Remote.Connections.Count == 0);
         Press(Key.Escape);
-        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = false;
+        ((ToggleRow)Settings.Selected.Rows[2]).IsOn = false;
         WaitUntil(() => !runtime.Services.IsRunning("web"));
+        WorkInABrowser(runtime);
         Press(Key.Q, KeyModifiers.Alt);
         Assert.Empty(Desktop.Windows);
+    }
+
+    /// <summary>The desktop on another machine shows the same pixels, and what is done there happens here.</summary>
+    private void WorkInABrowser(SystemRuntime runtime)
+    {
+        runtime.System.Settings.Set("remote.desktop-port", GetFreePort());
+        RemoteServer server = runtime.RemoteServers.Single(static server => server.Protocol == RemoteProtocol.Desktop);
+        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = true;
+        WaitUntil(() => server.Port > 0);
+        var remote = new RemoteDesktop(Host, runtime.Screen);
+        remote.Open(new DesktopPreferences());
+
+        Task<DesktopBrowser> opening = Task.Run(() => DesktopBrowser.OpenAsync(server.Port, runtime.Certificate.Fingerprint!, "anna", TemporarySystem.AnnaPassword));
+        Follow(opening);
+        using DesktopBrowser browser = opening.Result;
+        See(() => browser.Screen.Pixels.AsSpan().SequenceEqual(Host.Frame.Pixels.AsSpan(0, Host.Frame.Width * Host.Frame.Height)));
+
+        Do(browser.SendKeyAsync("MetaLeft"));
+        foreach (char letter in "calc")
+        {
+            Do(browser.SendKeyAsync($"Key{char.ToUpperInvariant(letter)}", letter.ToString()));
+        }
+
+        Do(browser.SendKeyAsync("Enter"));
+        WaitFor(() => Desktop.Windows.Any(static window => window.Content is CalculatorViewModel));
+        Do(browser.SendClipboardAsync("6*7"));
+        Do(browser.SendKeyAsync("KeyV", "", modifiers: 2));
+        WaitFor(() => Content<CalculatorViewModel>().Expression == "6*7");
+        Do(browser.SendKeyAsync("KeyA", "", modifiers: 2));
+        Do(browser.SendKeyAsync("KeyC", "", modifiers: 2));
+        See(() => browser.Clipboard == "6*7");
+        See(() => browser.Screen.Pixels.AsSpan().SequenceEqual(Host.Frame.Pixels.AsSpan(0, Host.Frame.Width * Host.Frame.Height)));
+        Save("remote-browser");
+
+        Do(browser.SendKeyAsync("KeyQ", "", modifiers: 4));
+        WaitFor(() => Desktop.Windows.All(static window => window.Content is not CalculatorViewModel));
+        Click("RemoteButton");
+        Click($"panel-disconnect-{runtime.Remote.Connections.Single().Id}");
+        WaitFor(() => !runtime.Screen.IsWatched && !Desktop.HasRemote);
+        Press(Key.Escape);
+        remote.Close();
+        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = false;
+        WaitUntil(() => !runtime.Services.IsRunning("desktop"));
+
+        void Do(Task sending) => Follow(sending);
+
+        void See(Func<bool> condition) => Follow(browser.ReadUntilAsync(condition));
+
+        void Follow(Task task)
+        {
+            WaitFor(() => task.IsCompleted);
+            task.GetAwaiter().GetResult();
+        }
+
+        void WaitFor(Func<bool> condition) => WaitUntil(() =>
+        {
+            remote.Update();
+            return condition();
+        });
     }
 
     private static int GetFreePort()

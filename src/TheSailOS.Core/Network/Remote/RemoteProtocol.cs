@@ -6,4 +6,5 @@ public enum RemoteProtocol
     Telnet,
     Ftp,
     Web,
+    Desktop,
 }

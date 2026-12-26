@@ -10,6 +10,7 @@ using TheSailOS.Core.Processes;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Shell;
 using TheSailOS.Desktop;
+using TheSailOS.Desktop.Remote;
 using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Kernel.Graphics;
@@ -30,6 +31,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
     private CanvasSink? _screen;
     private Action? _leave;
     private DeviceInput? _input;
+    private RemoteDesktop? _remote;
     private DesktopPreferences _preferences = new();
     private int _errors;
 
@@ -45,6 +47,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         _preferences = preferences;
         App.UseColors(preferences.Theme, preferences.Accent);
         _input?.Use(preferences);
+        _remote?.Use(preferences);
         if (_host is { } host)
         {
             host.Scaling = preferences.Scale / 100.0;
@@ -80,6 +83,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         _input = input;
         SailProcess watcher = runtime.Processes.Start("input", Identity.SystemName, ProcessKind.Service, input.Watch);
         IsRunning = true;
+        _remote!.Open(_preferences);
         try
         {
             Run(_host!, _screen!, input, running.Token);
@@ -87,6 +91,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         finally
         {
             IsRunning = false;
+            _remote.Close();
             _leave = null;
             _input = null;
             watcher.Cancel();
@@ -102,6 +107,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
             () =>
             {
                 input.Dispatch(host, screen);
+                _remote!.Update();
                 if (Environment.TickCount64 >= nextReport)
                 {
                     nextReport = Environment.TickCount64 + (long)s_reportInterval.TotalMilliseconds;
@@ -121,6 +127,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
 
         _screen = new CanvasSink(canvas);
         _host = SailAvaloniaHost.Start<App>(_screen, () => CreateView(session), new EmbeddedFont(DesktopFont.Folder, DesktopFont.Family));
+        _remote = new RemoteDesktop(_host, runtime.Screen);
         Use(_preferences);
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
     }

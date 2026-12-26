@@ -10,7 +10,7 @@ public sealed class RemoteCommand(SystemRuntime runtime) : IShellCommand
 
     public string Summary => "Shows who is logged in from other machines, and switches the ways in";
 
-    public string Usage => "remote, or remote on|off telnet|ftp|web, or remote end <number>";
+    public string Usage => "remote, or remote on|off telnet|ftp|web|desktop, or remote end <number>";
 
     public int Execute(CommandContext context)
     {
@@ -42,7 +42,7 @@ public sealed class RemoteCommand(SystemRuntime runtime) : IShellCommand
         string? address = runtime.NetworkControl.GetStatus().Address?.ToString();
         foreach (RemoteServer server in runtime.RemoteServers)
         {
-            context.Output.WriteLine($"{server.Name,-7} {(server.Port > 0 ? $"on, {address ?? "no address"} port {server.Port}" : "off")}");
+            context.Output.WriteLine($"{server.Name,-8} {(server.Port > 0 ? $"on, {address ?? "no address"} port {server.Port}" : "off")}");
         }
 
         if (runtime.Certificate.Fingerprint is { } fingerprint)
@@ -52,7 +52,7 @@ public sealed class RemoteCommand(SystemRuntime runtime) : IShellCommand
 
         foreach (RemoteConnection connection in runtime.Remote.Connections)
         {
-            context.Output.WriteLine($"{connection.Id,3}  {connection.UserName,-12} {connection.Protocol,-7} {connection.Address}");
+            context.Output.WriteLine($"{connection.Id,3}  {connection.UserName,-12} {connection.Protocol,-8} {connection.Address}");
         }
     }
 

@@ -8,6 +8,9 @@ internal sealed class MemoryClipboard : IClipboard
 {
     private IAsyncDataTransfer? _data;
 
+    /// <summary>Raised when something else was copied.</summary>
+    public event Action? Changed;
+
     public Task ClearAsync() => SetDataAsync(null);
 
     public Task SetDataAsync(IAsyncDataTransfer? dataTransfer)
@@ -16,6 +19,7 @@ internal sealed class MemoryClipboard : IClipboard
         {
             _data?.Dispose();
             _data = dataTransfer;
+            Changed?.Invoke();
         }
 
         return Task.CompletedTask;

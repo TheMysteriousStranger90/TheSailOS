@@ -1,6 +1,7 @@
 using System.Globalization;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network.Remote;
+using TheSailOS.Core.Network.Remote.Screen;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Settings.Rows;
 
@@ -10,7 +11,7 @@ namespace TheSailOS.Desktop.Settings.Sections;
 public sealed class RemoteSection : SettingsSection
 {
     /// <summary>In the order of the fields.</summary>
-    private static readonly string[] s_portSettings = ["remote.web-port", "remote.ftp-port", "remote.telnet-port"];
+    private static readonly string[] s_portSettings = ["remote.desktop-port", "remote.web-port", "remote.ftp-port", "remote.telnet-port"];
 
     private readonly HeadingRow _connections;
 
@@ -20,6 +21,8 @@ public sealed class RemoteSection : SettingsSection
     public RemoteSection(SettingsViewModel owner)
         : base(owner)
     {
+        AddServer(RemoteProtocol.Desktop, static texts => texts.Settings.RemoteDesktop);
+        AddSwitch(static texts => texts.Settings.RemoteViewOnly, DesktopServer.ViewOnlySetting);
         AddServer(RemoteProtocol.Web, static texts => texts.Settings.RemoteWeb);
         AddServer(RemoteProtocol.Ftp, static texts => texts.Settings.RemoteFtp);
         AddServer(RemoteProtocol.Telnet, static texts => texts.Settings.RemoteTelnet);
@@ -31,6 +34,7 @@ public sealed class RemoteSection : SettingsSection
             static texts => texts.Settings.RemotePorts,
             () => Texts.Use,
             ChangePortsAsync,
+            CreateField("port-desktop", "Desktop"),
             CreateField("port-web", "HTTPS"),
             CreateField("port-ftp", "FTP"),
             CreateField("port-telnet", "Telnet"))
@@ -121,6 +125,7 @@ public sealed class RemoteSection : SettingsSection
         [
             .. Runtime.RemoteServers.Where(static server => server.Port > 0).OrderByDescending(static server => server.Protocol).Select(server => server.Protocol switch
             {
+                RemoteProtocol.Desktop => $"https://{address}:{server.Port}",
                 RemoteProtocol.Web => $"https://{address}{(server.Port == 443 ? "" : $":{server.Port}")}",
                 RemoteProtocol.Ftp => $"ftp://{address}{(server.Port == 21 ? "" : $":{server.Port}")}",
                 _ => $"telnet {address} {server.Port}",

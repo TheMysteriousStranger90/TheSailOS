@@ -44,10 +44,17 @@ public sealed class SailAvaloniaHost
         Input = input;
         _surface.FrameDrawn += Present;
         _topLevel.CursorChanged += () => PointerShapeChanged?.Invoke();
+        _topLevel.Clipboard.Changed += () => ClipboardChanged?.Invoke();
     }
 
     /// <summary>Raised when <see cref="PointerShape"/> has another shape.</summary>
     public event Action? PointerShapeChanged;
+
+    /// <summary>Raised when something was copied.</summary>
+    public event Action? ClipboardChanged;
+
+    /// <summary>Raised with each frame, after it went to the display, and the parts that have changed.</summary>
+    public event Action<PixelBuffer, IReadOnlyList<PixelRect>>? FrameShown;
 
     /// <summary>The smallest and the largest <see cref="Scaling"/>.</summary>
     public static (double Minimum, double Maximum) ScalingRange => (1, 2);
@@ -83,6 +90,9 @@ public sealed class SailAvaloniaHost
 
     /// <summary>What the mouse pointer looks like at its current place.</summary>
     public PointerShape PointerShape => PointerShapes.Get(_topLevel.Cursor, Scaling * PointerScaling);
+
+    /// <summary>The kind of <see cref="PointerShape"/>, for somebody who draws the pointer themselves.</summary>
+    public StandardCursorType PointerType => (_topLevel.Cursor as CursorImpl)?.Type ?? StandardCursorType.Arrow;
 
     public InputRouter Input { get; }
 
@@ -173,6 +183,11 @@ public sealed class SailAvaloniaHost
         PngEncoder.Encode(Frame, target);
     }
 
+    /// <summary>The text in the clipboard, or <see langword="null"/> if there is something else.</summary>
+    public Task<string?> GetClipboardTextAsync() => _topLevel.Clipboard.TryGetTextAsync();
+
+    public Task SetClipboardTextAsync(string text) => _topLevel.Clipboard.SetTextAsync(text);
+
     /// <summary>Handles events until <paramref name="token"/> is cancelled. Can be called again afterwards.</summary>
     /// <param name="pollInput">Called once per turn to feed <see cref="Input"/>.</param>
     /// <param name="idle">Waits a moment when there is nothing to do.</param>
@@ -209,6 +224,7 @@ public sealed class SailAvaloniaHost
         long start = Stopwatch.GetTimestamp();
         _sink.Present(_surface.Buffer, changed);
         _lastFrame = _loop.Now;
+        FrameShown?.Invoke(_surface.Buffer, changed);
         Frames.Add(_surface.DrawingTime + Stopwatch.GetElapsedTime(start));
     }
 }

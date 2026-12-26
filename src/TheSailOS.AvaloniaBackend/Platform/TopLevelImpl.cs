@@ -16,6 +16,8 @@ internal sealed class TopLevelImpl(Compositor compositor, FrameSurface surface) 
 {
     private readonly MemoryClipboard _clipboard = new();
 
+    public MemoryClipboard Clipboard => _clipboard;
+
     /// <summary>Raised when the pointer moves over something that asks for another shape.</summary>
     public event Action? CursorChanged;
 

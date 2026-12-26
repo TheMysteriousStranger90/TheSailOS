@@ -3,6 +3,7 @@ using TheSailOS.Core.History;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Settings;
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Tests.Fakes;
 
 namespace TheSailOS.Core.Tests.History;
 
@@ -86,5 +87,5 @@ internal sealed class HistoryVolume : IDisposable
             : [];
     }
 
-    public void Dispose() => global::System.IO.Directory.Delete(Directory, recursive: true);
+    public void Dispose() => TestFolder.Delete(Directory);
 }

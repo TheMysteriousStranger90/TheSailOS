@@ -1,5 +1,6 @@
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Tests.Fakes;
 
 namespace TheSailOS.Core.Tests.Storage;
 
@@ -36,5 +37,5 @@ internal sealed class TemporaryVolume : IDisposable
 
     public static SailPath Path(string text) => SailPath.Parse(text);
 
-    public void Dispose() => System.IO.Directory.Delete(Directory, recursive: true);
+    public void Dispose() => TestFolder.Delete(Directory);
 }
