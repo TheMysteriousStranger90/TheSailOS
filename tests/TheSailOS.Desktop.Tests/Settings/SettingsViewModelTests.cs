@@ -185,6 +185,45 @@ public sealed class SettingsViewModelTests : IDisposable
         Test.Context.Runtime.Services.Stop("network");
     }
 
+    [Theory]
+    [InlineData("root", TemporarySystem.AdminPassword, true)]
+    [InlineData("anna", TemporarySystem.AnnaPassword, false)]
+    public void Remote_LastLogins_AreForAdministrators(string name, string password, bool isShown)
+    {
+        SettingsViewModel settings = Open(name, password);
+        Test.Context.Runtime.Remote.SignIn(TheSailOS.Core.Network.Remote.RemoteProtocol.Web, IPAddress.Parse("10.0.2.77"), "nobody", "a wrong password");
+
+        settings.Show("remote");
+        settings.Selected.Refresh();
+
+        Assert.Equal(isShown, settings.Selected.Rows.OfType<InfoRow>().Any(static row => row.Title.Contains("10.0.2.77", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Remote_Telnet_RunsOnlyAfterTheWarning()
+    {
+        SettingsViewModel settings = Open("root", TemporarySystem.AdminPassword);
+        using (var free = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+        {
+            free.Start();
+            Test.Volume.System.Settings.Set("remote.telnet-port", ((IPEndPoint)free.LocalEndpoint).Port);
+        }
+
+        settings.Show("remote");
+        Allow(settings);
+        ToggleRow telnet = settings.Selected.Rows.OfType<ToggleRow>().ElementAt(2);
+
+        telnet.IsOn = true;
+        WaitUntil(() => Root.Dialog is not null);
+        Assert.False(Test.Context.Runtime.Services.IsRunning("telnet"));
+        Root.Dialog!.AcceptCommand.Execute(null);
+
+        WaitUntil(() => Test.Context.Runtime.Services.IsRunning("telnet"));
+        Assert.True(telnet.IsOn);
+        telnet.IsOn = false;
+        WaitUntil(() => !Test.Context.Runtime.Services.IsRunning("telnet"));
+    }
+
     [Fact]
     public void Tasks_OwnOnes_NeedNoAdministrator()
     {

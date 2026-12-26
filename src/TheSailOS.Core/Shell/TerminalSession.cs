@@ -3,7 +3,7 @@ using TheSailOS.Core.Processes;
 
 namespace TheSailOS.Core.Shell;
 
-/// <summary>A shell in a window. It has a session and a process of its own.</summary>
+/// <summary>A shell in a window or for another machine. It has a session and a process of its own.</summary>
 public sealed class TerminalSession
 {
     private readonly SystemRuntime _runtime;
@@ -16,7 +16,8 @@ public sealed class TerminalSession
     /// <param name="userName">Who is logged in.</param>
     /// <param name="screen">Where it writes.</param>
     /// <param name="log">Gets the exit codes, never what was typed.</param>
-    public TerminalSession(SystemRuntime runtime, string userName, TerminalScreen screen, Action<string> log)
+    /// <param name="isRemote">Whether somebody types on another machine.</param>
+    public TerminalSession(SystemRuntime runtime, string userName, TerminalScreen screen, Action<string> log, bool isRemote = false)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(screen);
@@ -28,7 +29,7 @@ public sealed class TerminalSession
         // Not in the table of sessions: messages for the user already appear on the desktop.
         _session = new ShellSession(runtime.System.Users, userName);
         _terminal = new ShellTerminal(
-            new ScreenWriter(screen, ConsoleColor.Gray), new ScreenWriter(screen, ConsoleColor.Red), new ScreenPrompt(screen, runtime.Keyboard))
+            new ScreenWriter(screen, ConsoleColor.Gray), new ScreenWriter(screen, ConsoleColor.Red), new ScreenPrompt(screen, isRemote ? null : runtime.Keyboard))
         {
             Screen = screen,
             IsInterrupted = screen.TakeInterrupt,

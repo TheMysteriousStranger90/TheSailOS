@@ -12,7 +12,7 @@ public class DiskStore(string rootDirectory)
     private const int CopyBufferSize = 64 * 1024;
 
     /// <summary>To reach a place in a file FAT looks at everything before it, so there are few pieces.</summary>
-    private const int HashBufferSize = 512 * 1024;
+    private const int PieceSize = 512 * 1024;
     private static readonly SailPath s_journalPath = SailPath.Parse("/System/journal.tmp");
 
     /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
@@ -148,30 +148,52 @@ public class DiskStore(string rootDirectory)
     internal string? ComputeSha256(SailPath path, Func<bool> isCancelled)
     {
         var digest = new Sha256Digest();
-        byte[] buffer = new byte[HashBufferSize];
-        for (long position = 0; ;)
+        bool isWanted = true;
+        ReadInPieces(path, 0, piece =>
         {
-            if (isCancelled())
+            isWanted = isWanted && !isCancelled();
+            if (isWanted)
             {
-                return null;
+                digest.BlockUpdate(piece);
             }
 
+            return isWanted;
+        });
+        if (!isWanted)
+        {
+            return null;
+        }
+
+        byte[] hash = new byte[digest.GetDigestSize()];
+        digest.DoFinal(hash, 0);
+        return Convert.ToHexString(hash);
+    }
+
+    /// <summary>Reads a file of any size. The disk is free for others between two pieces.</summary>
+    internal void ReadInPieces(SailPath path, long start, Action<ReadOnlySpan<byte>> read) => ReadInPieces(path, start, piece =>
+    {
+        read(piece);
+        return true;
+    });
+
+    private void ReadInPieces(SailPath path, long position, Func<ReadOnlySpan<byte>, bool> read)
+    {
+        byte[] buffer = new byte[PieceSize];
+        while (true)
+        {
             int count;
             lock (SyncRoot)
             {
                 using var stream = new FileStream(Map(path), FileMode.Open, FileAccess.Read);
-                stream.Position = position;
+                stream.Position = Math.Min(position, stream.Length);
                 count = stream.Read(buffer, 0, buffer.Length);
             }
 
-            if (count == 0)
+            if (count == 0 || !read(buffer.AsSpan(0, count)))
             {
-                byte[] hash = new byte[digest.GetDigestSize()];
-                digest.DoFinal(hash, 0);
-                return Convert.ToHexString(hash);
+                return;
             }
 
-            digest.BlockUpdate(buffer, 0, count);
             position += count;
         }
     }

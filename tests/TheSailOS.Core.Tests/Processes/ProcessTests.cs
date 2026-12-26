@@ -57,8 +57,14 @@ public sealed class ProcessTests : IDisposable
         Assert.Equal(ExitCode.Failure, _shell.Execute("service start nothing"));
 
         var later = new TheSailOS.Core.Services.ServiceManager(_shell.System.Store, _shell.Runtime.Processes, _shell.System.Log);
+        foreach (TheSailOS.Core.Services.SystemService service in _shell.Runtime.Services.Services)
+        {
+            later.Register(service);
+        }
+
         Assert.False(later.IsEnabled("NETWORK"));
         Assert.True(later.IsEnabled("scheduler"));
+        Assert.False(later.IsEnabled("telnet"));
         Assert.Equal(ExitCode.Denied, _shell.LogInAs("anna").Execute("service stop scheduler"));
     }
 

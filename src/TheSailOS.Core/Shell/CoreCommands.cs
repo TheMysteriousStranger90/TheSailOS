@@ -32,6 +32,7 @@ public static class CoreCommands
         registry.Register(ClockCommand.Time(clock));
         registry.Register(new SetTimeCommand(system, runtime.Time));
         registry.Register(new DownloadCommand(runtime.Downloads));
+        registry.Register(new RemoteCommand(runtime));
         registry.Register(new DownloadsCommand(runtime.Downloads));
         registry.Register(new LogCommand(system.Log));
         registry.Register(new SettingsCommand(system));

@@ -30,6 +30,50 @@ public sealed partial class SettingsTextSet
 
     public required string NotSaved { get; init; }
 
+    public required string Remote { get; init; }
+
+    public required SettingText RemoteWeb { get; init; }
+
+    public required SettingText RemoteFtp { get; init; }
+
+    public required SettingText RemoteTelnet { get; init; }
+
+    public required SettingText RemoteAddresses { get; init; }
+
+    public required SettingText RemoteLocalOnly { get; init; }
+
+    public required SettingText RemoteFtpEncrypted { get; init; }
+
+    public required SettingText RemoteIdle { get; init; }
+
+    public required SettingText RemotePorts { get; init; }
+
+    public required string PortInvalid { get; init; }
+
+    public required SettingText RemoteFingerprint { get; init; }
+
+    public required string RemoteConnections { get; init; }
+
+    public required SettingText RemoteNobody { get; init; }
+
+    public required SettingText RemoteLogins { get; init; }
+
+    public required string RemoteRefused { get; init; }
+
+    public required string Disconnect { get; init; }
+
+    public required string TelnetWarningTitle { get; init; }
+
+    public required string TelnetWarning { get; init; }
+
+    public required string TurnOnAnyway { get; init; }
+
+    public required string FtpWarningTitle { get; init; }
+
+    public required string FtpWarning { get; init; }
+
+    public required string AllowAnyway { get; init; }
+
     public required string Never { get; init; }
 
     public required string DaysCount { get; init; }

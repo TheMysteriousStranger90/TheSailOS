@@ -30,6 +30,7 @@ public sealed class SailKernel : Sys.Kernel
         // tools/Test-Kernel.ps1 looks for this line.
         SerialLog.WriteLine($"heap check: {HeapCheck.CountUncleanObjects()} unclean objects");
         SerialLog.WriteLine($"heap check: many references {(HeapCheck.KeepsManyReferences() ? "kept" : "lost")}");
+        SerialLog.WriteLine($"heap check: {HeapCheck.CountLostHashCodes(runtime.Processes)} lost hash codes");
 
         SailSystem system = runtime.System;
 

@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using TheSailOS.Core.Processes;
+using TheSailOS.Core.Security;
 
 namespace TheSailOS.Kernel.Hardware;
 
@@ -60,6 +62,50 @@ internal static class HeapCheck
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Lets two threads take memory in turns, so that their pieces lie next to each other. When a thread gives back the
+    /// end of its piece, Cosmos 3.0.105 also clears the header of the first object in the next one. An object without its
+    /// hash code cannot be found in a dictionary any more, and one without its lock lets two threads in.
+    /// </summary>
+    /// <returns>How many objects have another hash code than before.</returns>
+    public static int CountLostHashCodes(ProcessTable processes)
+    {
+        Task<int>[] halves = [CreateObjects(processes), CreateObjects(processes)];
+        Task.WaitAll(halves);
+        return halves.Sum(static half => half.Result);
+    }
+
+    private static Task<int> CreateObjects(ProcessTable processes)
+    {
+        // A piece has 8192 bytes. With 56 for each object 16 are left over, too few to be used again.
+        const int Pieces = 60;
+        const int ObjectsInPiece = 8192 / 56;
+        var result = new TaskCompletionSource<int>();
+        processes.Start("heap-check", Identity.SystemName, ProcessKind.Service, _ =>
+        {
+            object[] objects = new object[Pieces * ObjectsInPiece];
+            int[] codes = new int[objects.Length];
+            for (int i = 0; i < objects.Length; i++)
+            {
+                objects[i] = new byte[32];
+                codes[i] = RuntimeHelpers.GetHashCode(objects[i]);
+                if (i % ObjectsInPiece == ObjectsInPiece / 2)
+                {
+                    Thread.Sleep(1);
+                }
+            }
+
+            int lost = 0;
+            for (int i = 0; i < objects.Length; i++)
+            {
+                lost += RuntimeHelpers.GetHashCode(objects[i]) == codes[i] ? 0 : 1;
+            }
+
+            result.SetResult(lost);
+        });
+        return result.Task;
     }
 
     /// <summary>The four bytes before an object, where .NET keeps its lock and its hash code.</summary>

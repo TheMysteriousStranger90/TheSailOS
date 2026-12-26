@@ -91,6 +91,22 @@ public sealed class RootViewModelTests : IDisposable
         Assert.Equal("restart", _test.PowerCall);
     }
 
+    [Fact]
+    public void Refresh_FirstUserCreatedOnAnotherConsole_AsksForThePassword()
+    {
+        using var test = new TestDesktop(withUsers: false);
+        var root = new RootViewModel(test.Context);
+        Assert.Equal(SignInStage.FirstUser, root.SignIn!.Stage);
+        root.SignIn.Repeated = "half of a pass";
+
+        test.Volume.System.Users.CreateFirstAdministrator("root", TemporarySystem.AdminPassword);
+        root.Refresh();
+
+        Assert.Equal(SignInStage.Password, root.SignIn.Stage);
+        Assert.False(root.SignIn.HasRepeated);
+        Assert.Equal("", root.SignIn.Repeated);
+    }
+
     public void Dispose() => _test.Dispose();
 
     private RootViewModel SignIn(string name, string password)

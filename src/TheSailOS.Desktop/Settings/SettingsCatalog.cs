@@ -21,6 +21,7 @@ public static class SettingsCatalog
         new("timemachine", "History", static texts => texts.TimeMachine, IsPersonal: false, static owner => new TimeMachineSection(owner)),
         new("clock", "Clock", static texts => texts.Clock, IsPersonal: false, static owner => new ClockSection(owner)),
         new("network", "Network", static texts => texts.Network, IsPersonal: false, static owner => new NetworkSection(owner)),
+        new("remote", "Remote", static texts => texts.Remote, IsPersonal: false, static owner => new RemoteSection(owner)),
         new("users", "User", static texts => texts.Users, IsPersonal: false, static owner => new UsersSection(owner)),
         new("security", "Shield", static texts => texts.Security, IsPersonal: false, static owner => new SecuritySection(owner)),
         new("disks", "Disk", static texts => texts.Disks, IsPersonal: false, static owner => new DisksSection(owner)),

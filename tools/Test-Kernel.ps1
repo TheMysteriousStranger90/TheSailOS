@@ -22,6 +22,8 @@
    10. In a ninth one, whose clock is years behind, it asks a time server, downloads a file that breaks off, refuses
        a wrong certificate, uses two network cards and IPv6, and opens pages in the browser. With the internet it
        also loads two real pages; without it, it says that this was skipped.
+   11. In a tenth one, installed on a disk image, it lets programs of Windows in: curl with encrypted FTP, a browser with
+       HTTPS and a Telnet client. It also tries wrong passwords and ends a connection from the desktop.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -31,7 +33,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -82,6 +84,8 @@ function Test-Boot {
         if ($check.Groups[1].Value -ne '0') { throw "The repair of the collector does not work: '$($check.Value)'. See src/TheSailOS.Kernel.Plugs" }
         'PASS  the memory of dead objects is given out clean'
         $text = Get-Content $log -Raw
+        if ($text -notmatch 'heap check: 0 lost hash codes') { throw 'Objects in use lose their hash code or their lock. See src/TheSailOS.Kernel.Plugs' }
+        'PASS  objects keep their hash code and their lock'
         if ($text -notmatch 'heap check: many references kept') { throw 'The collector loses references of a large method. See src/TheSailOS.Kernel.Plugs' }
         'PASS  the collector sees all references of a large method'
     }
@@ -1315,6 +1319,158 @@ function Test-Web {
     }
 }
 
+# Talks to the Telnet server like a program for it: sends lines and waits for texts, without colours and movements.
+function Connect-Telnet([int] $Port) {
+    $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $Port)
+    @{ Client = $client; Stream = $client.GetStream(); Seen = ''; Place = 0 }
+}
+
+function Read-Telnet($Telnet, [string] $Text) {
+    $buffer = [byte[]]::new(8192); $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        while ($Telnet.Client.Available -gt 0) {
+            $count = $Telnet.Stream.Read($buffer, 0, $buffer.Length)
+            $Telnet.Seen += [Text.Encoding]::UTF8.GetString($buffer, 0, $count) -replace "`e\[[0-9;?]*[A-Za-z]", ''
+        }
+        $place = $Telnet.Seen.IndexOf($Text, $Telnet.Place)
+        if ($place -ge 0) { $Telnet.Place = $place + $Text.Length; return }
+        if ($clock.Elapsed.TotalSeconds -gt 30) { throw "Telnet: '$Text' did not come, but '$($Telnet.Seen.Substring($Telnet.Place))'" }
+        Start-Sleep -Milliseconds 20
+    }
+}
+
+function Send-Telnet($Telnet, [string] $Line) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes("$Line`r`n"); $Telnet.Stream.Write($bytes, 0, $bytes.Length)
+}
+
+function Test-Remote {
+    # This password exists only on the disk image made here.
+    $admin = 'harbour master 1'
+    $disk = Join-Path $artifacts 'remote.img'
+    Remove-Item $disk -ErrorAction SilentlyContinue
+    & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 80M
+    if ($LASTEXITCODE) { throw 'qemu-img could not create the disk image' }
+    $machine = Start-Machine 'remote-1-live' $disk
+    try {
+        Invoke-Line $machine 'setupdisk sata0', 'sata0' 0 'setupdisk sata0'
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    # The ports for files must have the same numbers here, because the server tells them to the client.
+    $web, $ftp, $telnet = (Get-FreePort), (Get-FreePort), (Get-FreePort)
+    $forward = "hostfwd=tcp:127.0.0.1:${web}-:443,hostfwd=tcp:127.0.0.1:${ftp}-:21,hostfwd=tcp:127.0.0.1:${telnet}-:23"
+    50000..50009 | ForEach-Object { $forward += ",hostfwd=tcp:127.0.0.1:${_}-:$_" }
+    $machine = Start-Machine 'remote-2' $disk -Devices @('-nic', "user,model=e1000e,$forward")
+    $work = Join-Path $artifacts 'remote'; New-Item $work -ItemType Directory -Force | Out-Null
+    try {
+        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        Invoke-Line $machine 'netconfig dhcp' 0
+        Invoke-Line $machine "remote | grep -c ' off`$' | grep 3" 0 'everything is off on a new system'
+        $closed = [Net.Sockets.TcpClient]::new()
+        # QEMU takes the connection itself, but nobody behind it says anything.
+        [void] $closed.ConnectAsync('127.0.0.1', $telnet).Wait(1500); Start-Sleep -Seconds 2
+        if ($closed.Connected -and $closed.Available) { throw 'Telnet answers although it is off' }
+        $closed.Dispose()
+        Invoke-Line $machine 'remote on web; remote on ftp; remote on telnet; sleep 2; remote' 0 'an administrator turns it on'
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'remote-console.png')
+
+        # Encrypted FTP with the curl of Windows: there and back again, a list, and the time machine.
+        $file = Join-Path $work 'boat.bin'; $back = Join-Path $work 'back.bin'
+        $bytes = [byte[]]::new(2MB); [Random]::new(9).NextBytes($bytes); [IO.File]::WriteAllBytes($file, $bytes)
+        $curl = @('-s', '-S', '-k', '--ssl-reqd', '--connect-timeout', '20', '--max-time', '90', '--user', "captain:$admin")
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        curl.exe @curl -T $file "ftp://127.0.0.1:$ftp/boat.bin"; if ($LASTEXITCODE) { throw "curl could not send the file: $LASTEXITCODE" }
+        $sent = $clock.Elapsed.TotalSeconds; $clock.Restart()
+        curl.exe @curl -o $back "ftp://127.0.0.1:$ftp/boat.bin"; if ($LASTEXITCODE) { throw "curl could not get the file: $LASTEXITCODE" }
+        '      2 MiB encrypted: {0:N1} s there, {1:N1} s back' -f $sent, $clock.Elapsed.TotalSeconds
+        if ((Get-FileHash $file).Hash -ne (Get-FileHash $back).Hash) { throw 'The file has changed on its way' }
+        Invoke-Line $machine "checksum boat.bin | grep -i ^$((Get-FileHash $file).Hash)" 0 'a file goes there and back with FTPS'
+        [IO.File]::WriteAllText($file, 'short'); curl.exe @curl -T $file "ftp://127.0.0.1:$ftp/boat.bin"; if ($LASTEXITCODE) { throw "curl could not replace the file: $LASTEXITCODE" }
+        Invoke-Line $machine "grep short boat.bin && undo && checksum boat.bin | grep -i ^$((Get-FileHash $back).Hash)" 0 'undo brings back what FTP has replaced'
+        # A small file comes together with the end of the handshake and the goodbye.
+        1..10 | ForEach-Object { curl.exe @curl -T $file "ftp://127.0.0.1:$ftp/tiny$_"; if ($LASTEXITCODE) { throw "curl could not send the small file ${_}: $LASTEXITCODE" } }
+        Invoke-Line $machine 'cat tiny* | wc -c | grep 50' 0 'ten small files arrive'
+        $list = curl.exe @curl "ftp://127.0.0.1:$ftp/"; if ("$list" -notmatch 'captain .* 2097152 .* boat\.bin') { throw "The list is '$list'" }
+        curl.exe -s --connect-timeout 20 --max-time 30 --user "captain:$admin" "ftp://127.0.0.1:$ftp/" | Out-Null
+        if ($LASTEXITCODE -ne 67) { throw "FTP without encryption gave $LASTEXITCODE, expected 67 (login denied)" }
+        'PASS  FTP lists files, and refuses a login without encryption'
+
+        # The status page, as a browser gets it.
+        $clock.Restart()
+        $page = Invoke-WebRequest "https://127.0.0.1:$web/" -SkipCertificateCheck -SessionVariable browser -TimeoutSec 60
+        if ($page.Content -notmatch 'name="password"' -or $page.Content -match 'scheduler') { throw 'The page says something before the login' }
+        $page = Invoke-WebRequest "https://127.0.0.1:$web/login" -SkipCertificateCheck -WebSession $browser -Method Post -Body @{ name = 'captain'; password = $admin } -Headers @{ 'Accept-Language' = 'it' } -TimeoutSec 60
+        if ($page.Content -notmatch '<h2>Servizi</h2>' -or $page.Content -notmatch 'scheduler') { throw 'The status page does not show the services' }
+        [IO.File]::WriteAllText((Join-Path $work 'status.html'), $page.Content)
+        '      {0:N1} s for the login and the page' -f $clock.Elapsed.TotalSeconds
+        'PASS  the status page opens after a login only'
+        Invoke-Line $machine 'remote | grep "captain *Web *10.0.2.2"' 0 'the system knows who is in'
+        # Curl was logged in fourteen times before.
+        Invoke-Line $machine 'remote end 15' 0 'an administrator ends the connection'
+        $status = (Invoke-WebRequest "https://127.0.0.1:$web/status" -SkipCertificateCheck -WebSession $browser -SkipHttpErrorCheck -TimeoutSec 60).StatusCode
+        if ($status -ne 401) { throw "The page still answers with $status" }
+        $clock.Restart()
+        1..40 | ForEach-Object { curl.exe -s -k --max-time 20 -o NUL "https://127.0.0.1:$web/"; if ($LASTEXITCODE) { throw "Connection $_ failed: $LASTEXITCODE" } }
+        '      40 connections in {0:N1} s' -f $clock.Elapsed.TotalSeconds
+        # The connection of Invoke-WebRequest stays open for 15 seconds.
+        Invoke-Line $machine 'sleep 16; ps | grep -c " web " | grep "^1$"' 0 'forty connections leave no process behind'
+
+        # The shell of another machine.
+        $shell = Connect-Telnet $telnet
+        Read-Telnet $shell 'User:'; Send-Telnet $shell 'captain'; Read-Telnet $shell 'Password:'; Send-Telnet $shell $admin; Read-Telnet $shell '~>'
+        if ($shell.Seen.Contains($admin)) { throw 'The password was sent back' }
+        Send-Telnet $shell 'echo from windows > heard; seq 3 | tr "\n" "+"'; Read-Telnet $shell '1+2+3+'
+        Send-Telnet $shell 'echo $((40 + 2)) $(whoami)'; Read-Telnet $shell '42captain'
+        Invoke-Line $machine 'grep windows heard' 0 'a Telnet client works in the shell'
+
+        # Seen on the desktop, and ended there.
+        Show-Console $machine 1
+        Start-Sleep -Milliseconds 500
+        Send-Text $machine.Qmp "captain`t$admin`n"
+        Wait-Line $machine 'desktop started in' 'the desktop'
+        Start-Sleep -Milliseconds 2500
+        $machine.X = 640; $machine.Y = 400
+        Send-Click $machine 898 38
+        Wait-Line $machine 'desktop panel=remote' 'the panel with the connections'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'remote-panel.png')
+        Send-Click $machine 1176 172
+        Wait-Line $machine 'desktop remote connection ended' 'the end of the connection'
+        $clock.Restart()
+        while (-not ($shell.Client.Client.Poll(0, 'SelectRead') -and $shell.Client.Available -eq 0)) {
+            if ($shell.Client.Available) { [void] $shell.Stream.Read([byte[]]::new(8192), 0, 8192) }
+            if ($clock.Elapsed.TotalSeconds -gt 20) { throw 'The Telnet client is still connected' }
+            Start-Sleep -Milliseconds 50
+        }
+        $shell.Client.Dispose()
+        'PASS  the desktop shows the connection and ends it'
+
+        # Three wrong passwords keep the address out, but not the user at the machine.
+        $guess = Connect-Telnet $telnet
+        1..3 | ForEach-Object { Read-Telnet $guess 'User:'; Send-Telnet $guess 'captain'; Read-Telnet $guess 'Password:'; Send-Telnet $guess "guess $_"; Read-Telnet $guess 'refused' }
+        $guess.Client.Dispose()
+        curl.exe @curl "ftp://127.0.0.1:$ftp/" 2>$null | Out-Null
+        if (-not $LASTEXITCODE) { throw 'The right password still works from the blocked address' }
+        Show-Console $machine 2
+        Invoke-Line $machine 'log 40 | grep "is blocked for 5 min"' 0 'three wrong passwords block the address, not the account'
+        Invoke-Line $machine 'remote off web; remote off ftp; remote off telnet; remote | grep -c " off$" | grep 3' 0 'and everything is off again'
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $machine.Qmp (Join-Path $artifacts 'remote-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Remove-Item $disk -ErrorAction SilentlyContinue
+    }
+    if (Select-String -Path (Join-Path $artifacts 'remote-2.log') -SimpleMatch $admin -Quiet) { throw 'A password reached the serial log' }
+    'PASS  no password reached the serial log'
+}
+
 function Test-Programs {
     $sound = Join-Path $artifacts 'programs.wav'
     Remove-Item $sound -ErrorAction SilentlyContinue
@@ -1595,6 +1751,8 @@ else {
     $jobs += Start-Part 'Programs'
     $jobs[3].Process.WaitForExit()
     $jobs += Start-Part 'Web'
+    $jobs[2].Process.WaitForExit()
+    $jobs += Start-Part 'Remote'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

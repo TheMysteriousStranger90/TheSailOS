@@ -5,7 +5,7 @@ using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Services;
 
-/// <summary>Starts and stops the services. Which ones do not start by themselves is kept in <c>/System/services.db</c>.</summary>
+/// <summary>Starts and stops the services. Which ones start in another way than by default is kept in <c>/System/services.db</c>.</summary>
 public sealed class ServiceManager
 {
     private static readonly TimeSpan s_stopTimeout = TimeSpan.FromSeconds(10);
@@ -16,7 +16,9 @@ public sealed class ServiceManager
     private readonly RecordFile _file;
     private readonly SortedDictionary<string, SystemService> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SailProcess> _running = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _disabled = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Those that do not start by themselves although they would, or do although they would not.</summary>
+    private readonly HashSet<string> _changed = new(StringComparer.OrdinalIgnoreCase);
 
     public ServiceManager(DiskStore store, ProcessTable processes, EventLog log)
     {
@@ -25,7 +27,7 @@ public sealed class ServiceManager
         _file = new RecordFile(store, SailPath.Parse("/System/services.db"), "services 1");
         foreach (string[] fields in _file.Load() ?? [])
         {
-            _disabled.Add(fields[0]);
+            _changed.Add(fields[0]);
         }
     }
 
@@ -41,7 +43,7 @@ public sealed class ServiceManager
 
     public void StartAll()
     {
-        foreach (SystemService service in _services.Values.Where(service => !_disabled.Contains(service.Name)))
+        foreach (SystemService service in _services.Values.Where(service => IsEnabled(service.Name)))
         {
             Start(service.Name);
         }
@@ -59,7 +61,7 @@ public sealed class ServiceManager
     {
         lock (_lock)
         {
-            return !_disabled.Contains(name);
+            return Get(name).StartsByDefault != _changed.Contains(name);
         }
     }
 
@@ -122,10 +124,10 @@ public sealed class ServiceManager
         SystemService service = Get(name);
         lock (_lock)
         {
-            bool isChanged = isEnabled ? _disabled.Remove(service.Name) : _disabled.Add(service.Name);
+            bool isChanged = isEnabled == service.StartsByDefault ? _changed.Remove(service.Name) : _changed.Add(service.Name);
             if (isChanged)
             {
-                _file.Save(_disabled.Order(StringComparer.OrdinalIgnoreCase).Select(disabled => new[] { disabled }));
+                _file.Save(_changed.Order(StringComparer.OrdinalIgnoreCase).Select(changed => new[] { changed }));
             }
         }
     }

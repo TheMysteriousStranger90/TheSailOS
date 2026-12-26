@@ -9,6 +9,9 @@ public abstract class SystemService
 
     public abstract string Description { get; }
 
+    /// <summary>Whether it runs on a system where nobody has decided about it.</summary>
+    public virtual bool StartsByDefault => true;
+
     /// <summary>Works until <paramref name="process"/> is asked to stop. It may be started again later.</summary>
     public abstract void Run(SailProcess process);
 }

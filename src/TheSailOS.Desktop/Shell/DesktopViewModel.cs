@@ -17,6 +17,7 @@ using TheSailOS.Desktop.Apps.Files;
 using TheSailOS.Desktop.Apps.Player;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Panels;
+using TheSailOS.Desktop.Settings.Sections;
 using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Windows;
 
@@ -122,6 +123,13 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string KeyboardCode { get; private set; } = "";
 
+    /// <summary>How many are logged in from other machines, as far as the user may know.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRemote))]
+    public partial int RemoteCount { get; private set; }
+
+    public bool HasRemote => RemoteCount > 0;
+
     /// <summary>The number on the bell, or nothing.</summary>
     public string? UnreadText => Notifications.UnreadCount switch
     {
@@ -174,6 +182,8 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             CultureInfo.InvariantCulture);
         Date = Preferences.ShowsDate ? _context.Texts.FormatDate(now) : "";
         KeyboardCode = _context.Runtime.Keyboard.Current.Code.ToUpperInvariant();
+
+        RemoteCount = RemoteSection.GetConnections(this).Count;
 
         while (Session.Messages.TryDequeue(out string? message))
         {
@@ -425,6 +435,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             Panel = id switch
             {
                 "network" => new NetworkPanelViewModel(_context, _root),
+                "remote" => new RemotePanelViewModel(_context, this),
                 "sound" => new SoundPanelViewModel(_context),
                 "language" => new LanguagePanelViewModel(_context, this),
                 "appearance" => new AppearancePanelViewModel(_context, this),

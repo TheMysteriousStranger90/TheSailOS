@@ -85,9 +85,18 @@ public sealed partial class SignInViewModel : ObservableObject
         _ => _context.Texts.SignIn,
     };
 
-    /// <summary>Called from time to time: the layout can be switched with Alt+Shift.</summary>
+    /// <summary>Called from time to time: the layout can be switched with Alt+Shift, and other consoles work too.</summary>
     public void Refresh()
     {
+        if (Stage == SignInStage.FirstUser && !IsBusy && !_context.SignIn.NeedsFirstUser)
+        {
+            // Somebody was faster on another console.
+            Stage = SignInStage.Password;
+            Password = "";
+            Repeated = "";
+            Message = null;
+        }
+
         KeyboardLayoutDefinition layout = _context.Runtime.Keyboard.Current;
         KeyboardWarning = layout == KeyboardLayouts.English ? null : $"{_context.Texts.KeyboardLayout}: {layout.Code.ToUpperInvariant()}";
     }

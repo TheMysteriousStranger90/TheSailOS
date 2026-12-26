@@ -8,10 +8,12 @@ using TheSailOS.AvaloniaBackend;
 using TheSailOS.AvaloniaBackend.Drawing;
 using TheSailOS.AvaloniaBackend.Imaging;
 using TheSailOS.AvaloniaBackend.Platform;
+using TheSailOS.Core;
 using TheSailOS.Core.Applications.Drawing;
 using TheSailOS.Core.Applications.Sheets;
 using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
+using TheSailOS.Core.Network.Remote;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
@@ -38,6 +40,7 @@ using TheSailOS.Desktop.Apps.Terminal;
 using TheSailOS.Desktop.Apps.TimeTravel;
 using TheSailOS.Desktop.Controls;
 using TheSailOS.Desktop.Settings;
+using TheSailOS.Desktop.Settings.Rows;
 using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Desktop.Tests.Screens;
@@ -86,6 +89,7 @@ public sealed class ScreenTests : IDisposable
         UsePlanners();
         UsePlayer();
         UseBrowser();
+        LetOthersIn();
         PlayGames();
         UseGallery();
         AskAnAdministrator();
@@ -1050,6 +1054,74 @@ public sealed class ScreenTests : IDisposable
         Save("downloads-done");
         Press(Key.Q, KeyModifiers.Alt);
         Assert.Empty(Desktop.Windows);
+    }
+
+    private void LetOthersIn()
+    {
+        // The usual ports may be in use on this machine.
+        SystemRuntime runtime = _test.Context.Runtime;
+        runtime.System.Settings.Set("remote.web-port", GetFreePort());
+        runtime.System.Settings.Set("remote.telnet-port", GetFreePort());
+        runtime.NetworkControl.RequestAddress();
+        OpenFromMenu("settings");
+        Settings.Show("remote");
+        Run();
+        Save("remote-off");
+        Click("UnlockButton");
+        Root.Dialog!.Name = "root";
+        Click("PasswordBox");
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Settings.IsUnlocked);
+        RemoteServer web = runtime.RemoteServers.Single(static server => server.Protocol == RemoteProtocol.Web);
+        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = true;
+        WaitUntil(() => web.Port > 0);
+
+        // Telnet asks whether one really wants it, and does nothing after a no.
+        ((ToggleRow)Settings.Selected.Rows[2]).IsOn = true;
+        WaitUntil(() => Root.Dialog is not null);
+        Save("remote-telnet-warning");
+        Press(Key.Escape);
+        WaitUntil(() => Root.Dialog is null);
+        Assert.False(runtime.Services.IsRunning("telnet"));
+
+        using var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (_, certificate, _, _) => runtime.Certificate.Fingerprint!.Replace(":", "", StringComparison.Ordinal)
+                == certificate?.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256),
+        };
+        using var browser = new HttpClient(handler) { BaseAddress = new Uri($"https://127.0.0.1:{web.Port}") };
+        Task<HttpResponseMessage> login = Task.Run(() => browser.PostAsync(
+            "/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["name"] = "anna", ["password"] = TemporarySystem.AnnaPassword })));
+        WaitUntil(() => login.IsCompleted && Desktop.HasRemote);
+        WaitUntil(() => Settings.Selected.Rows.OfType<ButtonRow>().Any());
+        Save("remote-connected");
+        AssertScreenIsUpToDate();
+        Host.Input.MovePointer(720, 500);
+        for (int i = 0; i < 12; i++)
+        {
+            Host.Input.Scroll(-5);
+        }
+
+        Run();
+        Save("remote-connected-below");
+
+        Click("RemoteButton");
+        Save("remote-panel");
+        Click($"panel-disconnect-{runtime.Remote.Connections[0].Id}");
+        WaitUntil(() => !Desktop.HasRemote && runtime.Remote.Connections.Count == 0);
+        Press(Key.Escape);
+        ((ToggleRow)Settings.Selected.Rows[0]).IsOn = false;
+        WaitUntil(() => !runtime.Services.IsRunning("web"));
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private static int GetFreePort()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private void PlayGames()

@@ -269,6 +269,54 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         }
     }
 
+    /// <summary>
+    /// Puts a file that a part of the system has made in <c>/System</c> in the place of one of a user, or gives it to
+    /// them if there is none. What was there before keeps its owner and its permissions, and has a version in the history.
+    /// </summary>
+    /// <param name="identity">Who wants it.</param>
+    /// <param name="source">Where it is. The caller answers for it: this path is not checked.</param>
+    /// <param name="target">A file, whether it exists or not.</param>
+    internal void Replace(Identity identity, SailPath source, SailPath target)
+    {
+        lock (store.SyncRoot)
+        {
+            (SailPath file, bool exists) = Resolve(identity, target);
+            if (!exists)
+            {
+                Adopt(identity, source, target);
+                return;
+            }
+
+            RequireFile(file);
+            Require(identity, file, Access.Write);
+            Ownership ownership = catalog.Get(file, isDirectory: false);
+            InOneStep(identity, () =>
+            {
+                Delete(identity, file);
+                Adopt(identity, source, file);
+                catalog.Set(file, ownership, isDirectory: false);
+            });
+        }
+    }
+
+    /// <summary>Reads a file of any size piece by piece. The disk is free for others between two pieces.</summary>
+    /// <param name="identity">The caller.</param>
+    /// <param name="path">The file.</param>
+    /// <param name="start">The first byte wanted.</param>
+    /// <param name="read">Gets the pieces, without the disk being locked.</param>
+    internal void ReadInPieces(Identity identity, SailPath path, long start, Action<ReadOnlySpan<byte>> read)
+    {
+        SailPath file;
+        lock (store.SyncRoot)
+        {
+            file = ResolveExisting(identity, path);
+            RequireFile(file);
+            Require(identity, file, Access.Read);
+        }
+
+        store.ReadInPieces(file, start, read);
+    }
+
     /// <summary>Changes permissions, owner or group. Owners may change permissions; the rest needs an administrator.</summary>
     public FileEntry SetOwnership(
         Identity identity, SailPath path, PermissionSet? permissions = null, string? owner = null, string? group = null)

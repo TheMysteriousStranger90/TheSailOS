@@ -7,7 +7,9 @@ using TheSailOS.Core.Users;
 namespace TheSailOS.Core.Consoles;
 
 /// <summary>Asks questions on a screen. Ctrl+C cancels the command that asked.</summary>
-public sealed class ScreenPrompt(ILineScreen screen, KeyboardService keyboard) : IUserPrompt
+/// <param name="screen">Where it asks.</param>
+/// <param name="keyboard">The keyboard of this machine, or <see langword="null"/> if somebody types on another one.</param>
+public sealed class ScreenPrompt(ILineScreen screen, KeyboardService? keyboard) : IUserPrompt
 {
     private readonly LineEditor _editor = new(screen);
 
@@ -17,7 +19,7 @@ public sealed class ScreenPrompt(ILineScreen screen, KeyboardService keyboard) :
     public string ReadSecret(string label)
     {
         // Nobody sees what they type, so they have to know that it is not in English letters.
-        WriteLabel(keyboard.Current == KeyboardLayouts.English ? label : $"[{keyboard.Current.Code}] {label}");
+        WriteLabel(keyboard is null || keyboard.Current == KeyboardLayouts.English ? label : $"[{keyboard.Current.Code}] {label}");
         var secret = new StringBuilder();
         while (true)
         {

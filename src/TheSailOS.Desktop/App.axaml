@@ -48,6 +48,7 @@
     <DataTemplate x:DataType="s:SettingsViewModel"><s:SettingsView /></DataTemplate>
     <DataTemplate x:DataType="a:GalleryViewModel"><a:GalleryView /></DataTemplate>
     <DataTemplate x:DataType="p:NetworkPanelViewModel"><p:NetworkPanel /></DataTemplate>
+    <DataTemplate x:DataType="p:RemotePanelViewModel"><p:RemotePanel /></DataTemplate>
     <DataTemplate x:DataType="p:SoundPanelViewModel"><p:SoundPanel /></DataTemplate>
     <DataTemplate x:DataType="p:LanguagePanelViewModel"><p:LanguagePanel /></DataTemplate>
     <DataTemplate x:DataType="p:AppearancePanelViewModel"><p:AppearancePanel /></DataTemplate>

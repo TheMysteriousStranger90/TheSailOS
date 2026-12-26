@@ -21,6 +21,16 @@
     <!-- Time and date, and the buttons in the corner. -->
     <DockPanel VerticalAlignment="Top" Margin="32,16,24,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+        <!-- Only there while somebody is logged in from another machine. -->
+        <Button x:Name="RemoteButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Settings.RemoteConnections}" Command="{Binding TogglePanelCommand}" CommandParameter="remote"
+                IsVisible="{Binding HasRemote}">
+          <Panel Width="44" Height="44">
+            <c:IconView Icon="Remote" />
+            <Border Background="{DynamicResource Sail.Highlight}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0">
+              <TextBlock Text="{Binding RemoteCount}" FontSize="11" Foreground="{DynamicResource Sail.Surface}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Panel>
+        </Button>
         <Button x:Name="NetworkButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Network}" Command="{Binding TogglePanelCommand}" CommandParameter="network">
           <c:IconView Icon="Network" />
         </Button>

@@ -2,6 +2,7 @@ using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network;
+using TheSailOS.Core.Network.Remote;
 using TheSailOS.Core.Network.Web;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
@@ -65,6 +66,10 @@ public sealed class SystemRuntime
         Bookmarks = new BookmarkList(system.Files);
         Visits = new VisitList(system.Files, clock);
 
+        Certificate = new ServerCertificate(system.Store, clock);
+        Remote = new RemoteAccess(system, Sessions, network);
+        RemoteServers = [new TelnetServer(this), new FtpServer(this), new StatusServer(this)];
+
         Services = new ServiceManager(system.Store, Processes, system.Log);
         Services.Register(_scheduler);
         Services.Register(Network);
@@ -73,6 +78,11 @@ public sealed class SystemRuntime
         Services.Register(Memory);
         Services.Register(new HistoryService(system, disks));
         Services.Register(new ReminderService(system, Sessions, Alarms, Calendar, Sound));
+        foreach (RemoteServer server in RemoteServers)
+        {
+            Services.Register(server);
+        }
+
         CoreCommands.Register(this);
     }
 
@@ -127,6 +137,14 @@ public sealed class SystemRuntime
 
     public CommandInterpreter Interpreter { get; }
 
+    /// <summary>What this machine shows to browsers and FTP programs.</summary>
+    public ServerCertificate Certificate { get; }
+
+    /// <summary>Who gets in from other machines.</summary>
+    public RemoteAccess Remote { get; }
+
+    public IReadOnlyList<RemoteServer> RemoteServers { get; }
+
     public bool IsNetworkOn => Services.IsRunning(Network.Name);
 
     /// <summary>Connects the machine until the next start, or takes it from the network.</summary>
@@ -140,6 +158,27 @@ public sealed class SystemRuntime
         {
             Services.Stop(Network.Name);
             NetworkControl.Disable();
+        }
+    }
+
+    /// <summary>Opens or closes a way in from other machines, now and for the next starts.</summary>
+    public void SwitchServer(RemoteServer server, bool isOn)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        Services.SetEnabled(server.Name, isOn);
+        if (isOn == Services.IsRunning(server.Name))
+        {
+            return;
+        }
+
+        if (isOn)
+        {
+            Services.Start(server.Name);
+        }
+        else
+        {
+            Services.Stop(server.Name);
         }
     }
 
