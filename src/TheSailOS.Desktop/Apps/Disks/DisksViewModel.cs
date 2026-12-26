@@ -106,6 +106,31 @@ public sealed partial class DisksViewModel : ObservableObject
         }
     }
 
+    /// <summary>Erases a stick after its name was typed. It belongs to whoever sits here, so no administrator is asked.</summary>
+    internal async Task FormatAsync(string name, MediaFormat format)
+    {
+        AppTextSet texts = L.Current.Apps;
+        if (await _desktop.Root.AskTextAsync(texts.StickName, texts.StickNameHint, "", texts.NextStep, mayBeEmpty: true) is not { } label
+            || await _desktop.Root.AskTextAsync(
+                TextSet.Format(texts.FormatStick, name), TextSet.Format(texts.FormatStickHint, name), "", texts.Erase, required: name) != name)
+        {
+            return;
+        }
+
+        bool isDone = false;
+        await RunAsync(() =>
+        {
+            Runtime.Volumes.Format(_desktop.Session.Identity, name, format, label);
+            return () => isDone = true;
+        });
+        if (isDone)
+        {
+            _desktop.Context.Host.Log("disks formatted a stick");
+            await LoadAsync();
+            Message = TextSet.Format(texts.StickReady, name);
+        }
+    }
+
     private bool IsIdle() => !IsBusy;
 
     private UsageViewModel[] Measure(Identity identity)

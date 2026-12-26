@@ -430,9 +430,82 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             case FileKind.Sound:
                 Play(entry.Path);
                 break;
+            case FileKind.Archive:
+                _ = UnpackAsync(entry.Path);
+                break;
             default:
                 OpenWith("editor", entry.Path);
                 break;
+        }
+    }
+
+    /// <summary>Shows what is in an archive and unpacks it beside it, or into the home directory if that is not allowed.</summary>
+    public async Task UnpackAsync(SailPath archive)
+    {
+        const int ShownNames = 8;
+
+        ArgumentNullException.ThrowIfNull(archive);
+        AppTextSet texts = _context.Texts.Apps;
+        Core.SailSystem system = _context.Runtime.System;
+        try
+        {
+            (int count, string names) = await _context.RunAsync("archive", () =>
+            {
+                var shown = new List<string>();
+                int files = 0;
+                ArchiveReader.Read(system.Files.OpenReader(Session.Identity, archive), (entry, _) =>
+                {
+                    files += entry.IsDirectory ? 0 : 1;
+                    if (!entry.IsDirectory && shown.Count < ShownNames)
+                    {
+                        shown.Add(entry.Names[^1]);
+                    }
+                }, RequireSession);
+                return (files, string.Join(", ", shown) + (files > shown.Count ? "…" : ""));
+            });
+            if (!await _root.AskAsync(TextSet.Format(texts.UnpackQuestion, archive.Name), TextSet.Format(texts.ArchiveContents, count, names), texts.Unpack))
+            {
+                return;
+            }
+
+            (SailPath target, int skipped) = await _context.RunAsync("archive", () =>
+                system.Transfers.Unpack(Session.Identity, archive, FindPlace(archive.Parent), _ => RequireSession()));
+            _context.Host.Log("desktop unpacked an archive");
+            if (skipped > 0)
+            {
+                Notifications.Add(TextSet.Format(texts.LinksLeftOut, skipped, archive.Name));
+            }
+
+            OpenWith("files", system.Files.GetEntry(Session.Identity, target).IsDirectory ? target : target.Parent);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user has cancelled it, and nothing of it is left.
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notifications.Add(exception.Message, isImportant: true);
+        }
+
+        SailPath FindPlace(SailPath beside)
+        {
+            try
+            {
+                system.Files.RequireWritable(Session.Identity, beside.Combine(ArchiveReader.GetTitle(archive.Name)));
+                return beside;
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            {
+                return Session.Account.HomeDirectory;
+            }
+        }
+
+        void RequireSession()
+        {
+            if (!Session.IsActive)
+            {
+                throw new OperationCanceledException();
+            }
         }
     }
 

@@ -125,6 +125,102 @@ public sealed class VolumeTests : IDisposable
         Assert.Equal(["KINGSTON"], _shell.System.Store.GetNames(VolumeTable.Directory));
     }
 
+    /// <summary>
+    /// Whoever makes a disc may put a link to the users of the system on it. The path of the link is allowed to everybody, so
+    /// it must lead nowhere.
+    /// </summary>
+    [Theory]
+    [InlineData("cat /Media/HOLIDAYS/photo.jpg")]
+    [InlineData("cat /Media/HOLIDAYS/album/users.db")]
+    [InlineData("ls /Media/HOLIDAYS/album")]
+    [InlineData("cd /Media/HOLIDAYS/album")]
+    [InlineData("cp /Media/HOLIDAYS/photo.jpg ~")]
+    [InlineData("cp /Media/HOLIDAYS/album ~/album")]
+    [InlineData("write /Media/HOLIDAYS/photo.jpg changed")]
+    [InlineData("write /Media/HOLIDAYS/album/new.txt text")]
+    [InlineData("checksum /Media/HOLIDAYS/photo.jpg")]
+    [InlineData("rm /Media/HOLIDAYS/photo.jpg")]
+    public void Links_OnAVolume_LeadNowhere(string command)
+    {
+        FakeStick stick = PlugIn("HOLIDAYS");
+        File.WriteAllText(Path.Combine(stick.Directory, "photo.jpg"), "the secret");
+        Directory.CreateDirectory(Path.Combine(stick.Directory, "album"));
+        File.WriteAllText(Path.Combine(stick.Directory, "album", "users.db"), "the secret");
+        File.WriteAllText(Path.Combine(stick.Directory, "readme.txt"), "harmless");
+        stick.Links.UnionWith(["photo.jpg", "album"]);
+        foreach (string user in (string[])["anna", "root"])
+        {
+            _shell.LogInAs(user);
+            Assert.Equal(0, _shell.Execute("mount HOLIDAYS; ls /Media/HOLIDAYS"));
+            Assert.DoesNotContain("photo.jpg", _shell.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("album", _shell.Output, StringComparison.Ordinal);
+
+            Assert.NotEqual(0, _shell.Execute(command));
+            Assert.DoesNotContain("secret", _shell.Seen, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("the secret", File.ReadAllText(Path.Combine(stick.Directory, "photo.jpg")));
+        Assert.Equal(["users.db"], Directory.GetFiles(Path.Combine(stick.Directory, "album")).Select(static file => Path.GetFileName(file)));
+        Assert.Equal(0, _shell.Execute("cat /Media/HOLIDAYS/readme.txt"));
+    }
+
+    /// <summary>All three have the same mark. Cosmos opens each of them and would destroy an ext4 by writing.</summary>
+    [Theory]
+    [InlineData(0x0, 0x2, 0x3, 1, MediaFormat.Ext2)]
+    [InlineData(0x0, 0x0, 0x0, 1, MediaFormat.Ext2)]
+    [InlineData(0x38, 0x2, 0x3, 1, MediaFormat.Ext2ReadOnly)] // mkfs.ext2 as it is
+    [InlineData(0x0, 0x2, 0x3, 0, MediaFormat.Ext2ReadOnly)] // not cleanly closed
+    [InlineData(0x3C, 0x2, 0x3, 1, MediaFormat.Ext2ReadOnly)] // ext3
+    [InlineData(0x3C, 0x6, 0x3, 1, MediaFormat.Unknown)] // ext3 with something in its journal
+    [InlineData(0x3C, 0x2C2, 0x46B, 1, MediaFormat.Unknown)] // ext4
+    [InlineData(0x0, 0x2, 0x400, 1, MediaFormat.Ext2ReadOnly)] // something of tomorrow
+    public void Label_LinuxVolumes_AreToldApart(uint compatible, uint incompatible, uint forWriting, ushort state, MediaFormat expected)
+    {
+        foreach (int sectorSize in (int[])[512, 4096])
+        {
+            byte[] volume = new byte[8192];
+            BitConverter.TryWriteBytes(volume.AsSpan(1024 + 56), (ushort)0xEF53);
+            BitConverter.TryWriteBytes(volume.AsSpan(1024 + 58), state);
+            BitConverter.TryWriteBytes(volume.AsSpan(1024 + 92), compatible);
+            BitConverter.TryWriteBytes(volume.AsSpan(1024 + 96), incompatible);
+            BitConverter.TryWriteBytes(volume.AsSpan(1024 + 100), forWriting);
+            "penguin"u8.CopyTo(volume.AsSpan(1024 + 120));
+
+            Assert.Equal((expected, "penguin"), VolumeLabel.Read(sectorSize, (sector, count) => volume.AsSpan((int)sector * sectorSize, count * sectorSize).ToArray()));
+        }
+    }
+
+    [Fact]
+    public void FormatStick_AsksForTheNameAgain()
+    {
+        PlugIn("OLD");
+
+        Assert.NotEqual(0, _shell.Execute("formatstick -n Music usb0", "usb1"));
+        Assert.Null(Disks.Formatted);
+        Assert.Equal(0, _shell.Execute("formatstick -n 'My Music, 2026' usb0", "usb0"));
+        Assert.Equal(("usb0", MediaFormat.Fat, "MY MUSIC 20"), Disks.Formatted);
+        Assert.Equal(0, _shell.Execute("formatstick -t ext2 -n Music usb0", "usb0"));
+        Assert.Equal(("usb0", MediaFormat.Ext2, "Music"), Disks.Formatted);
+        Assert.Contains(_shell.System.Log.ReadLast(2), static line => line.Contains("anna\tStick usb0 erased", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FormatStick_OpenOrSystemDiskOrFromAfar_IsRefused()
+    {
+        PlugIn("OLD");
+        _shell.Execute("mount OLD");
+        Assert.Equal(ExitCode.Failure, _shell.Execute("formatstick usb0"));
+        Assert.Contains("eject", _shell.Error, StringComparison.Ordinal);
+        Assert.Equal(ExitCode.Failure, _shell.Execute("eject OLD; formatstick sata0"));
+        Assert.Equal(ExitCode.InvalidUsage, _shell.Execute("formatstick -t ntfs usb0"));
+
+        CreateBoris();
+        _shell.LogInAs("boris");
+        Assert.Equal(ExitCode.Failure, _shell.Execute("formatstick usb0"));
+        Assert.Throws<InvalidOperationException>(() => Volumes.Format(_shell.Session!.Identity, "usb0", MediaFormat.Fat, ""));
+        Assert.Null(Disks.Formatted);
+    }
+
     [Fact]
     public void Undo_AfterMovingToAStick_BringsTheFileBack()
     {

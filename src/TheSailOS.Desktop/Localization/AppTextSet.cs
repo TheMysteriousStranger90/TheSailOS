@@ -97,6 +97,30 @@ public sealed partial class AppTextSet
 
     public required string Copying { get; init; }
 
+    public required string FormatFat { get; init; }
+
+    public required string FormatExt2 { get; init; }
+
+    public required string FormatStick { get; init; }
+
+    public required string FormatStickHint { get; init; }
+
+    public required string StickName { get; init; }
+
+    public required string StickNameHint { get; init; }
+
+    public required string NextStep { get; init; }
+
+    public required string StickReady { get; init; }
+
+    public required string Unpack { get; init; }
+
+    public required string UnpackQuestion { get; init; }
+
+    public required string ArchiveContents { get; init; }
+
+    public required string LinksLeftOut { get; init; }
+
     public required string CannotBeUndone { get; init; }
 
     public required string ShowHidden { get; init; }

@@ -1094,6 +1094,33 @@ public sealed class ScreenTests : IDisposable
         Settings.Show("sound");
         Run();
         Save("settings-sound-cards");
+        Press(Key.Q, KeyModifiers.Alt);
+        OpenFromMenu("disks");
+        WaitUntil(() => Content<DisksViewModel>() is { IsBusy: false, Disks.Count: > 2 });
+        Host.Input.MovePointer(640, 400);
+        for (int i = 0; i < 10; i++)
+        {
+            Host.Input.Scroll(-5);
+        }
+
+        Run();
+        Save("disks-stick");
+        Click("format-usb0");
+        WaitUntil(() => Root.Dialog is { RequiredInput: null });
+        Run();
+        Save("disks-name");
+        Type("Music");
+        Press(Key.Enter);
+        WaitUntil(() => Root.Dialog is { RequiredInput: "usb0" });
+        Run();
+        Save("disks-format");
+        Type("usb0");
+        Press(Key.Enter);
+        WaitUntil(() => _test.Disks.Formatted is not null);
+        Assert.Equal(("usb0", MediaFormat.Fat, "MUSIC"), _test.Disks.Formatted);
+        WaitUntil(() => Content<DisksViewModel>() is { IsBusy: false });
+        Press(Key.Q, KeyModifiers.Alt);
+        OpenFromMenu("settings");
         Settings.Show("devices");
         Run();
         Save("settings-devices");

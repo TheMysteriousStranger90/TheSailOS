@@ -20,7 +20,15 @@ public sealed class FileReader
     /// <summary>How long the file was when it was opened.</summary>
     public long Length { get; }
 
+    /// <summary>Told how many bytes were read.</summary>
+    internal Action<int>? OnRead { get; init; }
+
     /// <returns>How many bytes there were; less than asked for only at the end.</returns>
     /// <exception cref="IOException">The file is gone.</exception>
-    public int Read(long offset, Span<byte> target) => _store.ReadAt(Path, offset, target);
+    public int Read(long offset, Span<byte> target)
+    {
+        int count = _store.ReadAt(Path, offset, target);
+        OnRead?.Invoke(count);
+        return count;
+    }
 }

@@ -170,15 +170,16 @@ public sealed partial class RootViewModel : ObservableObject
     /// <param name="initial">What stands in the field at first.</param>
     /// <param name="acceptText">The button.</param>
     /// <param name="required">What has to be typed to go on, for things that cannot be undone.</param>
+    /// <param name="mayBeEmpty">Whether no text is an answer too.</param>
     /// <returns>The text, or <see langword="null"/>.</returns>
-    public async Task<string?> AskTextAsync(string title, string text, string initial, string acceptText, string? required = null)
+    public async Task<string?> AskTextAsync(string title, string text, string initial, string acceptText, string? required = null, bool mayBeEmpty = false)
     {
         if (Desktop is not { } desktop)
         {
             return null;
         }
 
-        var dialog = new DialogViewModel(_context, desktop.Session, title, text, acceptText) { HasInput = true, RequiredInput = required, Input = initial };
+        var dialog = new DialogViewModel(_context, desktop.Session, title, text, acceptText) { HasInput = true, RequiredInput = required, MayBeEmpty = mayBeEmpty, Input = initial };
         return await ShowAsync(dialog) ? dialog.Input.Trim() : null;
     }
 

@@ -92,35 +92,92 @@ public sealed class FileTransfers
         return Run(identity, plan, isMove: true, onProgress);
     }
 
+    /// <summary>Unpacks an archive into a new directory, or a single packed file beside it.</summary>
+    /// <param name="identity">The caller.</param>
+    /// <param name="archive">A ZIP, TAR or GZ file.</param>
+    /// <param name="directory">Where the new directory goes. If its name is taken, it gets another one.</param>
+    /// <param name="onProgress">Called after each piece. It may throw to end it; then nothing is left.</param>
+    /// <returns>Where everything is, and how many links were left out.</returns>
+    /// <exception cref="InvalidDataException">The archive is damaged or wants to write somewhere else.</exception>
+    /// <exception cref="OperationCanceledException">It was cancelled.</exception>
+    public (SailPath Target, int Skipped) Unpack(Identity identity, SailPath archive, SailPath directory, Action<FileTransfer>? onProgress = null)
+    {
+        ArgumentNullException.ThrowIfNull(archive);
+
+        FileReader reader = _files.OpenReader(identity, archive);
+        SailPath target = _files.FindFreeName(identity, _files.Enter(identity, directory).Combine(ArchiveReader.GetTitle(reader.Path.Name)));
+        _files.RequireWritable(identity, target);
+
+        // Nobody knows before how large the contents are, so the place in the archive tells how far it is.
+        var transfer = new FileTransfer(identity.Name, reader.Path, target, reader.Length);
+        int skipped = 0;
+        MakeAside(transfer, (_, part) =>
+        {
+            var watched = new FileReader(_store, reader.Path, reader.Length) { OnRead = transfer.Add };
+            bool hasDirectory = false;
+            skipped = ArchiveReader.Read(watched, (entry, contents) =>
+            {
+                bool isAlone = !entry.IsDirectory && entry.Size < 0;
+                if (!isAlone && !hasDirectory)
+                {
+                    _store.CreateDirectory(part);
+                    hasDirectory = true;
+                }
+
+                UnpackEntry(entry, contents, isAlone ? part : null, part, transfer, onProgress);
+            }, () => Watch(transfer, onProgress));
+            if (!hasDirectory && !_store.Exists(part))
+            {
+                throw new InvalidDataException($"{archive} is empty.");
+            }
+        }, part => _files.InOneStep(identity, () => _files.Adopt(identity, part, target)));
+        return (target, skipped);
+    }
+
     private static bool IsSmall(CopyPlan plan) => plan.Size <= SmallSize && plan.Items.Count <= FewItems;
 
     private SailPath Run(Identity identity, CopyPlan plan, bool isMove, Action<FileTransfer>? onProgress)
     {
-        var transfer = new FileTransfer(identity.Name, plan.From, plan.To, plan.Size);
+        MakeAside(
+            new FileTransfer(identity.Name, plan.From, plan.To, plan.Size),
+            (transfer, part) =>
+            {
+                foreach (CopyItem item in plan.Items)
+                {
+                    CopyItem(item, plan.Place(item, part), transfer, onProgress);
+                }
+            },
+            part => _files.Complete(identity, plan, part, isMove),
+            plan);
+        return plan.To;
+    }
+
+    /// <summary>Makes something aside and gives it its name when it is complete. If anything goes wrong, nothing of it stays.</summary>
+    private void MakeAside(FileTransfer transfer, Action<FileTransfer, SailPath> make, Action<SailPath> complete, CopyPlan? plan = null)
+    {
         ImmutableInterlocked.Update(ref _running, static (running, added) => running.Add(added), transfer);
         SailPath? part = null;
         bool isComplete = false;
         try
         {
-            RequireRoom(plan);
-            part = CreatePlace(plan.To);
-            foreach (CopyItem item in plan.Items)
+            if (plan is not null)
             {
-                CopyItem(item, plan.Place(item, part), transfer, onProgress);
+                RequireRoom(plan);
             }
 
+            part = CreatePlace(transfer.Target);
+            make(transfer, part);
             lock (_store.SyncRoot)
             {
-                _files.Complete(identity, plan, part, isMove);
+                complete(part);
             }
 
             isComplete = true;
-            return plan.To;
         }
         catch (InvalidOperationException exception) when (exception is not ObjectDisposedException)
         {
             // Cosmos says this when a stick was pulled out.
-            throw new IOException($"{plan.From} could not be copied: the disk is gone.", exception);
+            throw new IOException($"{transfer.Source} could not be read or written: the disk is gone.", exception);
         }
         finally
         {
@@ -167,6 +224,74 @@ public sealed class FileTransfers
         finally
         {
             PieceBuffers.GiveBack(buffer);
+        }
+    }
+
+    private void UnpackEntry(ArchiveEntry entry, Stream? contents, SailPath? alone, SailPath part, FileTransfer transfer, Action<FileTransfer>? onProgress)
+    {
+        SailPath target = alone ?? part;
+        if (alone is null)
+        {
+            for (int i = 0; i < entry.Names.Count; i++)
+            {
+                target = target.Combine(entry.Names[i]);
+                if (i < entry.Names.Count - 1 || entry.IsDirectory)
+                {
+                    _store.CreateDirectory(target);
+                }
+            }
+        }
+
+        if (contents is not null)
+        {
+            // The same name twice: the second one counts, as everywhere.
+            _store.WriteDirectly(target, []);
+            byte[] buffer = PieceBuffers.Take();
+            try
+            {
+                long written = 0;
+                while (contents.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false) is > 0 and int count)
+                {
+                    written += count;
+                    if (entry.Size >= 0 && written > entry.Size)
+                    {
+                        throw new InvalidDataException($"{entry.Path} is larger than the archive says.");
+                    }
+
+                    RequireRoomFor(count, target);
+                    _store.Append(target, buffer.AsSpan(0, count));
+                    Watch(transfer, onProgress);
+                    Thread.Sleep(1);
+                }
+
+                if (entry.Size >= 0 && written != entry.Size)
+                {
+                    throw new InvalidDataException($"{entry.Path} is not complete in the archive.");
+                }
+            }
+            finally
+            {
+                PieceBuffers.GiveBack(buffer);
+            }
+        }
+
+        Watch(transfer, onProgress);
+    }
+
+    /// <summary>A small archive can hold more than any disk. The system needs some room for itself.</summary>
+    private void RequireRoomFor(int bytes, SailPath target)
+    {
+        const long KeptFree = 8 * 1024 * 1024;
+
+        if (GetFreeSpace is { } getFree && !VolumeTable.Contains(target))
+        {
+            lock (_store.SyncRoot)
+            {
+                if (getFree() < (ulong)(bytes + KeptFree))
+                {
+                    throw new IOException("There is not enough room for everything in the archive.");
+                }
+            }
         }
     }
 

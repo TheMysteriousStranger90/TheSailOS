@@ -32,9 +32,16 @@ public sealed partial class DiskViewModel(DisksViewModel owner, DiskInfo disk, s
 
     public bool CanSetUp => problem is null;
 
+    public bool IsStick => disk.IsStick;
+
+    public string FormatId => "format-" + disk.Name;
+
     /// <summary>For tests.</summary>
     public string SetUpId => "setup-" + disk.Name;
 
     [RelayCommand]
     private Task SetUpAsync() => owner.SetUpAsync(disk.Name);
+
+    [RelayCommand]
+    private Task FormatAsync(MediaFormat format) => owner.FormatAsync(disk.Name, format);
 }

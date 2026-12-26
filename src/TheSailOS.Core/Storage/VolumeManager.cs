@@ -14,6 +14,9 @@ public sealed class VolumeManager(SailSystem system, IDiskControl disks, Session
 
     private volatile VolumeEntry[] _entries = [];
 
+    /// <summary>The stick that is just being erased.</summary>
+    private volatile string? _formatted;
+
     /// <summary>All that are in the machine. It may be read at any time without waiting for a disk.</summary>
     public IReadOnlyList<VolumeEntry> Entries => _entries;
 
@@ -39,14 +42,19 @@ public sealed class VolumeManager(SailSystem system, IDiskControl disks, Session
                 throw new UnauthorizedAccessException($"Only somebody at the machine can open {entry.Name}.");
             }
 
-            if (!entry.IsReadable)
+            if (_formatted is not null && entry.Media.Id.StartsWith(_formatted, StringComparison.Ordinal))
             {
-                throw new IOException($"{entry.Name} has a format that TheSailOS does not know. It reads FAT and CDs.");
+                throw new IOException($"{entry.Name} is just being erased.");
             }
 
-            (string root, bool isReadOnly) = disks.Mount(entry.Media, entry.Format);
+            if (!entry.IsReadable)
+            {
+                throw new IOException($"{entry.Name} has a format that TheSailOS does not know. It reads FAT, ext2 and CDs.");
+            }
+
+            VolumeMount mount = disks.Mount(entry.Media, entry.Format);
             var ownership = new Ownership(identity.Name, Identity.AdministratorsGroup, PermissionSet.Parse(entry.Media.Kind == MediaKind.Disc ? "755" : "700"));
-            var volume = new MountedVolume(entry.Path, root, isReadOnly, ownership);
+            var volume = new MountedVolume(entry.Path, mount, ownership);
             system.Store.Volumes.Add(volume);
             system.Log.Write(EventLevel.Info, identity.Name, $"{Describe(entry)} opened");
             return Replace(entry, entry with { Mounted = volume });
@@ -80,9 +88,62 @@ public sealed class VolumeManager(SailSystem system, IDiskControl disks, Session
         }
     }
 
+    /// <returns>Why a stick cannot be erased by this user, or <see langword="null"/>.</returns>
+    public string? FindFormatProblem(Identity identity, string disk)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+
+        return !identity.IsAdministrator && !IsAtMachine(identity.Name) ? "only somebody at the machine can do that" : disks.FindFormatProblem(disk);
+    }
+
+    /// <summary>Erases a stick. Whoever calls it has asked for its name again.</summary>
+    /// <exception cref="InvalidOperationException">It is open, or it is no stick.</exception>
+    /// <exception cref="IOException">It was taken out, or cannot be written to.</exception>
+    public void Format(Identity identity, string disk, MediaFormat format, string label)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+
+        lock (system.Store.SyncRoot)
+        {
+            if (FindFormatProblem(identity, disk) is { } problem)
+            {
+                throw new InvalidOperationException($"{disk} cannot be formatted: {problem}.");
+            }
+
+            if (_formatted is not null)
+            {
+                throw new InvalidOperationException($"{_formatted} is just being erased.");
+            }
+
+            _formatted = disk;
+        }
+
+        try
+        {
+            // It may take a while, and nobody can open the stick meanwhile. The other disks go on working.
+            disks.Format(disk, format, VolumeLabel.ToLabel(label, format));
+            system.Log.Write(EventLevel.Warning, identity.Name, $"Stick {disk} erased and formatted");
+        }
+        finally
+        {
+            lock (system.Store.SyncRoot)
+            {
+                _formatted = null;
+            }
+
+            Refresh();
+        }
+    }
+
     /// <summary>Looks what has come and gone. Called again and again; without a change it touches no disk.</summary>
     internal void Refresh()
     {
+        if (_formatted is not null)
+        {
+            // What is on the stick now is neither the old nor the new.
+            return;
+        }
+
         IReadOnlyList<MediaInfo> media = disks.GetMedia();
         VolumeEntry[] known = _entries;
         if (!media.Select(static item => item.Handle).SequenceEqual(known.Select(static entry => entry.Media.Handle)))

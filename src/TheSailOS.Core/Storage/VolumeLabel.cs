@@ -24,7 +24,7 @@ public static class VolumeLabel
     public static (MediaFormat Format, string Label) Read(int sectorSize, Func<ulong, int, byte[]> read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        return sectorSize == IsoSector && ReadIso(read) is { } iso ? iso : ReadFat(sectorSize, read) ?? (MediaFormat.Unknown, "");
+        return sectorSize == IsoSector && ReadIso(read) is { } iso ? iso : ReadFat(sectorSize, read) ?? ReadExt(sectorSize, read) ?? (MediaFormat.Unknown, "");
     }
 
     /// <summary>Makes a name for a directory out of a label.</summary>
@@ -35,6 +35,17 @@ public static class VolumeLabel
         string name = string.Concat(label.Where(static character => !char.IsControl(character) && character != '\uFFFD' && !"\\/:*?\"<>|".Contains(character, StringComparison.Ordinal)))
             .Trim().TrimEnd('.', ' ');
         return name.Length > 0 && name != "NO NAME" ? name : kind == MediaKind.Disc ? "CD" : "USB";
+    }
+
+    /// <summary>Makes a label of what a user has typed. FAT has room for eleven capital letters.</summary>
+    public static string ToLabel(string name, MediaFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        bool isFat = format == MediaFormat.Fat;
+        string label = string.Concat(name.Where(static character => char.IsAsciiLetterOrDigit(character) || character is ' ' or '-' or '_')).Trim();
+        label = label[..Math.Min(label.Length, isFat ? 11 : 16)].TrimEnd();
+        return isFat ? label.ToUpperInvariant() : label;
     }
 
     private static (MediaFormat, string)? ReadIso(Func<ulong, int, byte[]> read)
@@ -82,6 +93,48 @@ public static class VolumeLabel
         int sectors = Math.Min(SectorsToSearch, isFat32 ? sectorsPerCluster : ((rootEntries * EntrySize) + sectorSize - 1) / sectorSize);
         string label = sectors > 0 ? FindLabel(read(root, sectors)) : "";
         return (MediaFormat.Fat, label.Length > 0 ? label : Decode(boot.AsSpan(isFat32 ? 71 : 43, 11)));
+    }
+
+    /// <summary>
+    /// ext2, ext3 and ext4 have the same mark. What a volume uses beyond ext2 is in three sets of flags, and Cosmos looks at
+    /// none of them: it would open an ext4 volume and damage it.
+    /// </summary>
+    private static (MediaFormat, string)? ReadExt(int sectorSize, Func<ulong, int, byte[]> read)
+    {
+        const int SuperblockPlace = 1024;
+        const int SuperblockSize = 1024;
+        const ushort Mark = 0xEF53;
+        const ushort Clean = 1;
+
+        // Names in directories have a type. Everything else changes how files are found.
+        const uint KnownIncompatible = 0x2;
+
+        // Fewer copies of the superblock, and files of more than 2 GB.
+        const uint KnownForWriting = 0x1 | 0x2;
+
+        // The journal of ext3 and the index of directories, which has to be kept up to date.
+        const uint Harmful = 0x4 | 0x20;
+
+        int first = SuperblockPlace / sectorSize;
+        byte[] sectors = read((ulong)first, ((SuperblockPlace + SuperblockSize) / sectorSize) - first + (SuperblockPlace % sectorSize == 0 ? 0 : 1));
+        ReadOnlySpan<byte> block = sectors.AsSpan(SuperblockPlace - (first * sectorSize), Math.Min(SuperblockSize, sectors.Length - (SuperblockPlace - (first * sectorSize))));
+        if (BinaryPrimitives.ReadUInt16LittleEndian(block[56..]) != Mark)
+        {
+            return null;
+        }
+
+        string label = Decode(block.Slice(120, 16));
+        uint compatible = BinaryPrimitives.ReadUInt32LittleEndian(block[92..]);
+        uint incompatible = BinaryPrimitives.ReadUInt32LittleEndian(block[96..]);
+        uint forWriting = BinaryPrimitives.ReadUInt32LittleEndian(block[100..]);
+        if ((incompatible & ~KnownIncompatible) != 0)
+        {
+            // ext4, or an ext3 whose journal still holds what has to be written.
+            return (MediaFormat.Unknown, label);
+        }
+
+        bool isSafe = (compatible & Harmful) == 0 && (forWriting & ~KnownForWriting) == 0 && BinaryPrimitives.ReadUInt16LittleEndian(block[58..]) == Clean;
+        return (isSafe ? MediaFormat.Ext2 : MediaFormat.Ext2ReadOnly, label);
     }
 
     private static string FindLabel(ReadOnlySpan<byte> directory)

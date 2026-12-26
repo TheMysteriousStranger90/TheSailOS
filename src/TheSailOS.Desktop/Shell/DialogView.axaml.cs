@@ -15,7 +15,10 @@ public sealed partial class DialogView : UserControl
 
     private void FocusFirst()
     {
-        Control first = NameBox.IsVisible ? NameBox : AcceptButton;
+        Control first = InputBox.IsVisible ? InputBox : NameBox.IsVisible ? NameBox : AcceptButton;
         first.Focus();
+
+        // The name something has now is mostly replaced as a whole.
+        InputBox.SelectAll();
     }
 }

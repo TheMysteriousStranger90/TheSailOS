@@ -25,7 +25,7 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
-            return File.Exists(Map(path));
+            return !IsBehindLink(path) && File.Exists(Map(path));
         }
     }
 
@@ -33,7 +33,7 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
-            return Directory.Exists(Map(path));
+            return !IsBehindLink(path) && Directory.Exists(Map(path));
         }
     }
 
@@ -60,7 +60,10 @@ public class DiskStore(string rootDirectory)
             IEnumerable<string> names = Directory.EnumerateFileSystemEntries(Map(directory)).Select(static entry => Path.GetFileName(entry));
 
             // Other systems allow names on their sticks that nobody could type here.
-            return [.. VolumeTable.Contains(directory) ? names.Where(SailPath.IsValidName) : names];
+            // And links are not followed, so they are not shown either.
+            return Volumes.Find(directory) is { } volume
+                ? [.. names.Where(name => SailPath.IsValidName(name) && !volume.Mount.IsLink(Map(directory), name))]
+                : [.. names];
         }
     }
 
@@ -317,8 +320,46 @@ public class DiskStore(string rootDirectory)
         stream.Flush(flushToDisk: true);
     }
 
-    private string Map(SailPath path) =>
-        path.IsRoot ? rootDirectory
-        : Volumes.Find(path) is { } volume ? volume.RootDirectory + path.Value[volume.Path.Value.Length..]
-        : rootDirectory + path.Value;
+    /// <summary>
+    /// The only way from a path of a user to one of the kernel. The rights were checked for the path as it is written, so
+    /// nothing on it may lead somewhere else.
+    /// </summary>
+    private string Map(SailPath path)
+    {
+        if (path.IsRoot)
+        {
+            return rootDirectory;
+        }
+
+        if (Volumes.Find(path) is not { } volume)
+        {
+            return rootDirectory + path.Value;
+        }
+
+        return IsBehindLink(path)
+            ? throw new UnauthorizedAccessException($"{path} is a link. Links on sticks and discs are not followed.")
+            : volume.RootDirectory + path.Value[volume.Path.Value.Length..];
+    }
+
+    /// <summary>Whether a path, or a directory on the way to it, is a symbolic link. FAT has none, so only volumes are asked.</summary>
+    private bool IsBehindLink(SailPath path)
+    {
+        if (Volumes.Find(path) is not { } volume)
+        {
+            return false;
+        }
+
+        string directory = volume.RootDirectory;
+        foreach (string name in path.Segments.Skip(volume.Path.Segments.Count))
+        {
+            if (volume.Mount.IsLink(directory, name))
+            {
+                return true;
+            }
+
+            directory = $"{directory}/{name}";
+        }
+
+        return false;
+    }
 }

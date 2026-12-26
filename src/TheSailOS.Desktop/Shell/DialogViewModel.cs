@@ -27,6 +27,9 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
     /// <summary>Whether it asks for a text, such as a name.</summary>
     public bool HasInput { get; init; }
 
+    /// <summary>Whether no text is an answer too.</summary>
+    public bool MayBeEmpty { get; init; }
+
     /// <summary>The text that has to be typed to go on, or <see langword="null"/>. For what cannot be undone.</summary>
     public string? RequiredInput { get; init; }
 
@@ -92,5 +95,5 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
         }
     }
 
-    private bool CanAccept() => !IsBusy && (!HasInput || (RequiredInput is null ? !string.IsNullOrWhiteSpace(Input) : Input.Trim() == RequiredInput));
+    private bool CanAccept() => !IsBusy && (!HasInput || (RequiredInput is null ? MayBeEmpty || !string.IsNullOrWhiteSpace(Input) : Input.Trim() == RequiredInput));
 }

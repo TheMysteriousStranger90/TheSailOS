@@ -18,6 +18,14 @@ public interface IDiskControl
     /// <exception cref="InvalidOperationException">The disk cannot be used.</exception>
     void SetUp(string name);
 
+    /// <param name="name">The name of a disk.</param>
+    /// <returns>Why it cannot be formatted as a stick, or <see langword="null"/>.</returns>
+    string? FindFormatProblem(string name);
+
+    /// <summary>Erases a stick and makes one empty volume on it. It takes a while and needs no lock, because nobody uses the stick.</summary>
+    /// <exception cref="IOException">It was taken out, or cannot be written to.</exception>
+    void Format(string name, MediaFormat format, string label);
+
     /// <summary>The volumes on sticks and discs. It reads nothing from them and needs no lock.</summary>
     IReadOnlyList<MediaInfo> GetMedia();
 
@@ -26,11 +34,10 @@ public interface IDiskControl
     byte[] Read(MediaInfo media, ulong sector, int count);
 
     /// <summary>Makes the files of a stick or a disc accessible.</summary>
-    /// <returns>The directory of the kernel they are in.</returns>
     /// <exception cref="IOException">It is gone or damaged.</exception>
-    (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format);
+    VolumeMount Mount(MediaInfo media, MediaFormat format);
 
     /// <summary>Writes what is left and lets go of a stick or a disc.</summary>
-    /// <param name="rootDirectory">What <see cref="Mount"/> has returned.</param>
+    /// <param name="rootDirectory">What <see cref="Mount"/> has given.</param>
     void Unmount(string rootDirectory);
 }

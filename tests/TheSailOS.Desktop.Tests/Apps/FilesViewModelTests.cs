@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
@@ -172,6 +173,30 @@ public sealed class FilesViewModelTests : IDisposable
         Assert.Empty(_files.Transfers);
         Assert.Null(Folder.Message);
         Assert.DoesNotContain("film (2).bin", Names, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Archive_Opened_ShowsItsContentsAndIsUnpacked()
+    {
+        using (ZipArchive archive = ZipFile.Open(_anna.Test.Volume.Directory + "/Home/anna/photos.zip", ZipArchiveMode.Create))
+        {
+            foreach (string name in (string[])["Sea/wave.txt", "readme.txt"])
+            {
+                using Stream entry = archive.CreateEntry(name).Open();
+                entry.Write("x"u8);
+            }
+        }
+
+        Run(Folder.ReloadAsync);
+        FileItemViewModel item = Folder.Items.Single(static item => item.Name == "photos.zip");
+        Assert.Equal("Archive", item.KindText);
+        Folder.Open(item);
+        LoggedInDesktop.WaitUntil(() => _anna.Root.Dialog is not null);
+        Assert.Contains("wave.txt, readme.txt", _anna.Root.Dialog!.Text, StringComparison.Ordinal);
+        _anna.Accept();
+
+        LoggedInDesktop.WaitUntil(() => _anna.Desktop.Windows.Select(static window => window.Content).OfType<FilesViewModel>().Any(static files => files.Folder?.Location?.Name == "photos"));
+        Assert.Equal("x", _anna.Test.Volume.ReadFile("/Home/anna/photos/Sea/wave.txt"));
     }
 
     [Fact]

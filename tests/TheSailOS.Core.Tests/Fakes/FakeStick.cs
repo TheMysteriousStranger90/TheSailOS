@@ -30,9 +30,15 @@ internal sealed class FakeStick : IDisposable
 
     public MediaInfo Info { get; }
 
+    /// <summary>The disk it is a partition of.</summary>
+    public string Disk => Info.Id[..^2];
+
     public string Directory { get; }
 
     public bool IsMounted { get; set; }
+
+    /// <summary>Names that are symbolic links, wherever they are. Windows lets only administrators make real ones.</summary>
+    public HashSet<string> Links { get; } = [];
 
     public byte[] Read(ulong sector, int count) => _sectors.AsSpan((int)sector * Info.SectorSize, count * Info.SectorSize).ToArray();
 

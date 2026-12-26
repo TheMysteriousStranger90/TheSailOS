@@ -25,7 +25,8 @@
    11. In a tenth one, installed on a disk image, it lets programs of Windows in: curl with encrypted FTP, a browser with
        HTTPS and a Telnet client. It also tries wrong passwords and ends a connection from the desktop.
    12. In an eleventh one it reads the CD it was started from, and somebody plugs in a USB stick, works with it, ejects it,
-       and pulls it out without a warning.
+       and pulls it out without a warning. A second CD has links to the files of the system, which must lead nowhere, and archives
+       to unpack; an empty stick is formatted with FAT32 and with ext2.
    13. In a twelfth one, with two sound cards, it plays music from a stick, copies a large file at the same time and beeps over
        the music, and then listens to the recordings of both cards.
     The first part runs alone, the others at the same time, each in its own process and machine.
@@ -1537,10 +1538,35 @@ function Remove-Stick($Machine) {
     Invoke-Qmp $Machine.Qmp 'blockdev-del' @{ 'node-name' = 'stick' }
 }
 
+# A CD as somebody could make it to get at the files of others, with some archives that are harmless.
+function New-LinkedDisc([string] $Path) {
+    $folder = Join-Path $artifacts 'disc'
+    Remove-Item $folder, $Path -Recurse -ErrorAction SilentlyContinue
+    New-Item (Join-Path $folder 'ship/deck') -ItemType Directory -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $folder 'readme.txt'), 'holiday pictures')
+    $bytes = [byte[]]::new(700000); [Random]::new(4).NextBytes($bytes)
+    [IO.File]::WriteAllBytes((Join-Path $folder 'ship/deck/noise.bin'), $bytes)
+    [IO.File]::WriteAllText((Join-Path $folder 'ship/log.txt'), ("the same line again`n" * 40000))
+    Compress-Archive (Join-Path $folder 'ship') (Join-Path $folder 'ship.zip')
+    Push-Location $folder
+    try {
+        tar.exe -czf ship.tgz ship
+        if ($LASTEXITCODE) { throw 'tar could not pack the files' }
+        & (Join-Path $env:LOCALAPPDATA 'Cosmos/Tools/xorriso/xorriso.exe') -outdev ../links.iso -volid HOLIDAYS -rockridge on -map readme.txt /readme.txt -map ship.zip /ship.zip -map ship.tgz /ship.tgz `
+            -lns /mnt/System/volume.db /photo.jpg -lns /mnt/System /album -lns readme.txt /inside.txt -commit 2>&1 | Out-Null
+        if ($LASTEXITCODE) { throw 'xorriso could not make the disc' }
+    }
+    finally { Pop-Location }
+}
+
 function Test-Media {
     $stick = Join-Path $artifacts 'stick.img'
     New-StickImage $stick 'BOATS' 'hello from the sea'
-    $machine = Start-Machine 'media' -Devices @('-device', 'qemu-xhci,id=xhci')
+    $disc, $blank = (Join-Path $artifacts 'links.iso'), (Join-Path $artifacts 'blank.img')
+    New-LinkedDisc $disc
+    $file = [IO.File]::Create($blank); $file.SetLength(400MB); $file.Dispose()
+    $machine = Start-Machine 'media' -Devices @('-device', 'qemu-xhci,id=xhci'
+        '-drive', "file=`"$disc`",if=none,id=links,format=raw,readonly=on", '-device', 'ide-cd,drive=links,bus=ide.2')
     $qmp = $machine.Qmp
     try {
         Invoke-Line $machine 'devices | grep XhciDriver' 0 'the hardware and its drivers'
@@ -1549,9 +1575,48 @@ function Test-Media {
         Save-Screenshot $qmp (Join-Path $artifacts 'media-devices.png')
 
         # The CD it was started from.
-        Invoke-Line $machine 'cd $(mount cdrom0p0) && ls boot | grep -i sailos' 0 'the files of a CD'
+        Invoke-Line $machine 'cd $(mount ISOIMAGE) && ls boot | grep -i sailos' 0 'the files of a CD'
         Invoke-Line $machine 'write new.txt no' 126 'nobody writes to a CD'
-        Invoke-Line $machine 'cd ~; eject cdrom0p0' 0
+        Invoke-Line $machine 'cd ~; eject ISOIMAGE' 0
+
+        # The live user is an administrator, but not even they get to the system through a disc.
+        Invoke-Line $machine 'cat /System/volume.db | grep volume' 0 'the file the link leads to'
+        Invoke-Line $machine 'mount HOLIDAYS; ls /Media/HOLIDAYS | grep readme' 0 'the second CD'
+        Invoke-Line $machine 'ls /Media/HOLIDAYS | grep "photo|album|inside"' 1 'links are not shown'
+        Invoke-Line $machine 'cat /Media/HOLIDAYS/photo.jpg' 1 'a link to a file of the system leads nowhere'
+        Invoke-Line $machine 'ls /Media/HOLIDAYS/album' 1 'a link to a directory of the system leads nowhere'
+        Invoke-Line $machine 'cat /Media/HOLIDAYS/album/volume.db' 1 'and nothing behind it can be read'
+        Save-Screenshot $qmp (Join-Path $artifacts 'media-links.png')
+
+        # Packed by Windows, unpacked here.
+        $hashes = foreach ($name in 'deck/noise.bin', 'log.txt') { (Get-FileHash (Join-Path $artifacts "disc/ship/$name")).Hash }
+        Invoke-Line $machine 'unzip -l /Media/HOLIDAYS/ship.zip | grep noise' 0 'what is in a ZIP file'
+        Invoke-Line $machine 'unzip /Media/HOLIDAYS/ship.zip ~; unzip /Media/HOLIDAYS/ship.tgz ~' 0 'a ZIP file and a packed TAR file'
+        foreach ($place in 'ship/ship', '"ship (2)/ship"') {
+            Invoke-Line $machine "checksum $($place.TrimEnd('"'))/deck/noise.bin$(if ($place[0] -eq '"') { '"' }) | grep -i ^$($hashes[0])" 0 "the contents of $($place.Trim('"'))"
+        }
+        Invoke-Line $machine "checksum ship/ship/log.txt | grep -i ^$($hashes[1])" 0 'and what was packed well'
+        Invoke-Line $machine 'rm -f ship "ship (2)"; eject HOLIDAYS' 0
+
+        # A stick without anything on it.
+        Add-Stick $machine $blank
+        Start-Sleep -Seconds 3
+        foreach ($format in @(@('ext2', 'Penguin'), @('fat', 'SUMMER'))) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            Invoke-Line $machine "formatstick -t $($format[0]) -n $($format[1]) usb0", 'usb0' 0 "a stick formatted with $($format[0])"
+            '      {0:N1} s' -f $clock.Elapsed.TotalSeconds
+            Invoke-Line $machine "mount $($format[1]) && beep 440 9000 -o t.wav && cp t.wav /Media/$($format[1]) && mkdir /Media/$($format[1])/Deep && mv /Media/$($format[1])/t.wav /Media/$($format[1])/Deep/u.wav" 0 'files on it'
+            Invoke-Line $machine "write /Media/$($format[1])/a.txt first; write /Media/$($format[1])/a.txt second; rm /Media/$($format[1])/a.txt; write /Media/$($format[1])/b.txt last" 0
+            Invoke-Line $machine "eject $($format[1])" 0
+            Remove-Stick $machine
+            Start-Sleep -Seconds 1
+            Add-Stick $machine $blank
+            Start-Sleep -Seconds 4
+            Invoke-Line $machine "mount $($format[1]) && compare t.wav /Media/$($format[1])/Deep/u.wav && grep last /Media/$($format[1])/b.txt" 0 'and they are there again'
+            Invoke-Line $machine "ls /Media/$($format[1])/a.txt" 1 'but not the deleted one'
+            Invoke-Line $machine "eject $($format[1])" 0
+        }
+        Remove-Stick $machine
 
         Add-Stick $machine $stick
         Start-Sleep -Seconds 4
@@ -1581,7 +1646,7 @@ function Test-Media {
         Add-Stick $machine $stick
         Wait-Line $machine 'desktop volume arrived' 'the notification'
         Start-Sleep -Milliseconds 1500
-        Send-Click $machine 200 430
+        Send-Click $machine 200 474
         Start-Sleep -Milliseconds 1800
         Save-Screenshot $qmp (Join-Path $artifacts 'media-files.png')
         Show-Console $machine 2
@@ -1610,7 +1675,7 @@ function Test-Media {
     }
     finally {
         Stop-Machine $machine
-        Remove-Item $stick -ErrorAction SilentlyContinue
+        Remove-Item $stick, $disc, $blank -ErrorAction SilentlyContinue
     }
 }
 

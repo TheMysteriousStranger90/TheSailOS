@@ -8,7 +8,7 @@ namespace TheSailOS.Kernel.Hardware;
 internal sealed class DiskControl : IDiskControl
 {
     public IReadOnlyList<DiskInfo> GetDisks() =>
-        [.. StorageManager.Devices.Select(disk => new DiskInfo(disk.Name, SizeOf(disk), [.. StorageManager.GetPartitions(disk).Select(Describe)]))];
+        [.. StorageManager.Devices.Select(disk => new DiskInfo(disk.Name, SizeOf(disk), [.. StorageManager.GetPartitions(disk).Select(Describe)], MediaDrives.IsStick(disk)))];
 
     public VolumeSpace GetSpace() => SystemDisk.GetSpace();
 
@@ -17,11 +17,19 @@ internal sealed class DiskControl : IDiskControl
     public void SetUp(string name) =>
         SystemDisk.SetUp(Find(name) ?? throw new InvalidOperationException($"There is no disk '{name}'."));
 
+    public string? FindFormatProblem(string name) =>
+        Find(name) is not { } disk ? "there is no such disk"
+        : !MediaDrives.IsStick(disk) ? "it is no USB stick"
+        : SystemDisk.FindUse(disk);
+
+    public void Format(string name, MediaFormat format, string label) =>
+        MediaDrives.Format(Find(name) ?? throw new IOException($"{name} was taken out."), format, label);
+
     public IReadOnlyList<MediaInfo> GetMedia() => MediaDrives.Find();
 
     public byte[] Read(MediaInfo media, ulong sector, int count) => MediaDrives.Read(media, sector, count);
 
-    public (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format) => MediaDrives.Mount(media, format);
+    public VolumeMount Mount(MediaInfo media, MediaFormat format) => MediaDrives.Mount(media, format);
 
     public void Unmount(string rootDirectory) => MediaDrives.Unmount(rootDirectory);
 

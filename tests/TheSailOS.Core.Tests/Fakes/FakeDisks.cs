@@ -10,7 +10,16 @@ internal sealed class FakeDisks : IDiskControl
     [
         new("sata0", 512 * Mebibyte, [new PartitionInfo("sata0p1", 511 * Mebibyte, PartitionUse.RunningSystem)]),
         new("sata1", 64 * Mebibyte, []),
+        .. Sticks.Select(static stick => new DiskInfo(stick.Disk, stick.Info.Size, [new PartitionInfo(stick.Info.Id, stick.Info.Size, PartitionUse.Other)], IsStick: stick.Info.Kind == MediaKind.Usb)),
     ];
+
+    /// <summary>What was erased as a stick.</summary>
+    public (string Name, MediaFormat Format, string Label)? Formatted { get; private set; }
+
+    public string? FindFormatProblem(string name) =>
+        Sticks.FirstOrDefault(stick => stick.Disk == name) is not { } stick ? "it is no USB stick" : stick.IsMounted ? "it is open; 'eject' closes it" : null;
+
+    public void Format(string name, MediaFormat format, string label) => Formatted = (name, format, label);
 
     /// <summary>What was erased.</summary>
     public string? SetUpDisk { get; private set; }
@@ -32,11 +41,11 @@ internal sealed class FakeDisks : IDiskControl
 
     public byte[] Read(MediaInfo media, ulong sector, int count) => ((FakeStick)media.Handle).Read(sector, count);
 
-    public (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format)
+    public VolumeMount Mount(MediaInfo media, MediaFormat format)
     {
         var stick = (FakeStick)media.Handle;
         stick.IsMounted = true;
-        return (stick.Directory, media.Kind == MediaKind.Disc);
+        return new VolumeMount(stick.Directory, media.Kind == MediaKind.Disc || format == MediaFormat.Ext2ReadOnly, (_, name) => stick.Links.Contains(name));
     }
 
     public void Unmount(string rootDirectory) => Sticks.Single(stick => stick.Directory == rootDirectory).IsMounted = false;

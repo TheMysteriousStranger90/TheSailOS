@@ -8,4 +8,7 @@ public enum FileKind
     Picture,
     Sound,
     Other,
+
+    /// <summary>Files packed into one. It can be unpacked.</summary>
+    Archive,
 }
