@@ -22,7 +22,7 @@ public sealed class EventLog(DiskStore store, SystemSettings settings, TimeProvi
     /// <param name="message">What happened. Never put a password or a command line here.</param>
     public void Write(EventLevel level, string user, string message)
     {
-        string time = clock.GetUtcNow().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        string time = clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         byte[] line = Encoding.UTF8.GetBytes($"{time}\t{level}\t{OneLine(user)}\t{OneLine(message)}\n");
 
         try

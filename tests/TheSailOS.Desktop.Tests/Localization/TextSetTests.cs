@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Users;
 using TheSailOS.Desktop.Localization;
+using TheSailOS.Desktop.Settings;
 
 namespace TheSailOS.Desktop.Tests.Localization;
 
@@ -14,16 +15,28 @@ public sealed partial class TextSetTests
     [MemberData(nameof(Languages))]
     public void EveryText_HasThePlaceholdersOfTheEnglishOne(InterfaceLanguage language)
     {
-        foreach (PropertyInfo property in typeof(TextSet).GetProperties().Where(property => property.PropertyType == typeof(string)))
+        foreach ((string name, string english) in GetTexts(TextSet.English))
         {
-            string english = (string)property.GetValue(TextSet.English)!;
-            string text = (string)property.GetValue(TextSet.For(language))!;
+            string text = GetTexts(TextSet.For(language))[name];
 
-            Assert.False(string.IsNullOrWhiteSpace(text), property.Name);
+            // A hint may be missing, but then in all languages.
+            Assert.Equal(string.IsNullOrWhiteSpace(english), string.IsNullOrWhiteSpace(text));
+            Assert.True(name.EndsWith(".Hint", StringComparison.Ordinal) || text.Length > 0, name);
             Assert.Equal(
                 Placeholder().Matches(english).Select(match => match.Value).Order(),
                 Placeholder().Matches(text).Select(match => match.Value).Order());
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Lists_ForChoices_AreAsLongAsTheChoices(InterfaceLanguage language)
+    {
+        SettingsTextSet texts = TextSet.For(language).Settings;
+
+        Assert.Equal(Enum.GetValues<AccentColor>().Length, texts.AccentNames.Distinct().Count());
+        Assert.Equal(Enum.GetValues<WallpaperScene>().Length - 1, texts.SceneNames.Distinct().Count());
+        Assert.Equal(TextSet.English.Settings.ServiceNames.Keys.Order(), texts.ServiceNames.Keys.Order());
     }
 
     [Theory]
@@ -51,6 +64,29 @@ public sealed partial class TextSetTests
 
         Assert.Equal(problems.Length, problems.Select(problem => TextSet.For(language).Describe(problem, 8)).Distinct().Count());
         Assert.Contains("8", TextSet.For(language).Describe(AccountProblem.PasswordTooShort, 8), StringComparison.Ordinal);
+    }
+
+    private static Dictionary<string, string> GetTexts(TextSet texts)
+    {
+        var result = new Dictionary<string, string>();
+        foreach (object set in new object[] { texts, texts.Settings })
+        {
+            foreach (PropertyInfo property in set.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                switch (property.GetValue(set))
+                {
+                    case string text:
+                        result.Add($"{set.GetType().Name}.{property.Name}", text);
+                        break;
+                    case SettingText line:
+                        result.Add($"{property.Name}.Title", line.Title);
+                        result.Add($"{property.Name}.Hint", line.Hint);
+                        break;
+                }
+            }
+        }
+
+        return result;
     }
 
     [GeneratedRegex(@"\{\d\}")]

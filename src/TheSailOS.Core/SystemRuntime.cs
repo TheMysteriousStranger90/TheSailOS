@@ -5,6 +5,9 @@ using TheSailOS.Core.Scheduling;
 using TheSailOS.Core.Services;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Sound;
+using TheSailOS.Core.Storage;
+using TheSailOS.Core.Time;
+using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core;
 
@@ -14,22 +17,31 @@ public sealed class SystemRuntime
     private readonly SchedulerService _scheduler;
 
     /// <param name="system">The opened volume.</param>
-    /// <param name="clock">The time.</param>
     /// <param name="probe">Threads and processors.</param>
     /// <param name="network">The network card.</param>
     /// <param name="sound">The sound card.</param>
     /// <param name="keyboard">The keyboard.</param>
+    /// <param name="disks">The disks.</param>
     public SystemRuntime(
-        SailSystem system, TimeProvider clock, ISystemProbe probe, INetworkControl network, ISoundOutput sound, IKeyboardControl keyboard)
+        SailSystem system, ISystemProbe probe, INetworkControl network, ISoundOutput sound, IKeyboardControl keyboard, IDiskControl disks)
     {
         ArgumentNullException.ThrowIfNull(system);
 
         System = system;
-        Clock = clock;
+        SystemClock clock = system.Clock;
         NetworkControl = network;
+        Disks = disks;
         Processes = new ProcessTable(probe, clock);
         Sessions = new SessionTable(clock);
         Tasks = new TaskTable(system.Store, clock);
+        Accounts = new AccountManager(system, Tasks);
+        system.Settings.Changed += name =>
+        {
+            if (name.StartsWith(SystemClock.SettingPrefix, StringComparison.Ordinal))
+            {
+                Tasks.Replan();
+            }
+        };
         Timers = new TimerTable(clock);
         Sound = new SoundPlayer(sound, system.Settings);
         Network = new NetworkService(network, system.Store, system.Log);
@@ -49,9 +61,13 @@ public sealed class SystemRuntime
 
     public SailSystem System { get; }
 
-    public TimeProvider Clock { get; }
+    public SystemClock Clock => System.Clock;
 
     public INetworkControl NetworkControl { get; }
+
+    public IDiskControl Disks { get; }
+
+    public AccountManager Accounts { get; }
 
     public ProcessTable Processes { get; }
 
@@ -74,6 +90,22 @@ public sealed class SystemRuntime
     public CommandRegistry Commands { get; }
 
     public CommandInterpreter Interpreter { get; }
+
+    public bool IsNetworkOn => Services.IsRunning(Network.Name);
+
+    /// <summary>Connects the machine until the next start, or takes it from the network.</summary>
+    public void SwitchNetwork(bool isOn)
+    {
+        if (isOn)
+        {
+            Services.Start(Network.Name);
+        }
+        else
+        {
+            Services.Stop(Network.Name);
+            NetworkControl.Disable();
+        }
+    }
 
     /// <summary>Runs a task now, in addition to its schedule.</summary>
     public void StartTask(ScheduledTask task) => _scheduler.StartTask(task);

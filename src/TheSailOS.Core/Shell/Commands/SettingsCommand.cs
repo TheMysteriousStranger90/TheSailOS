@@ -23,7 +23,7 @@ public sealed class SettingsCommand(SailSystem system) : IShellCommand
             case []:
                 foreach (SettingDefinition definition in SystemSettings.Definitions)
                 {
-                    context.Output.WriteLine($"{definition.Name,-22} {system.Settings[definition.Name],6}  {definition.Description}");
+                    context.Output.WriteLine($"{definition.Name,-24} {system.Settings[definition.Name],6}  {definition.Description}");
                 }
 
                 return ExitCode.Success;
@@ -32,7 +32,7 @@ public sealed class SettingsCommand(SailSystem system) : IShellCommand
                 context.Output.WriteLine(system.Settings[name]);
                 return ExitCode.Success;
 
-            case [var name, var text] when int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int value):
+            case [var name, var text] when int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value):
                 system.Settings.Set(name, value);
                 system.Log.Write(EventLevel.Info, context.Session.UserName, $"Setting {name} = {value}");
                 return ExitCode.Success;

@@ -23,7 +23,7 @@ public sealed class NotificationCenter(TimeProvider clock)
 
     public void Add(string text, bool isImportant = false)
     {
-        var notification = new Notification(++_lastId, clock.GetUtcNow(), text, isImportant);
+        var notification = new Notification(++_lastId, clock.GetLocalNow(), text, isImportant);
         _items.Insert(0, notification);
         if (_items.Count > MaximumKept)
         {

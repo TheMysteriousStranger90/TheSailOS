@@ -1,10 +1,8 @@
-using TheSailOS.Core.Logging;
-using TheSailOS.Core.Security;
 using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core.Shell.Commands.Users;
 
-public sealed class UserAdminCommand(SailSystem system) : IShellCommand
+public sealed class UserAdminCommand(SailSystem system, AccountManager accounts) : IShellCommand
 {
     public string Name => "useradmin";
 
@@ -20,36 +18,35 @@ public sealed class UserAdminCommand(SailSystem system) : IShellCommand
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        UserDirectory users = system.Users;
+        string administrator = context.Session.UserName;
         switch (context.Arguments)
         {
             case ["grant", var name]:
-                users.AddToGroup(name, Identity.AdministratorsGroup);
+                accounts.SetAdministrator(administrator, name, isAdministrator: true);
                 break;
             case ["revoke", var name]:
-                users.RemoveFromGroup(name, Identity.AdministratorsGroup);
+                accounts.SetAdministrator(administrator, name, isAdministrator: false);
                 break;
             case ["join", var name, var group]:
-                users.AddToGroup(name, group);
+                accounts.SetMembership(administrator, name, group, isMember: true);
                 break;
             case ["leave", var name, var group]:
-                users.RemoveFromGroup(name, group);
+                accounts.SetMembership(administrator, name, group, isMember: false);
                 break;
             case ["enable" or "unlock", var name]:
-                users.SetDisabled(name, isDisabled: false);
+                accounts.SetDisabled(administrator, name, isDisabled: false);
                 break;
             case ["disable", var name]:
-                users.SetDisabled(name, isDisabled: true);
+                accounts.SetDisabled(administrator, name, isDisabled: true);
                 break;
             case ["reset", var name]:
-                UserAccount account = users.Get(name);
-                users.SetPassword(account.Name, context.Terminal.Prompt.ReadSecret($"New password for {account.Name}: "), mustChange: true);
+                UserAccount account = system.Users.Get(name);
+                accounts.ResetPassword(administrator, account.Name, context.Terminal.Prompt.ReadSecret($"New password for {account.Name}: "));
                 break;
             default:
                 return ExitCode.InvalidUsage;
         }
 
-        system.Log.Write(EventLevel.Info, context.Session.UserName, $"useradmin {string.Join(' ', context.Arguments)}");
         return ExitCode.Success;
     }
 }

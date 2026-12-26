@@ -24,6 +24,14 @@
   <StreamGeometry x:Key="Icon.Keyboard">M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8</StreamGeometry>
   <StreamGeometry x:Key="Icon.Shield">M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Moon">M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Screen">M3 5h18v11H3zM9 20h6M12 16v4</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Globe">M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Mouse">M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0zM12 8v3</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Person">M10 4.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M4 9l8 1 8-1M12 10v5M12 15l-3 6M12 15l3 6</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Disk">M4 7c0-4 16-4 16 0v10c0 4-16 4-16 0zM4 7c0 4 16 4 16 0M4 12c0 4 16 4 16 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Gears">M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Calendar">M4 6h16v14H4zM4 11h16M8 3v5M16 3v5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Dock">M3 5h18v14H3zM7 16h.01M12 16h.01M17 16h.01</StreamGeometry>
   <StreamGeometry x:Key="Icon.Previous">M14 6l-6 6 6 6</StreamGeometry>
   <StreamGeometry x:Key="Icon.Trash">M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13</StreamGeometry>
 </ResourceDictionary>

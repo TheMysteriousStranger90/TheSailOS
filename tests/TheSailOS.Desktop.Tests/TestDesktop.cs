@@ -1,5 +1,6 @@
 using TheSailOS.AvaloniaBackend;
 using TheSailOS.Core;
+using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
 
@@ -13,7 +14,7 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
     public TestDesktop(bool withUsers = true)
     {
         Volume = new TemporarySystem(withUsers);
-        var runtime = new SystemRuntime(Volume.System, Volume.Clock, new FakeProbe(), Network, Sound, Keyboard);
+        var runtime = new SystemRuntime(Volume.System, new FakeProbe(), Network, Sound, Keyboard, new FakeDisks());
         Context = new DesktopContext(runtime, this, this);
     }
 
@@ -29,18 +30,10 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
 
     public bool HasTextConsole => true;
 
-    /// <summary>Passed on to the real host once there is one.</summary>
-    public double Scaling
-    {
-        get => Screen?.Scaling ?? 1;
-        set
-        {
-            if (Screen is { } screen)
-            {
-                screen.Scaling = value;
-            }
-        }
-    }
+    public (int Width, int Height) ScreenSize => (1280, 800);
+
+    /// <summary>What the host was told last.</summary>
+    public DesktopPreferences Used { get; private set; } = new();
 
     public SailAvaloniaHost? Screen { get; set; }
 
@@ -59,11 +52,15 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
         }
     }
 
-    public void UseColors(bool isNight)
+    /// <summary>Passed on to the real host once there is one.</summary>
+    public void Use(DesktopPreferences preferences)
     {
-        if (Screen is not null)
+        Used = preferences;
+        if (Screen is { } screen)
         {
-            App.UseColors(isNight);
+            App.UseColors(preferences.Theme, preferences.Accent);
+            screen.Scaling = preferences.Scale / 100.0;
+            screen.PointerScaling = preferences.PointerSize / 100.0;
         }
     }
 

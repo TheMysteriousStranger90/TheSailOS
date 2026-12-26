@@ -1,3 +1,5 @@
+using TheSailOS.Desktop.Settings;
+
 namespace TheSailOS.Desktop.Localization;
 
 public sealed partial class TextSet
@@ -131,5 +133,7 @@ public sealed partial class TextSet
         ShortcutConsoles = "Рабочий стол и текстовые консоли",
         Gallery = "Галерея отрисовки",
         GalleryHint = "Всё, что умеет рисовать система",
+        AllSettings = "Все настройки",
+        Settings = SettingsTextSet.Russian,
     };
 }

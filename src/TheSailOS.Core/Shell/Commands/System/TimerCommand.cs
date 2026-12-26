@@ -3,7 +3,7 @@ using TheSailOS.Core.Scheduling;
 
 namespace TheSailOS.Core.Shell.Commands.System;
 
-public sealed class TimerCommand(TimerTable timers, TimeProvider clock) : IShellCommand
+public sealed class TimerCommand(TimerTable timers) : IShellCommand
 {
     public string Name => "timer";
 
@@ -21,7 +21,7 @@ public sealed class TimerCommand(TimerTable timers, TimeProvider clock) : IShell
             case [] or ["list"]:
                 foreach (UserTimer timer in timers.GetTimers(owner))
                 {
-                    context.Output.WriteLine($"{timer.Id,3}  in {TimeText.Format(timer.Due - clock.GetUtcNow()),-10} {timer.Text}");
+                    context.Output.WriteLine($"{timer.Id,3}  in {TimeText.Format(timer.Due - timers.Now),-10} {timer.Text}");
                 }
 
                 return ExitCode.Success;

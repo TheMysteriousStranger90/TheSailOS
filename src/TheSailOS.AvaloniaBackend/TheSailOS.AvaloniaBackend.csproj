@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Also in debug builds: the loops over pixels are several times slower without it, and with them the screen tests. -->
+    <Optimize>true</Optimize>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The backend interfaces of Avalonia are private and change between releases. That is why

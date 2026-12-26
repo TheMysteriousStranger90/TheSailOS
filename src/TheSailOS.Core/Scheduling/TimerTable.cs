@@ -8,6 +8,9 @@ public sealed class TimerTable(TimeProvider clock)
     private readonly SortedDictionary<int, UserTimer> _timers = [];
     private int _lastId;
 
+    /// <summary>A time that only goes forward, also when somebody sets the clock.</summary>
+    public TimeSpan Now => clock.GetElapsedTime(0);
+
     public IReadOnlyList<UserTimer> GetTimers(string owner)
     {
         lock (_lock)
@@ -25,7 +28,7 @@ public sealed class TimerTable(TimeProvider clock)
                 throw new ArgumentException($"You already have {MaximumTimersPerUser} timers.");
             }
 
-            var added = new UserTimer(++_lastId, owner, clock.GetUtcNow() + time, text);
+            var added = new UserTimer(++_lastId, owner, Now + time, text);
             _timers.Add(added.Id, added);
             return added;
         }
@@ -47,7 +50,7 @@ public sealed class TimerTable(TimeProvider clock)
 
     internal IReadOnlyList<UserTimer> TakeDue()
     {
-        DateTimeOffset now = clock.GetUtcNow();
+        TimeSpan now = Now;
         lock (_lock)
         {
             UserTimer[] due = [.. _timers.Values.Where(timer => timer.Due <= now)];

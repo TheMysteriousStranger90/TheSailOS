@@ -8,12 +8,16 @@ namespace TheSailOS.Desktop.Shell;
 /// <summary>Everything on the screen: the login, or the desktop of a session with a lock or a question over it.</summary>
 public sealed partial class RootViewModel : ObservableObject
 {
+    private static readonly TimeSpan s_grantTime = TimeSpan.FromMinutes(5);
+
     private readonly DesktopContext _context;
 
     /// <summary>The session of the shell the desktop was started from. It goes on after the desktop.</summary>
     private readonly ShellSession? _borrowed;
     private SessionEntry? _entry;
-    private DateTimeOffset _lastInput;
+    private long _lastInput;
+    private string? _grantedBy;
+    private long _grantEnd;
 
     /// <param name="context">The services.</param>
     /// <param name="session">The session of a shell that starts the desktop, or <see langword="null"/> to begin with the login.</param>
@@ -41,7 +45,20 @@ public sealed partial class RootViewModel : ObservableObject
     /// <summary>Raised when the desktop was started by a shell and its user leaves.</summary>
     public event EventHandler? ExitRequested;
 
+    public DesktopContext Context => _context;
+
     public Localizer L => _context.Localizer;
+
+    /// <summary>
+    /// The administrator who has allowed changes of the system for a few minutes, or <see langword="null"/>. It ends
+    /// with a lock, with the session, and when the administrator loses the rights.
+    /// </summary>
+    public string? GrantedBy =>
+        _grantedBy is { } name
+        && _context.Runtime.Clock.GetTimestamp() < _grantEnd
+        && _context.Runtime.System.Users.Find(name) is { IsDisabled: false, Identity.IsAdministrator: true }
+            ? name
+            : null;
 
     [ObservableProperty]
     public partial SignInViewModel? SignIn { get; private set; }
@@ -70,7 +87,7 @@ public sealed partial class RootViewModel : ObservableObject
     /// <summary>The user has touched the mouse or the keyboard.</summary>
     public void NoteInput()
     {
-        _lastInput = _context.Runtime.Clock.GetUtcNow();
+        _lastInput = _context.Runtime.Clock.GetTimestamp();
         _context.Runtime.Memory.NoteActivity();
     }
 
@@ -94,7 +111,7 @@ public sealed partial class RootViewModel : ObservableObject
         desktop.Refresh();
         int minutes = _context.Runtime.System.Settings["desktop.lock-minutes"];
         if (Lock is null && Farewell is null && minutes > 0 && !_context.SignIn.IsLive
-            && _context.Runtime.Clock.GetUtcNow() - _lastInput > TimeSpan.FromMinutes(minutes))
+            && _context.Runtime.Clock.GetElapsedTime(_lastInput) > TimeSpan.FromMinutes(minutes))
         {
             desktop.Lock();
         }
@@ -106,6 +123,7 @@ public sealed partial class RootViewModel : ObservableObject
         {
             // A question that was left open must not be answered by somebody else later.
             Dialog?.Cancel();
+            EndGrant();
             Lock = new LockViewModel(_context, desktop.Session, Unlock);
             Lock.Refresh();
             _context.Host.Log("desktop locked");
@@ -120,6 +138,7 @@ public sealed partial class RootViewModel : ObservableObject
         }
 
         Dialog?.Cancel();
+        EndGrant();
         Desktop = null;
         Lock = null;
         desktop.Dispose();
@@ -149,18 +168,36 @@ public sealed partial class RootViewModel : ObservableObject
     /// Asks whether something may be done that changes the system for everybody. Administrators only confirm it,
     /// others need the name and the password of one.
     /// </summary>
-    public Task<bool> ApproveAsync(string action)
+    /// <returns>The name of the administrator, or <see langword="null"/> if it is not allowed.</returns>
+    public async Task<string?> ApproveAsync(string action)
     {
         if (Desktop is not { } desktop)
         {
-            return Task.FromResult(false);
+            return null;
         }
 
         TextSet texts = _context.Texts;
         bool isAdministrator = desktop.Session.Identity.IsAdministrator;
         string text = TextSet.Format(isAdministrator ? texts.ApprovalOwn : texts.ApprovalText, action);
-        return ShowAsync(new DialogViewModel(_context, desktop.Session, texts.ApprovalTitle, text, texts.Allow) { Action = isAdministrator ? null : action });
+        var dialog = new DialogViewModel(_context, desktop.Session, texts.ApprovalTitle, text, texts.Allow) { Action = isAdministrator ? null : action };
+        return await ShowAsync(dialog) ? dialog.Approver ?? desktop.Session.UserName : null;
     }
+
+    /// <summary>Asks once for several changes, so that nobody has to type a password for each of them.</summary>
+    public async Task GrantAsync(string action)
+    {
+        if (await ApproveAsync(action) is { } administrator)
+        {
+            _grantedBy = administrator;
+            ExtendGrant();
+        }
+    }
+
+    /// <summary>Somebody is still changing the system.</summary>
+    public void ExtendGrant() =>
+        _grantEnd = _context.Runtime.Clock.GetTimestamp() + (long)(s_grantTime.TotalSeconds * _context.Runtime.Clock.TimestampFrequency);
+
+    public void EndGrant() => _grantedBy = null;
 
     [RelayCommand]
     public async Task TurnOffAsync(bool isRestart)

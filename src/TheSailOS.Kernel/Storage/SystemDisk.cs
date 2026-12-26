@@ -3,6 +3,7 @@ using Cosmos.Kernel.System.FileSystem;
 using Cosmos.Kernel.System.FileSystem.Fat;
 using Cosmos.Kernel.System.Storage;
 using TheSailOS.Core;
+using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Kernel.Storage;
 
@@ -61,10 +62,9 @@ internal static class SystemDisk
         return createRuntime(OpenLive());
     }
 
-    /// <summary>The size and the free space of the system volume in bytes.</summary>
-    public static (ulong Total, ulong Free) GetSpace() =>
+    public static VolumeSpace GetSpace() =>
         VfsManager.TryStatFs(MountPoint, out VfsStatFs stats)
-            ? (stats.Blocks * stats.BlockSize, stats.AvailableBlocks * stats.BlockSize)
+            ? new VolumeSpace(Current?.Name, stats.Blocks * stats.BlockSize, stats.AvailableBlocks * stats.BlockSize)
             : throw new IOException("The volume does not report its size.");
 
     /// <summary>Waits for a background job that is just writing, and leaves the disk complete before the power goes off.</summary>

@@ -36,15 +36,21 @@ public static class MenuSearch
         string title = Normalize(entry.Title);
         if (title.StartsWith(text, StringComparison.Ordinal))
         {
-            return 5;
+            return 6;
         }
 
         if (HasWord(title, text))
         {
+            return 5;
+        }
+
+        string[] keywords = [.. entry.Keywords.Select(Normalize)];
+        if (keywords.Any(keyword => keyword.StartsWith(text, StringComparison.Ordinal)))
+        {
             return 4;
         }
 
-        if (entry.Keywords.Any(keyword => HasWord(Normalize(keyword), text)))
+        if (keywords.Any(keyword => HasWord(keyword, text)))
         {
             return 3;
         }
@@ -52,8 +58,18 @@ public static class MenuSearch
         return title.Contains(text, StringComparison.Ordinal) ? 2 : HasWord(Normalize(entry.Description), text) ? 1 : NotFound;
     }
 
-    private static bool HasWord(string text, string start) =>
-        text.StartsWith(start, StringComparison.Ordinal) || text.Contains(" " + start, StringComparison.Ordinal);
+    private static bool HasWord(string text, string start)
+    {
+        for (int i = text.IndexOf(start, StringComparison.Ordinal); i >= 0; i = text.IndexOf(start, i + 1, StringComparison.Ordinal))
+        {
+            if (i == 0 || !char.IsLetterOrDigit(text[i - 1]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Small letters, no accents and no ё, because people leave them out.</summary>
     private static string Normalize(string text)

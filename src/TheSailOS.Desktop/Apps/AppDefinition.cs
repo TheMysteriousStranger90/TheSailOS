@@ -1,4 +1,5 @@
 using TheSailOS.Desktop.Localization;
+using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Desktop.Apps;
 
@@ -16,7 +17,7 @@ public sealed record AppDefinition(
     string Icon,
     Func<TextSet, string> Title,
     Func<TextSet, string> Description,
-    Func<DesktopContext, string, object> Create,
+    Func<DesktopViewModel, object> Create,
     int Width,
     int Height,
     bool IsPinned = true);

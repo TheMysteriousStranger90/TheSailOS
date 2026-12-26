@@ -20,5 +20,6 @@
       <TextBlock Grid.Column="1" Text="{Binding ScaleText}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <Button x:Name="LargerButton" Grid.Column="2" Classes="sail square" Content="+" Command="{Binding EnlargeCommand}" />
     </Grid>
+    <Button x:Name="AllSettingsButton" Classes="sail text quiet" HorizontalAlignment="Stretch" Margin="0,8,0,0" Content="{Binding L.Current.AllSettings}" Command="{Binding ShowSettingsCommand}" />
   </StackPanel>
 </UserControl>

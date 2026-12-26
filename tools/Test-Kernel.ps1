@@ -10,9 +10,10 @@
        It also types in the Russian and the Italian keyboard layout.
     3. In another machine it uses the desktop with the virtual mouse and keyboard: menu, dock, windows,
        panels, notifications, lock, and a gallery with popups and the clipboard.
-    4. In a third one it sets up an empty disk image, creates two users and checks after a restart
+    4. In a third one it changes the settings: colours, wallpaper, mouse, clock, and an export.
+    5. In a fourth one it sets up an empty disk image, creates two users and checks after a restart
        that passwords stay hidden and that nobody gets around the permissions.
-    5. In a fourth one it uses the network against small servers in this script, records the sound card
+    6. In a fifth one it uses the network against small servers in this script, records the sound card
        into a file and measures it, and works on two consoles.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
@@ -23,7 +24,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Security', 'Services')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Security', 'Services')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -31,7 +32,7 @@ param(
     [int] $TimeoutSeconds = 90,
     # Runs only a long session on the desktop: windows open, move and close, the menu searches, the colours change.
     [int] $SoakMinutes = 0,
-    # Four machines run at once, so not too much for each. Even less makes the garbage collector work.
+    # Five machines run at once, so not too much for each. Even less makes the garbage collector work.
     [int] $MemoryMB = 512
 )
 
@@ -193,9 +194,16 @@ function Show-Console($Machine, [int] $Console) {
 # Waits for a line of the kernel that was not there before the last call.
 function Wait-Line($Machine, [string] $Pattern, [string] $What = $Pattern) {
     $start = [int] $Machine.Position
-    $seconds = Wait-SerialLog $Machine.Log { param($text) $text.Length -gt $start -and $text.Substring($start) -match $Pattern }.GetNewClosure() $What $Machine.Process
-    $text = Get-Content $Machine.Log -Raw
-    $Machine.Position = $start + [regex]::Match($text.Substring($start), $Pattern).Index + [regex]::Match($text.Substring($start), $Pattern).Length
+    # Keeps the place of the line: read a second time, the log might be shorter while QEMU is writing it.
+    $found = @{}
+    [void](Wait-SerialLog $Machine.Log {
+            param($text)
+            if ($text.Length -le $start) { return $false }
+            $match = [regex]::Match($text.Substring($start), $Pattern)
+            $found.End = $start + $match.Index + $match.Length
+            $match.Success
+        }.GetNewClosure() $What $Machine.Process)
+    $Machine.Position = $found.End
 }
 
 function Stop-Machine($Machine) {
@@ -225,11 +233,11 @@ function Invoke-Line($Machine, [string[]] $Lines, [string] $Expected, [string] $
     "PASS  $What -> $actual"
 }
 
-# Alt+Shift, held a little longer than other keys: the kernel looks at them 50 times a second.
+# Alt+Shift, held for as long as somebody quick would do it.
 function Switch-Layout($Machine, [string] $Expected) {
     $count = [regex]::Matches((Get-Content $Machine.Log -Raw), "keyboard $Expected").Count
     $keys = @(@{ type = 'qcode'; data = 'alt' }, @{ type = 'qcode'; data = 'shift' })
-    Invoke-Qmp $Machine.Qmp 'send-key' @{ keys = $keys; 'hold-time' = 150 }
+    Invoke-Qmp $Machine.Qmp 'send-key' @{ keys = $keys; 'hold-time' = 50 }
     $pattern = "keyboard $Expected"
     [void](Wait-SerialLog $Machine.Log { param($text) [regex]::Matches($text, $pattern).Count -gt $count }.GetNewClosure() "the layout $Expected" $Machine.Process)
     Start-Sleep -Milliseconds 300
@@ -416,7 +424,7 @@ function Test-Desktop {
         $machine.X = 640; $machine.Y = 400
         Open-FromMenu $machine 'shor'
         Wait-Line $machine 'windows=1 active=shortcuts placement=Normal' 'the window from the menu'
-        Send-Click $machine 640 738
+        Send-Click $machine 603 738
         Wait-Line $machine 'windows=2 active=about' 'the window from the dock'
         Start-Sleep -Milliseconds 700
         Save-Screenshot $qmp (Join-Path $artifacts 'desktop-windows.png')
@@ -436,8 +444,9 @@ function Test-Desktop {
         Wait-Line $machine 'active=shortcuts placement=Normal workspace=1' 'the first virtual desktop'
         'PASS  windows move, snap, switch and stay on their virtual desktop'
 
-        # Ten clicks in a second, faster than the windows are drawn: each one shows or hides the window.
-        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 714 738 -Milliseconds 50 }
+        # Ten clicks, faster than the windows are drawn: each one shows or hides the window. The button is down for only
+        # 5 ms, which no thread would notice: it proves that MouseManagerPlug works.
+        for ($i = 0; $i -lt 10; $i++) { Send-Click $machine 677 738 -Milliseconds 5; Start-Sleep -Milliseconds 60 }
         $start = $machine.Position
         [void](Wait-SerialLog $machine.Log { param($text) [regex]::Matches($text.Substring($start), 'desktop windows=2').Count -ge 10 }.GetNewClosure() 'ten quick clicks' $machine.Process)
         'PASS  no quick click is lost'
@@ -456,7 +465,7 @@ function Test-Desktop {
         Wait-Line $machine 'panel=appearance'
         Start-Sleep -Milliseconds 500
         Send-Click $machine 1166 148
-        Wait-Line $machine 'night=False'
+        Wait-Line $machine 'theme=Day'
         Start-Sleep -Milliseconds 800
         Save-Screenshot $qmp (Join-Path $artifacts 'desktop-day.png')
         Send-Click $machine 1215 248
@@ -467,7 +476,7 @@ function Test-Desktop {
         Wait-Line $machine 'scale=100'
         Start-Sleep -Milliseconds 800
         Send-Click $machine 1015 148
-        Wait-Line $machine 'night=True'
+        Wait-Line $machine 'theme=Night'
         'PASS  language, colours and scale change at once'
 
         # A text console next to the desktop, and a timer from there.
@@ -502,6 +511,110 @@ function Test-Desktop {
         if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'The desktop did not turn the machine off' }
         'PASS  the desktop turns the machine off'
         Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | ForEach-Object { "      $($_.Matches[0].Value)" }
+    }
+    catch {
+        # What was on the screen says more than the log.
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'desktop-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+    }
+}
+
+# Finds a page of the settings through the menu.
+function Open-Settings($Machine, [string] $Search, [string] $Section) {
+    Open-FromMenu $Machine $Search
+    Wait-Line $Machine "settings section=$Section" "the settings page '$Section'"
+    Start-Sleep -Milliseconds 700
+}
+
+function Test-Settings {
+    $machine = Start-Machine 'settings' -Console 1
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop started in' 'the desktop'
+        Start-Sleep -Seconds 2
+        $machine.X = 640; $machine.Y = 400
+        Send-Click $machine 751 738
+        Wait-Line $machine 'active=settings placement=Normal' 'the settings from the dock'
+        # Fills the screen, so that everything has its place.
+        Send-Key $qmp 'alt', 'w'
+        Wait-Line $machine 'active=settings placement=Maximized'
+
+        Open-Settings $machine 'colours' 'appearance'
+        foreach ($step in @(
+                @{ X = 611; Y = 330; Line = 'accent=Teal'; Name = 'teal' }
+                @{ X = 497; Y = 224; Line = 'theme=Contrast'; Name = 'contrast' }
+                @{ X = 336; Y = 224; Line = 'theme=Night'; Name = 'night' }
+                @{ X = 340; Y = 330; Line = 'accent=Sail'; Name = 'sail' })) {
+            Send-Click $machine $step.X $step.Y
+            Wait-Line $machine $step.Line
+            Start-Sleep -Milliseconds 900
+            Save-Screenshot $qmp (Join-Path $artifacts "settings-$($step.Name).png")
+        }
+        'PASS  themes and accents change at once'
+
+        Open-Settings $machine 'wallp' 'wallpaper'
+        Send-Click $machine 497 340
+        Wait-Line $machine 'wallpaper=Waves'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-wallpaper.png')
+        'PASS  the wallpaper changes'
+
+        Open-Settings $machine 'mouse' 'mouse'
+        Send-Click $machine 487 398
+        Wait-Line $machine 'desktop language'
+        Start-Sleep -Milliseconds 500
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-pointer.png')
+        Send-Click $machine 337 398
+        Wait-Line $machine 'desktop language'
+        'PASS  the size of the pointer changes'
+
+        # Changing the clock needs an administrator, whom the live system asks only for a yes.
+        Open-Settings $machine 'date and' 'clock'
+        Send-Click $machine 1170 192
+        Wait-Line $machine 'desktop asks' 'the question for an administrator'
+        Start-Sleep -Milliseconds 500
+        Send-Key $qmp 'ret'
+        Start-Sleep -Milliseconds 700
+        Send-Click $machine 1228 462
+        Wait-Line $machine 'settings changed the system' 'another time zone'
+        Send-Click $machine 1228 462
+        Wait-Line $machine 'settings changed the system' 'one more time zone'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-clock.png')
+        'PASS  an administrator changes the time zone'
+
+        Open-Settings $machine 'disks' 'disks'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-disks.png')
+        Open-Settings $machine 'users' 'users'
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-users.png')
+        Open-Settings $machine 'profiles' 'profiles'
+        Send-Click $machine 340 482
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-profiles.png')
+
+        Show-Console $machine 2
+        [void](Wait-Event $machine 'the session on the text console')
+        Invoke-Line $machine 'test $(settings time.zone-minutes) = 120' 0 'the time zone on the console'
+        Invoke-Line $machine 'grep wallpaper=waves Documents/settings.txt' 0 'the exported settings'
+        Invoke-Line $machine 'grep system.time.zone-minutes=120 Documents/settings.txt' 0 'the exported settings of the system'
+        Invoke-Line $machine 'settime 2031-02-03 04:05' 0
+        Invoke-Line $machine 'test $(date) = 2031-02-03' 0
+        Invoke-Line $machine 'grep accent=sail .desktop' 0 'the saved preferences'
+        Invoke-Line $machine 'freespace' 0
+        Show-Console $machine 1
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'settings-date.png')
+
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|settings change failed') { throw "The desktop reported '$($Matches[0])'" }
+        Select-String -Path $machine.Log -Pattern 'desktop frames=.*' | Select-Object -Last 3 | ForEach-Object { "      $($_.Matches[0].Value)" }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'settings-failed.png') }
+        throw
     }
     finally {
         Stop-Machine $machine
@@ -733,7 +846,7 @@ function Test-Services {
         'PASS  a game on the third console'
         Show-Console $machine 2
         Save-Screenshot $machine.Qmp (Join-Path $artifacts 'services.png')
-        Invoke-Line $machine 'grep tick ticks' 0 'the scheduled task has run'
+        Invoke-Line $machine 'while test ! -f ticks; do sleep 1; done; grep tick ticks' 0 'the scheduled task has run'
         Invoke-Line $machine 'service stop scheduler; service stop network; netshutdown; netstatus' 1 'services stop and the network goes off'
         Send-Text $machine.Qmp "shutdown`n"
         if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
@@ -766,8 +879,8 @@ function Test-Soak {
 
         for ($round = 1; (Get-Date) -lt $end; $round++) {
             # Two windows from the dock: open, drag to an edge and away again, switch, close.
-            Send-Click $machine 640 738
-            Send-Click $machine 714 738
+            Send-Click $machine 603 738
+            Send-Click $machine 677 738
             Send-Key $qmp 'alt', 'w'
             Send-Key $qmp 'alt', 's'
             Send-Drag $machine 640 200 3 (300 + ($round % 4) * 40)
@@ -790,6 +903,14 @@ function Test-Soak {
 
             Send-Key $qmp 'alt', 'q'
             Send-Key $qmp 'alt', 'q'
+            if ($round % 3 -eq 0) {
+                # The settings have the most controls of all windows.
+                Send-Click $machine 751 738
+                Open-FromMenu $machine ('wallp', 'network', 'security', 'users', 'colours')[($round / 3) % 5]; $menus++
+                Start-Sleep -Milliseconds 700
+                Send-Key $qmp 'alt', 'q'
+            }
+
             $log = Get-Content $machine.Log -Raw
             if ($log -cmatch $faultPattern) { throw "Kernel fault after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
             if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])' after $round rounds. See $($machine.Log)" }
@@ -827,7 +948,7 @@ else {
     # Alone, because "cosmos run" lets QEMU reserve 1 GB more than the other machines need.
     '--- Boot'
     Test-Boot
-    $jobs = foreach ($name in 'Shell', 'Desktop', 'Security', 'Services') {
+    $jobs = foreach ($name in 'Shell', 'Desktop', 'Settings', 'Security', 'Services') {
         $output = Join-Path $artifacts "test-$name.txt"
         $arguments = '-NoProfile', '-File', "`"$PSCommandPath`"", '-Test', $name, '-Accelerator', $Accelerator,
             '-TimeoutSeconds', $TimeoutSeconds, '-MemoryMB', $MemoryMB

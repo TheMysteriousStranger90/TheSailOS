@@ -10,8 +10,10 @@ using TheSailOS.AvaloniaBackend.Platform;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
+using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Users;
 using TheSailOS.Core.Windowing;
+using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Desktop.Tests.Screens;
@@ -24,6 +26,7 @@ public sealed class ScreenTests : IDisposable
 {
     private readonly MemorySink _sink = new(1280, 800);
     private readonly TestDesktop _test = new();
+    private readonly List<Task> _pictures = [];
     private SailAvaloniaHost? _host;
     private RootViewModel? _root;
 
@@ -47,12 +50,17 @@ public sealed class ScreenTests : IDisposable
         UseMenuAndWindows();
         UseKeyboard();
         UsePanels();
+        UseSettings();
         UseGallery();
         AskAnAdministrator();
         LockAndLeave();
     }
 
-    public void Dispose() => _test.Dispose();
+    public void Dispose()
+    {
+        Task.WaitAll([.. _pictures]);
+        _test.Dispose();
+    }
 
     private void LogIn()
     {
@@ -206,10 +214,10 @@ public sealed class ScreenTests : IDisposable
         Click("AppearanceButton");
         Click("DayButton");
         Save("day");
-        Assert.False(Desktop.Preferences.IsNight);
+        Assert.Equal(DesktopTheme.Day, Desktop.Preferences.Theme);
         Click("LargerButton");
         Click("LargerButton");
-        Assert.Equal(1.5, _test.Scaling);
+        Assert.Equal(1.5, Host.Scaling);
         Assert.Equal(new WindowBounds(0, 72, 853, 357), Desktop.Manager.WorkArea);
         Click("shortcuts");
         Save("scale-150");
@@ -224,7 +232,7 @@ public sealed class ScreenTests : IDisposable
 
         // Everything is kept for the next session.
         WaitUntil(() => _test.Volume.ReadFile("/Home/anna/.desktop").Contains("scale=100", StringComparison.Ordinal));
-        Assert.Contains("night=yes", _test.Volume.ReadFile("/Home/anna/.desktop"), StringComparison.Ordinal);
+        Assert.Contains("theme=night", _test.Volume.ReadFile("/Home/anna/.desktop"), StringComparison.Ordinal);
 
         _test.Context.Runtime.Sessions.Notify("anna", "Timer 1: the tea is ready");
         WaitUntil(() => Desktop.Toasts.Count == 1);
@@ -249,6 +257,91 @@ public sealed class ScreenTests : IDisposable
         ClickAt(300, 300);
         Assert.False(Desktop.IsSomethingOpen);
         AssertScreenIsUpToDate();
+    }
+
+    private void UseSettings()
+    {
+        // From the panel to the full settings.
+        Click("AppearanceButton");
+        Click("AllSettingsButton");
+        ManagedWindow window = Desktop.Manager.Active!;
+        Assert.Equal("settings", window.AppId);
+        Save("settings-appearance");
+        Click("accent-Teal");
+        Save("settings-teal");
+        AssertScreenIsUpToDate();
+        Click("theme-Contrast");
+        Save("settings-contrast");
+        Click("theme-Day");
+        Click("accent-Orange");
+        Save("settings-day");
+        Click("theme-Night");
+        Click("accent-Sail");
+
+        // The scene behind the window and the samples in it.
+        Click("wallpaper");
+        Click("scene-Waves");
+        Save("settings-wallpaper");
+        Assert.Equal(WallpaperScene.Waves, _test.Context.Backdrop!.Scene);
+        AssertScreenIsUpToDate();
+        SavePicture("/Home/anna/Documents/sea.png");
+        Click("picture");
+        Type("~/Documents/sea.png");
+        Click("picture-ok");
+        WaitUntil(() => _test.Context.Backdrop is { Picture: not null });
+        Save("settings-picture");
+        Assert.Empty(Desktop.Notifications.Items);
+        Click("scene-Moon");
+        Save("settings-moon");
+        Click("scene-Sails");
+
+        // The search leads to a line, also in another language.
+        Click("SearchBox", window);
+        Type("часовой");
+        Save("settings-search");
+        Press(Key.Enter);
+        Assert.Equal("clock", Settings.Selected.Id);
+        Save("settings-found");
+        Press(Key.A, KeyModifiers.Control);
+        Press(Key.Back);
+        Assert.False(Settings.IsSearching);
+
+        // An administrator allows it once for several changes.
+        Click("UnlockButton");
+        Root.Dialog!.Name = "root";
+        Click("PasswordBox");
+        Type(TemporarySystem.AdminPassword);
+        Press(Key.Enter);
+        WaitUntil(() => Settings.IsUnlocked);
+        Click("More", window);
+        Click("More", window);
+        WaitUntil(() => _test.Volume.System.Settings["time.zone-minutes"] == 120);
+        Save("settings-clock");
+
+        foreach (string section in Settings.Sections.Select(section => section.Id).ToArray())
+        {
+            Settings.Show(section);
+            Host.RunUntilIdle(400);
+            Save($"settings-page-{section}");
+        }
+
+        AssertScreenIsUpToDate();
+        Press(Key.W, KeyModifiers.Alt);
+        Settings.Show("wallpaper");
+        Run();
+        Save("settings-maximized");
+        Press(Key.S, KeyModifiers.Alt);
+        Click("LanguageButton");
+        Click("language-RU");
+        Settings.Show("users");
+        Run();
+        Save("settings-russian");
+        Click("language-EN");
+        Click("LanguageButton");
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+        Assert.Null(Root.GrantedBy);
+        _test.Volume.System.Settings.Set("time.zone-minutes", 0);
     }
 
     private void UseGallery()
@@ -379,6 +472,25 @@ public sealed class ScreenTests : IDisposable
         _test.Context.Runtime.Services.Stop("network");
     }
 
+    private SettingsViewModel Settings => Desktop.Windows.Select(window => window.Content).OfType<SettingsViewModel>().Single();
+
+    /// <summary>A picture of another shape than the screen, in the home directory of a user.</summary>
+    private void SavePicture(string path)
+    {
+        var picture = new PixelBuffer(300, 300);
+        for (int y = 0; y < picture.Height; y++)
+        {
+            for (int x = 0; x < picture.Width; x++)
+            {
+                picture.Row(y)[x] = unchecked((int)0xFF000000) | (x * 255 / 300 << 16) | (y * 255 / 300 << 8) | 0x60;
+            }
+        }
+
+        using var file = new MemoryStream();
+        PngEncoder.Encode(picture, file);
+        _test.Volume.System.Files.WriteAllBytes(Desktop.Session.Identity, SailPath.Parse(path), file.ToArray());
+    }
+
     private void Run() => Host.RunUntilIdle();
 
     private void WaitUntil(Func<bool> condition)
@@ -469,7 +581,15 @@ public sealed class ScreenTests : IDisposable
     {
         string directory = Path.Combine(AppContext.BaseDirectory, "screens");
         Directory.CreateDirectory(directory);
-        using FileStream file = File.Create(Path.Combine(directory, name + ".png"));
-        PngEncoder.Encode(Host.Frame, file);
+
+        // Making the files takes longer than drawing the screen, so it happens next to the test.
+        PixelBuffer frame = Host.Frame;
+        var copy = new PixelBuffer(frame.Width, frame.Height);
+        frame.Pixels.AsSpan(0, copy.Pixels.Length).CopyTo(copy.Pixels);
+        _pictures.Add(Task.Run(() =>
+        {
+            using FileStream file = File.Create(Path.Combine(directory, name + ".png"));
+            PngEncoder.Encode(copy, file);
+        }));
     }
 }

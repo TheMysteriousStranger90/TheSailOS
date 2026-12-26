@@ -5,7 +5,7 @@
              x:Class="TheSailOS.Desktop.Shell.RootView"
              x:DataType="vm:RootViewModel">
   <Panel>
-    <c:Wallpaper />
+    <c:Wallpaper Backdrop="{Binding Context.Backdrop}" />
     <ContentControl Content="{Binding SignIn}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.ContentTemplate>
         <DataTemplate x:DataType="vm:SignInViewModel"><vm:SignInView /></DataTemplate>

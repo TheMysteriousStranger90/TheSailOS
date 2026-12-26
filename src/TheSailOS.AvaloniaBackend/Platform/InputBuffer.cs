@@ -15,10 +15,33 @@ public sealed class InputBuffer
     private int _y;
     private PointerButtons _buttons;
     private KeyModifiers _modifiers;
+    private volatile bool _isLeftHanded;
+    private volatile bool _isScrollReversed;
+
+    /// <summary>The right button does what the left one usually does.</summary>
+    public bool IsLeftHanded
+    {
+        get => _isLeftHanded;
+        set => _isLeftHanded = value;
+    }
+
+    /// <summary>The content follows the wheel.</summary>
+    public bool IsScrollReversed
+    {
+        get => _isScrollReversed;
+        set => _isScrollReversed = value;
+    }
 
     /// <summary>Reports the state of the mouse. Only changes become events.</summary>
     public void SetPointer(int x, int y, PointerButtons buttons, KeyModifiers modifiers)
     {
+        if (IsLeftHanded)
+        {
+            buttons = (buttons & PointerButtons.Middle)
+                | (buttons.HasFlag(PointerButtons.Left) ? PointerButtons.Right : 0)
+                | (buttons.HasFlag(PointerButtons.Right) ? PointerButtons.Left : 0);
+        }
+
         lock (_lock)
         {
             if (x == _x && y == _y && buttons == _buttons)
@@ -47,6 +70,7 @@ public sealed class InputBuffer
     /// <param name="modifiers">The keys held down.</param>
     public void Scroll(int lines, KeyModifiers modifiers)
     {
+        lines = IsScrollReversed ? -lines : lines;
         lock (_lock)
         {
             if (_events is [.., { Kind: InputEventKind.Scroll } last] && last.Modifiers == modifiers)

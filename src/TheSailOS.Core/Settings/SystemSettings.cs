@@ -1,17 +1,27 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Settings;
 
-/// <summary>Settings of the whole system, kept in <c>/System/settings.db</c>. Every value has a safe range.</summary>
+/// <summary>
+/// Settings of the whole system, kept in <c>/System/settings.db</c>. Every value has a safe range. Reading never waits
+/// for the disk, because the desktop and the clock do it all the time.
+/// </summary>
 public sealed class SystemSettings
 {
+    /// <summary>About 60 years in seconds.</summary>
+    internal const int MaximumClockCorrection = 2_000_000_000;
+
     private static readonly SailPath s_path = SailPath.Parse("/System/settings.db");
 
     private readonly DiskStore _store;
     private readonly RecordFile _file;
-    private readonly Dictionary<string, int> _values = new(StringComparer.OrdinalIgnoreCase);
+    private volatile ImmutableDictionary<string, int> _values = ImmutableDictionary.Create<string, int>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Raised with the name of a setting after it was saved, on the thread that has changed it.</summary>
+    public event Action<string>? Changed;
 
     public SystemSettings(DiskStore store)
     {
@@ -21,11 +31,11 @@ public sealed class SystemSettings
         {
             if (fields.Length == 2
                 && Find(fields[0]) is { } definition
-                && int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int value)
+                && int.TryParse(fields[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
                 && value >= definition.Minimum
                 && value <= definition.Maximum)
             {
-                _values[definition.Name] = value;
+                _values = _values.SetItem(definition.Name, value);
             }
         }
     }
@@ -44,6 +54,9 @@ public sealed class SystemSettings
         new("desktop.start", 1, 0, 1, "1 starts the desktop on the first console, 0 the shell; takes effect at the next start"),
         new("desktop.language", 0, 0, 2, "Language of the login screen and of new users: 0 English, 1 Russian, 2 Italian"),
         new("desktop.lock-minutes", 10, 0, 240, "Minutes without input after which the desktop locks itself, 0 for never"),
+        new("time.zone-minutes", 0, -12 * 60, 14 * 60, "Difference of the time zone to UTC in minutes, without summer time"),
+        new("time.summer", 0, 0, 1, "1 adds the hour of summer time"),
+        new("time.correction-seconds", 0, -MaximumClockCorrection, MaximumClockCorrection, "What the hardware clock is wrong by"),
     ];
 
     public int MinimumPasswordLength => this["password.min-length"];
@@ -68,10 +81,7 @@ public sealed class SystemSettings
         get
         {
             SettingDefinition definition = Find(name) ?? throw new ArgumentException($"There is no setting '{name}'.");
-            lock (_store.SyncRoot)
-            {
-                return _values.GetValueOrDefault(definition.Name, definition.Default);
-            }
+            return _values.GetValueOrDefault(definition.Name, definition.Default);
         }
     }
 
@@ -85,11 +95,14 @@ public sealed class SystemSettings
 
         lock (_store.SyncRoot)
         {
-            _values[definition.Name] = value;
-            _file.Save(_values
+            ImmutableDictionary<string, int> changed = _values.SetItem(definition.Name, value);
+            _file.Save(changed
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
                 .Select(pair => new[] { pair.Key, pair.Value.ToString(CultureInfo.InvariantCulture) }));
+            _values = changed;
         }
+
+        Changed?.Invoke(definition.Name);
     }
 
     private static SettingDefinition? Find(string name) =>

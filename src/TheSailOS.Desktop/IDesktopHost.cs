@@ -1,16 +1,18 @@
+using TheSailOS.Core.Preferences;
+
 namespace TheSailOS.Desktop;
 
 /// <summary>What the desktop needs from the kernel around it.</summary>
 public interface IDesktopHost
 {
-    /// <summary>The size of everything; 1 is 100 %.</summary>
-    double Scaling { get; set; }
-
-    /// <summary>Shows everything in the dark or in the light colours.</summary>
-    void UseColors(bool isNight);
+    /// <summary>The pixels of the screen.</summary>
+    (int Width, int Height) ScreenSize { get; }
 
     /// <summary>Whether there is a text console to go to.</summary>
     bool HasTextConsole { get; }
+
+    /// <summary>Uses what concerns the whole screen and the devices: the scale, the colours, the mouse and its pointer.</summary>
+    void Use(DesktopPreferences preferences);
 
     void ShowTextConsole();
 

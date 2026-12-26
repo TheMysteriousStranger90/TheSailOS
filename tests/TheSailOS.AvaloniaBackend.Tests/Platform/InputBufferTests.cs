@@ -54,6 +54,17 @@ public sealed class InputBufferTests
     }
 
     [Fact]
+    public void Dispatch_LeftHandedWithReversedWheel_SwapsButtonsAndDirection()
+    {
+        var buffer = new InputBuffer { IsLeftHanded = true, IsScrollReversed = true };
+        buffer.SetPointer(1, 1, PointerButtons.Left, KeyModifiers.None);
+        buffer.SetPointer(1, 1, PointerButtons.Right | PointerButtons.Middle, KeyModifiers.None);
+        buffer.Scroll(3, KeyModifiers.None);
+
+        Assert.Equal(["1,1 Right", "1,1 Left, Middle", "wheel -3"], Take(buffer));
+    }
+
+    [Fact]
     public void SetPointer_SameState_IsNoEvent()
     {
         var buffer = new InputBuffer();

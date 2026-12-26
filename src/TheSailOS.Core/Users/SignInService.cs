@@ -58,18 +58,19 @@ public sealed class SignInService(SailSystem system)
     public (ShellSession? Session, AccountProblem? Problem) ChangePassword(UserAccount account, string password, string repeated)
     {
         ArgumentNullException.ThrowIfNull(account);
-        if (FindProblem(account, password) is { } problem)
-        {
-            return (null, problem);
-        }
+        return ReplacePassword(account, password, repeated) is { } problem ? (null, problem) : (Start(account.Name), null);
+    }
 
-        if (password != repeated)
-        {
-            return (null, AccountProblem.PasswordsDiffer);
-        }
-
-        SetPassword(account.Name, password);
-        return (Start(account.Name), null);
+    /// <summary>Changes the password of a user who is logged in.</summary>
+    /// <param name="session">The user.</param>
+    /// <param name="current">The password now, because the user may have left the desktop open.</param>
+    /// <param name="password">The new password.</param>
+    /// <param name="repeated">The new password again.</param>
+    /// <returns>Whether the old password was right, and what is wrong with the new one.</returns>
+    public (LoginResult Login, AccountProblem? Problem) ReplacePassword(ShellSession session, string current, string password, string repeated)
+    {
+        LoginResult login = Unlock(session, current);
+        return (login, login.Account is { } account ? ReplacePassword(account, password, repeated) : null);
     }
 
     public (ShellSession? Session, AccountProblem? Problem) CreateFirstUser(string name, string password, string repeated)
@@ -115,6 +116,17 @@ public sealed class SignInService(SailSystem system)
 
     internal AccountProblem? FindProblem(UserAccount account, string password) =>
         PasswordHasher.Verify(password, account.PasswordHash) ? AccountProblem.PasswordUnchanged : system.PasswordPolicy.Check(account.Name, password);
+
+    private AccountProblem? ReplacePassword(UserAccount account, string password, string repeated)
+    {
+        AccountProblem? problem = FindProblem(account, password) ?? (password == repeated ? null : AccountProblem.PasswordsDiffer);
+        if (problem is null)
+        {
+            SetPassword(account.Name, password);
+        }
+
+        return problem;
+    }
 
     internal void SetPassword(string name, string password)
     {

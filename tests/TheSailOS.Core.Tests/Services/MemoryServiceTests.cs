@@ -45,17 +45,18 @@ public sealed class MemoryServiceTests
         Assert.Equal(1, _collections);
     }
 
-    [Fact]
-    public void Check_WhileTheUserWorks_WaitsForAPause()
+    [Theory]
+    [InlineData(30, 2000, 0)]
+    [InlineData(30, 5000, 1)]
+    [InlineData(60, 500, 0)]
+    [InlineData(60, 2000, 1)]
+    public void Check_WhileTheUserWorks_WaitsForABreak(long garbage, long quietMilliseconds, int expected)
     {
         _service.NoteActivity();
-        long now = Environment.TickCount64;
 
-        _service.Check(30 * Mebibyte, now);
-        Assert.Equal(0, _collections);
+        _service.Check(garbage * Mebibyte, Environment.TickCount64 + quietMilliseconds);
 
-        _service.Check(30 * Mebibyte, now + 2000);
-        Assert.Equal(1, _collections);
+        Assert.Equal(expected, _collections);
     }
 
     [Theory]

@@ -5,6 +5,7 @@ using Cosmos.Kernel.System.Input;
 using Cosmos.Kernel.System.Sessions;
 using TheSailOS.AvaloniaBackend;
 using TheSailOS.Core;
+using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Shell;
@@ -28,28 +29,28 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
     private SailAvaloniaHost? _host;
     private CanvasSink? _screen;
     private Action? _leave;
-    private double _scaling = 1;
+    private DeviceInput? _input;
+    private DesktopPreferences _preferences = new();
     private int _errors;
 
     public bool IsRunning { get; private set; }
 
     public bool HasTextConsole => runtime.System.Settings.ConsoleCount >= TextConsole;
 
-    public double Scaling
+    public (int Width, int Height) ScreenSize => _screen is { } screen ? (screen.Width, screen.Height) : default;
+
+    public void Use(DesktopPreferences preferences)
     {
-        get => _scaling;
-        set
+        // While the first view is being made there is no host yet; it gets them then.
+        _preferences = preferences;
+        App.UseColors(preferences.Theme, preferences.Accent);
+        _input?.Use(preferences);
+        if (_host is { } host)
         {
-            // Before the start there is no host yet; it gets the value then.
-            _scaling = value;
-            if (_host is { } host)
-            {
-                host.Scaling = value;
-            }
+            host.Scaling = preferences.Scale / 100.0;
+            host.PointerScaling = preferences.PointerSize / 100.0;
         }
     }
-
-    public void UseColors(bool isNight) => App.UseColors(isNight);
 
     public void ShowTextConsole() => SessionManager.Switch(TextConsole);
 
@@ -73,6 +74,8 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
 
         SerialLog.WriteLine($"desktop started in {Environment.TickCount64 - started} ms");
         var input = new DeviceInput();
+        input.Use(_preferences);
+        _input = input;
         SailProcess watcher = runtime.Processes.Start("input", Identity.SystemName, ProcessKind.Service, input.Watch);
         IsRunning = true;
         try
@@ -83,6 +86,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         {
             IsRunning = false;
             _leave = null;
+            _input = null;
             watcher.Cancel();
         }
 
@@ -115,7 +119,7 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
 
         _screen = new CanvasSink(canvas);
         _host = SailAvaloniaHost.Start<App>(_screen, () => CreateView(session), new EmbeddedFont(DesktopFont.Folder, DesktopFont.Family));
-        _host.Scaling = _scaling;
+        Use(_preferences);
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
     }
 
@@ -134,12 +138,12 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
         args.Handled = ++_errors < MaximumErrors;
     }
 
-    private static void Report(SailAvaloniaHost host)
+    private void Report(SailAvaloniaHost host)
     {
         ulong usedMebibytes = (MemoryDiagnostics.TotalPages - MemoryDiagnostics.FreePages) * MemoryDiagnostics.PageSizeBytes / (1024 * 1024);
         SerialLog.WriteLine(
             $"desktop frames={host.Frames.Count} average={host.Frames.AverageMilliseconds:F1} ms max={host.Frames.MaxMilliseconds:F1} ms "
-            + $"memory={usedMebibytes} MiB collections={MemoryDiagnostics.TotalCollections}");
+            + $"memory={usedMebibytes} MiB collections={MemoryDiagnostics.TotalCollections} pause={runtime.Memory.LongestPause.TotalMilliseconds:F0} ms");
         host.Frames.Reset();
     }
 }

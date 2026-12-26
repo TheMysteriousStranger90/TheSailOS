@@ -4,7 +4,7 @@ namespace TheSailOS.Core.Scheduling;
 
 /// <summary>
 /// When a task runs: <c>every 10m</c>, <c>daily 07:30</c>, <c>at 2026-12-31 23:59</c> or <c>startup</c>.
-/// All times are those of the hardware clock.
+/// All times are those of the time zone of the system.
 /// </summary>
 public sealed class TaskSchedule
 {
@@ -13,9 +13,9 @@ public sealed class TaskSchedule
 
     private readonly TimeSpan? _interval;
     private readonly TimeOnly? _timeOfDay;
-    private readonly DateTimeOffset? _moment;
+    private readonly DateTime? _moment;
 
-    private TaskSchedule(string text, TimeSpan? interval = null, TimeOnly? timeOfDay = null, DateTimeOffset? moment = null)
+    private TaskSchedule(string text, TimeSpan? interval = null, TimeOnly? timeOfDay = null, DateTime? moment = null)
     {
         Text = text;
         _interval = interval;
@@ -48,8 +48,8 @@ public sealed class TaskSchedule
             case ["daily", var time] when TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly timeOfDay):
                 return new TaskSchedule($"daily {time}", timeOfDay: timeOfDay);
 
-            case ["at", var date, var time] when DateTimeOffset.TryParseExact(
-                $"{date} {time}", "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset moment):
+            case ["at", var date, var time] when DateTime.TryParseExact(
+                $"{date} {time}", "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime moment):
                 return new TaskSchedule($"at {date} {time}", moment: moment);
 
             default:
@@ -58,14 +58,16 @@ public sealed class TaskSchedule
     }
 
     /// <summary>The first run when the system starts or the task is created.</summary>
-    /// <param name="now">The time.</param>
+    /// <param name="now">The local time.</param>
     /// <param name="isStarting">The system has just started.</param>
     /// <returns><see langword="null"/> if there is none.</returns>
     public DateTimeOffset? GetFirst(DateTimeOffset now, bool isStarting) =>
-        _moment // A moment missed while the machine was off is made up for.
-        ?? (_interval is null && _timeOfDay is null ? (isStarting ? now : null) : GetNext(now));
+        // A moment missed while the machine was off is made up for.
+        _moment is { } moment ? new DateTimeOffset(moment, now.Offset)
+        : _interval is null && _timeOfDay is null ? (isStarting ? now : null)
+        : GetNext(now);
 
-    /// <summary>The run after one at <paramref name="now"/>.</summary>
+    /// <summary>The run after one at <paramref name="now"/>, a local time.</summary>
     public DateTimeOffset? GetNext(DateTimeOffset now)
     {
         if (_interval is { } interval)
@@ -78,7 +80,7 @@ public sealed class TaskSchedule
             return null;
         }
 
-        var today = new DateTimeOffset(now.UtcDateTime.Date + timeOfDay.ToTimeSpan(), TimeSpan.Zero);
+        var today = new DateTimeOffset(now.Date + timeOfDay.ToTimeSpan(), now.Offset);
         return today > now ? today : today.AddDays(1);
     }
 }

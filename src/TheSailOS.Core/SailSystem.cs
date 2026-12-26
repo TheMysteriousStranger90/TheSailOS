@@ -2,6 +2,7 @@ using TheSailOS.Core.Logging;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Settings;
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Time;
 using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core;
@@ -26,12 +27,13 @@ public sealed class SailSystem
         }
 
         Settings = new SystemSettings(store);
-        Log = new EventLog(store, Settings, clock);
+        Clock = new SystemClock(clock, Settings);
+        Log = new EventLog(store, Settings, Clock);
         Permissions = new PermissionCatalog(store);
         Files = new FileService(store, Permissions);
         PasswordPolicy = new PasswordPolicy(Settings);
-        Users = new UserDirectory(store, Permissions, hasher, PasswordPolicy, clock);
-        Authenticator = new Authenticator(Users, hasher, Settings, Log, clock);
+        Users = new UserDirectory(store, Permissions, hasher, PasswordPolicy, Clock);
+        Authenticator = new Authenticator(Users, hasher, Settings, Log, Clock);
 
         int imported = LegacyImport.Run(store, Users, Permissions);
         if (imported > 0)
@@ -44,6 +46,8 @@ public sealed class SailSystem
     public bool IsLive { get; }
 
     public DiskStore Store { get; }
+
+    public SystemClock Clock { get; }
 
     public SystemSettings Settings { get; }
 
@@ -70,7 +74,7 @@ public sealed class SailSystem
     }
 
     /// <param name="rootDirectory">Where the volume is mounted.</param>
-    /// <param name="clock">The time.</param>
+    /// <param name="clock">The hardware clock.</param>
     /// <param name="hasher">The password hashing, cheaper in tests.</param>
     /// <param name="isLive">Whether the volume is in memory.</param>
     /// <exception cref="InvalidDataException">A database of the system is damaged.</exception>

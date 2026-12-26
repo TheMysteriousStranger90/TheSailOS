@@ -24,6 +24,9 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
 
     public bool NeedsAccount => Action is not null;
 
+    /// <summary>The administrator who has allowed it, if one had to.</summary>
+    public string? Approver { get; private set; }
+
     /// <summary>True for yes.</summary>
     public Task<bool> Answer => _answer.Task;
 
@@ -64,6 +67,7 @@ public sealed partial class DialogViewModel(DesktopContext context, ShellSession
                 : context.Texts.NotAllowed;
             if (result.Status == LoginStatus.Success)
             {
+                Approver = result.Account!.Name;
                 _answer.TrySetResult(true);
             }
         }

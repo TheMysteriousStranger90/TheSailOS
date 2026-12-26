@@ -1,9 +1,8 @@
-using TheSailOS.Core.Logging;
 using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core.Shell.Commands.Users;
 
-public sealed class CreateUserCommand(SailSystem system) : IShellCommand
+public sealed class CreateUserCommand(AccountManager accounts) : IShellCommand
 {
     public string Name => "createuser";
 
@@ -25,10 +24,7 @@ public sealed class CreateUserCommand(SailSystem system) : IShellCommand
 
         UserNames.Validate(name);
         string password = context.Terminal.Prompt.ReadSecret($"First password for {name}: ");
-
-        // The administrator knows this password, so the user has to replace it.
-        system.Users.Create(name, password, isAdministrator: false, mustChangePassword: true);
-        system.Log.Write(EventLevel.Info, context.Session.UserName, $"User {name} created");
+        accounts.Create(context.Session.UserName, name, password);
         return ExitCode.Success;
     }
 }

@@ -24,13 +24,13 @@ public sealed class ClockCommand : IShellCommand
 
     public static ClockCommand Date(TimeProvider clock) => new(clock, "date", "Shows the date", "yyyy-MM-dd");
 
-    public static ClockCommand Time(TimeProvider clock) => new(clock, "time", "Shows the time of the hardware clock", "HH:mm:ss");
+    public static ClockCommand Time(TimeProvider clock) => new(clock, "time", "Shows the time", "HH:mm:ss");
 
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        context.Output.WriteLine(_clock.GetUtcNow().ToString(_format, CultureInfo.InvariantCulture));
+        context.Output.WriteLine(_clock.GetLocalNow().ToString(_format, CultureInfo.InvariantCulture));
         return ExitCode.Success;
     }
 }

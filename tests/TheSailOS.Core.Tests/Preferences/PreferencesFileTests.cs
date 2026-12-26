@@ -19,13 +19,32 @@ public sealed class PreferencesFileTests : IDisposable
     [Fact]
     public void Save_ThenLoad_ReturnsTheSame()
     {
-        var preferences = new DesktopPreferences { Language = InterfaceLanguage.Italian, IsNight = false, Scale = 150, IsQuiet = true, Dock = ["about", "help"] };
+        var preferences = new DesktopPreferences
+        {
+            Language = InterfaceLanguage.Italian,
+            Theme = DesktopTheme.Contrast,
+            Accent = AccentColor.Orange,
+            Scale = 150,
+            Wallpaper = WallpaperScene.Picture,
+            WallpaperFile = "~/Documents/sea = sky.png",
+            MouseSpeed = 175,
+            IsLeftHanded = true,
+            IsScrollReversed = true,
+            PointerSize = 200,
+            IsQuiet = true,
+            HasNotificationSound = true,
+            NotificationSeconds = 10,
+            Uses12Hours = true,
+            ShowsSeconds = true,
+            ShowsDate = false,
+            Dock = ["about", "help"],
+            StartApps = ["help"],
+        };
 
         _file.Save(_anna, preferences);
         DesktopPreferences loaded = _file.Load(_anna, new DesktopPreferences());
 
-        Assert.Equal(preferences with { Dock = null }, loaded with { Dock = null });
-        Assert.Equal(preferences.Dock, loaded.Dock!);
+        Assert.Equivalent(preferences, loaded, strict: true);
     }
 
     [Fact]
@@ -39,11 +58,22 @@ public sealed class PreferencesFileTests : IDisposable
     [Fact]
     public void Load_DamagedFile_IgnoresWhatMakesNoSense()
     {
-        _volume.WriteFile("/Home/anna/.desktop", "language=klingon\nscale=9000\nscale\n=\nnight=maybe\nquiet=yes\r\nfuture=1\n");
+        _volume.WriteFile("/Home/anna/.desktop", "language=klingon\nscale=9000\nscale\n=\ntheme=2\naccent=\nmouse-speed=5\nquiet=yes\r\nfuture=1\n");
 
         DesktopPreferences loaded = _file.Load(_anna, new DesktopPreferences());
 
         Assert.Equal(new DesktopPreferences { IsQuiet = true }, loaded);
+    }
+
+    [Theory]
+    [InlineData("night=no", DesktopTheme.Day)]
+    [InlineData("night=yes", DesktopTheme.Night)]
+    [InlineData("night=maybe", DesktopTheme.Night)]
+    public void Load_FileWithoutThemes_KnowsNightAndDay(string text, DesktopTheme expected)
+    {
+        _volume.WriteFile("/Home/anna/.desktop", text);
+
+        Assert.Equal(expected, _file.Load(_anna, new DesktopPreferences()).Theme);
     }
 
     public void Dispose() => _volume.Dispose();

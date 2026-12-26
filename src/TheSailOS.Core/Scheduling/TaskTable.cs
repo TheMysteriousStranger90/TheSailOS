@@ -20,7 +20,7 @@ public sealed class TaskTable
     {
         _clock = clock;
         _file = new RecordFile(store, SailPath.Parse("/System/tasks.db"), "tasks 1");
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.GetLocalNow();
         foreach (string[] fields in _file.Load() ?? [])
         {
             if (fields is not [var number, var owner, var schedule, var command]
@@ -66,7 +66,7 @@ public sealed class TaskTable
             }
 
             int id = _tasks.Count == 0 ? 1 : _tasks.Keys.Max() + 1;
-            var added = new ScheduledTask(id, owner.Name, schedule, command) { NextRun = schedule.GetFirst(_clock.GetUtcNow(), isStarting: false) };
+            var added = new ScheduledTask(id, owner.Name, schedule, command) { NextRun = schedule.GetFirst(_clock.GetLocalNow(), isStarting: false) };
             _tasks.Add(id, added);
             Save();
             return added;
@@ -96,10 +96,24 @@ public sealed class TaskTable
     /// <summary>Removes the tasks of a deleted user, so that a later user of that name does not get them.</summary>
     public void RemoveOwner(string name) => ChangeOwner(name, newName: null);
 
+    /// <summary>Plans all tasks anew after the clock or the time zone has changed.</summary>
+    public void Replan()
+    {
+        DateTimeOffset now = _clock.GetLocalNow();
+        lock (_lock)
+        {
+            // One that runs only once and is just running would start again.
+            foreach (ScheduledTask task in _tasks.Values.Where(task => !(task.IsRunning && task.Schedule.IsOnce)))
+            {
+                task.NextRun = task.Schedule.GetFirst(now, isStarting: false);
+            }
+        }
+    }
+
     /// <summary>Takes the tasks that have to run now and plans their next run.</summary>
     internal IReadOnlyList<ScheduledTask> TakeDue()
     {
-        DateTimeOffset now = _clock.GetUtcNow();
+        DateTimeOffset now = _clock.GetLocalNow();
         lock (_lock)
         {
             ScheduledTask[] due = [.. _tasks.Values.Where(task => task.NextRun <= now)];

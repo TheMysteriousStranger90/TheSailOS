@@ -1,15 +1,20 @@
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
 using TheSailOS.Core;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Users;
+using TheSailOS.Desktop.Controls;
 using TheSailOS.Desktop.Localization;
 
 namespace TheSailOS.Desktop;
 
 /// <summary>What all parts of the desktop share.</summary>
-public sealed class DesktopContext
+public sealed partial class DesktopContext : ObservableObject
 {
+    private string _pictureFile = "";
+
     public DesktopContext(SystemRuntime runtime, IPowerControl power, IDesktopHost host)
     {
         ArgumentNullException.ThrowIfNull(runtime);
@@ -31,6 +36,10 @@ public sealed class DesktopContext
 
     public Localizer Localizer { get; } = new();
 
+    /// <summary>What the wallpaper shows.</summary>
+    [ObservableProperty]
+    public partial Backdrop? Backdrop { get; private set; }
+
     public TextSet Texts => Localizer.Current;
 
     /// <summary>For the login and for users who have not chosen anything yet.</summary>
@@ -41,8 +50,23 @@ public sealed class DesktopContext
         ArgumentNullException.ThrowIfNull(preferences);
 
         Localizer.Language = preferences.Language;
-        Host.Scaling = preferences.Scale / 100.0;
-        Host.UseColors(preferences.IsNight);
+        Host.Use(preferences);
+        Bitmap? picture = preferences.Wallpaper == WallpaperScene.Picture && preferences.WallpaperFile == _pictureFile ? Backdrop?.Picture : null;
+        Backdrop = new Backdrop(preferences.Wallpaper, preferences.Theme, preferences.Accent, picture);
+    }
+
+    /// <summary>Whether the wallpaper needs a picture that is not there yet.</summary>
+    public bool IsPictureMissing => Backdrop is { Scene: WallpaperScene.Picture, Picture: null };
+
+    /// <param name="file">The name in the preferences.</param>
+    /// <param name="picture">What is in the file.</param>
+    public void ShowPicture(string file, Bitmap picture)
+    {
+        if (IsPictureMissing)
+        {
+            _pictureFile = file;
+            Backdrop = Backdrop! with { Picture = picture };
+        }
     }
 
     /// <summary>

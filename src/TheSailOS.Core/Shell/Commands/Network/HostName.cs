@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using TheSailOS.Core.Network;
 
 namespace TheSailOS.Core.Shell.Commands.Network;
 
@@ -24,14 +25,8 @@ internal static class HostName
         }
     }
 
-    /// <summary>Accepts only the usual form with four numbers; .NET would also take "1" for an address.</summary>
-    public static bool TryParse(string text, [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IPAddress? address)
-    {
-        address = null;
-        return text.Count(character => character == '.') == 3
-            && text.All(character => char.IsAsciiDigit(character) || character == '.')
-            && IPAddress.TryParse(text, out address);
-    }
+    public static bool TryParse(string text, [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IPAddress? address) =>
+        AddressText.TryParse(text, out address);
 
     public static bool TryParsePort(string text, out int port) =>
         int.TryParse(text, global::System.Globalization.NumberStyles.None, global::System.Globalization.CultureInfo.InvariantCulture, out port)

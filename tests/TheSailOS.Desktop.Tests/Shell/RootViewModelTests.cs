@@ -44,12 +44,12 @@ public sealed class RootViewModelTests : IDisposable
     public async Task Lock_WithAnOpenQuestion_AnswersItWithNo()
     {
         RootViewModel root = SignIn("root", TemporarySystem.AdminPassword);
-        Task<bool> answer = root.ApproveAsync("Turn the network off");
+        Task<string?> answer = root.ApproveAsync("Turn the network off");
         Assert.False(root.IsDesktopEnabled);
 
         root.LockNow();
 
-        Assert.False(await answer);
+        Assert.Null(await answer);
         Assert.Null(root.Dialog);
     }
 

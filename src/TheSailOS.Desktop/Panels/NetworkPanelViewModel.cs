@@ -7,7 +7,6 @@ namespace TheSailOS.Desktop.Panels;
 
 public sealed partial class NetworkPanelViewModel : PanelViewModel
 {
-    private const string ServiceName = "network";
     private readonly RootViewModel _root;
 
     public NetworkPanelViewModel(DesktopContext context, RootViewModel root)
@@ -41,23 +40,26 @@ public sealed partial class NetworkPanelViewModel : PanelViewModel
     public override void Refresh()
     {
         NetworkStatus status = Context.Runtime.NetworkControl.GetStatus();
-        IsOn = Context.Runtime.Services.IsRunning(ServiceName);
+        IsOn = Context.Runtime.IsNetworkOn;
 
         // ToString: the kernel cannot print an address inside an interpolated string.
         Address = status.Address?.ToString();
         Gateway = status.Gateway?.ToString();
-        Status = status.Address is not null ? Context.Texts.NetworkConnected
-            : !IsOn ? Context.Texts.NetworkOff
-            : status.Device is null ? Context.Texts.NetworkNoCard
-            : !status.IsLinkUp ? Context.Texts.NetworkNoCable
-            : Context.Texts.NetworkConnecting;
+        Status = Describe(Context, status);
     }
+
+    internal static string Describe(DesktopContext context, NetworkStatus status) =>
+        status.Address is not null ? context.Texts.NetworkConnected
+        : !context.Runtime.IsNetworkOn ? context.Texts.NetworkOff
+        : status.Device is null ? context.Texts.NetworkNoCard
+        : !status.IsLinkUp ? context.Texts.NetworkNoCable
+        : context.Texts.NetworkConnecting;
 
     [RelayCommand(CanExecute = nameof(CanToggle))]
     private async Task ToggleAsync()
     {
         bool turnOn = !IsOn;
-        if (!await _root.ApproveAsync(turnOn ? Context.Texts.TurnNetworkOn : Context.Texts.TurnNetworkOff))
+        if (await _root.ApproveAsync(turnOn ? Context.Texts.TurnNetworkOn : Context.Texts.TurnNetworkOff) is null)
         {
             return;
         }
@@ -67,16 +69,7 @@ public sealed partial class NetworkPanelViewModel : PanelViewModel
         {
             await Context.RunAsync("network-switch", () =>
             {
-                if (turnOn)
-                {
-                    Context.Runtime.Services.Start(ServiceName);
-                }
-                else
-                {
-                    Context.Runtime.Services.Stop(ServiceName);
-                    Context.Runtime.NetworkControl.Disable();
-                }
-
+                Context.Runtime.SwitchNetwork(turnOn);
                 return true;
             });
         }

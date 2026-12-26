@@ -27,6 +27,7 @@ public static class CoreCommands
         registry.Register(new EchoCommand());
         registry.Register(ClockCommand.Date(clock));
         registry.Register(ClockCommand.Time(clock));
+        registry.Register(new SetTimeCommand(system));
         registry.Register(new LogCommand(system.Log));
         registry.Register(new SettingsCommand(system));
 
@@ -89,9 +90,9 @@ public static class CoreCommands
         registry.Register(new ChangePasswordCommand(system));
         registry.Register(new ChangeUserNameCommand(system, runtime.Tasks));
         registry.Register(new ListUsersCommand(system.Users, clock));
-        registry.Register(new CreateUserCommand(system));
-        registry.Register(new DeleteUserCommand(system, runtime.Tasks));
-        registry.Register(new UserAdminCommand(system));
+        registry.Register(new CreateUserCommand(runtime.Accounts));
+        registry.Register(new DeleteUserCommand(system, runtime.Accounts));
+        registry.Register(new UserAdminCommand(system, runtime.Accounts));
 
         registry.Register(new ProcessCommand(runtime.Processes, clock));
         registry.Register(new ServiceCommand(runtime.Services, system.Log));
@@ -99,7 +100,9 @@ public static class CoreCommands
         registry.Register(new ProcessorCommand(runtime.Processes.Probe));
         registry.Register(new UptimeCommand(runtime.Processes.Probe));
         registry.Register(new ScheduleCommand(runtime));
-        registry.Register(new TimerCommand(runtime.Timers, clock));
+        registry.Register(new TimerCommand(runtime.Timers));
+        registry.Register(new DisksCommand(runtime));
+        registry.Register(new FreeSpaceCommand(runtime));
 
         registry.Register(new NetworkConfigureCommand(runtime));
         registry.Register(new NetworkShutdownCommand(runtime));

@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Notifications;
@@ -10,6 +12,7 @@ using TheSailOS.Core.Windowing;
 using TheSailOS.Desktop.Apps;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Panels;
+using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Windows;
 
 namespace TheSailOS.Desktop.Shell;
@@ -18,7 +21,9 @@ namespace TheSailOS.Desktop.Shell;
 public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 {
     private const int MaximumToasts = 3;
-    private const long ToastMilliseconds = 6000;
+
+    /// <summary>A picture may take four bytes for each of them.</summary>
+    private const int MaximumPicturePixels = 2560 * 1600;
 
     private readonly DesktopContext _context;
     private readonly RootViewModel _root;
@@ -51,10 +56,20 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         {
             Notifications.Add(context.Texts.LiveNotice);
         }
+
+        ShowPicture();
+        foreach (AppDefinition app in Preferences.StartApps.Select(AppCatalog.Find).OfType<AppDefinition>())
+        {
+            Open(app);
+        }
     }
 
     /// <summary>Raised when <see cref="Windows"/> agrees with the manager again.</summary>
     public event EventHandler? WindowsChanged;
+
+    public DesktopContext Context => _context;
+
+    public RootViewModel Root => _root;
 
     public Localizer L => _context.Localizer;
 
@@ -129,10 +144,17 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     /// <summary>Called twice a second.</summary>
     public void Refresh()
     {
-        // The hardware clock as it is; there are no time zones yet.
-        DateTimeOffset now = _context.Runtime.Clock.GetUtcNow();
-        Time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        Date = _context.Texts.FormatDate(now);
+        DateTimeOffset now = _context.Runtime.Clock.GetLocalNow();
+        Time = now.ToString(
+            (Preferences.Uses12Hours, Preferences.ShowsSeconds) switch
+            {
+                (true, true) => "h:mm:ss tt",
+                (true, false) => "h:mm tt",
+                (false, true) => "HH:mm:ss",
+                _ => "HH:mm",
+            },
+            CultureInfo.InvariantCulture);
+        Date = Preferences.ShowsDate ? _context.Texts.FormatDate(now) : "";
         KeyboardCode = _context.Runtime.Keyboard.Current.Code.ToUpperInvariant();
 
         while (Session.Messages.TryDequeue(out string? message))
@@ -164,7 +186,11 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         Preferences = preferences;
         Notifications.IsQuiet = preferences.IsQuiet;
         _context.Apply(preferences);
-        _context.Host.Log($"desktop language={preferences.Language} night={preferences.IsNight} scale={preferences.Scale}");
+        ShowPicture();
+        UpdateDock();
+        Refresh();
+        _context.Host.Log(
+            $"desktop language={preferences.Language} theme={preferences.Theme} accent={preferences.Accent} scale={preferences.Scale} wallpaper={preferences.Wallpaper}");
 
         // Only the last state matters, so changes made during a save are written together after it.
         _unsaved = preferences;
@@ -207,6 +233,23 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Opens the settings at one of their sections.</summary>
+    public void ShowSettings(string section)
+    {
+        CloseAll();
+        ManagedWindow? window = Manager.Windows.FirstOrDefault(window => window.AppId == AppCatalog.SettingsId);
+        if (window is null)
+        {
+            Open(AppCatalog.Find(AppCatalog.SettingsId)!);
+        }
+        else
+        {
+            Manager.Activate(window);
+        }
+
+        Windows.Select(shown => shown.Content).OfType<SettingsViewModel>().FirstOrDefault()?.Show(section);
+    }
+
     public void CloseWindows(AppDefinition app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -223,7 +266,6 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         {
             Dock = PinnedApps.Contains(app.Id) ? [.. PinnedApps.Where(id => id != app.Id)] : [.. PinnedApps, app.Id],
         });
-        UpdateDock();
     }
 
     [RelayCommand]
@@ -339,7 +381,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         object content;
         try
         {
-            content = app.Create(_context, Session.UserName);
+            content = app.Create(this);
         }
 #pragma warning disable CA1031 // An application that does not start must not take the desktop with it.
         catch (Exception exception)
@@ -379,6 +421,10 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             actions.Add(Create("console", "Console", static set => set.TextConsole, ShowTextConsole));
         }
 
+        actions.AddRange(SettingsCatalog.All.Select(section => new MenuEntry(
+            "settings-" + section.Id, section.Icon, section.Title(texts.Settings), texts.Settings.Title,
+            [.. all.Select(set => section.Title(set.Settings))], () => ShowSettings(section.Id))));
+
         return new MenuViewModel(
             [
                 .. AppCatalog.All.Select(app => new MenuEntry(
@@ -393,8 +439,53 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         MenuEntry CreatePanel(string id, string icon, Func<TextSet, string> title) => Create(id, icon, title, () => TogglePanel(id));
     }
 
+    /// <summary>Reads the own picture for the wallpaper, with the rights of the user.</summary>
+    private async void ShowPicture()
+    {
+        if (!_context.IsPictureMissing)
+        {
+            return;
+        }
+
+        string file = Preferences.WallpaperFile;
+        try
+        {
+            Bitmap picture = await _context.RunAsync("wallpaper", () => LoadPicture(Session, file));
+
+            // The user may have chosen something else meanwhile, or logged out.
+            if (Preferences.WallpaperFile == file && _root.Desktop is { } desktop && desktop == this)
+            {
+                _context.ShowPicture(file, picture);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            Notifications.Add(TextSet.Format(_context.Texts.Settings.PictureFailed, exception.Message), isImportant: true);
+        }
+    }
+
+    private Bitmap LoadPicture(ShellSession session, string file)
+    {
+        byte[] data = _context.Runtime.System.Files.ReadAllBytes(session.Identity, session.Resolve(file));
+
+        // Width and height stand at fixed places in a PNG file. Looking at them first saves the memory for a picture that is too large.
+        if (data.Length > 24
+            && (ulong)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16)) * BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)) > MaximumPicturePixels)
+        {
+            throw new InvalidDataException(_context.Texts.Settings.PictureTooLarge);
+        }
+
+        using var stream = new MemoryStream(data);
+        return new Bitmap(stream);
+    }
+
     private void ShowToast(Notification notification)
     {
+        if (Preferences.HasNotificationSound)
+        {
+            _context.Runtime.Sound.Beep(740, 120);
+        }
+
         // The list of notifications shows it already.
         if (Panel is NotificationsPanelViewModel)
         {
@@ -407,7 +498,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         }
 
         Toasts.Add(new ToastViewModel(
-            notification, Environment.TickCount64 + ToastMilliseconds, toast => Toasts.Remove(toast), () => TogglePanel("notifications")));
+            notification, Environment.TickCount64 + (1000 * Preferences.NotificationSeconds), toast => Toasts.Remove(toast), () => TogglePanel("notifications")));
     }
 
     private void OnWindowsChanged(object? sender, EventArgs args)

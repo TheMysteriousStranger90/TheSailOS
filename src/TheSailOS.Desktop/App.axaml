@@ -3,11 +3,13 @@
              x:Class="TheSailOS.Desktop.App"
              xmlns:a="using:TheSailOS.Desktop.Apps"
              xmlns:p="using:TheSailOS.Desktop.Panels"
+             xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
   <Application.DataTemplates>
     <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
     <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>
+    <DataTemplate x:DataType="s:SettingsViewModel"><s:SettingsView /></DataTemplate>
     <DataTemplate x:DataType="a:GalleryViewModel"><a:GalleryView /></DataTemplate>
     <DataTemplate x:DataType="p:NetworkPanelViewModel"><p:NetworkPanel /></DataTemplate>
     <DataTemplate x:DataType="p:SoundPanelViewModel"><p:SoundPanel /></DataTemplate>
@@ -25,6 +27,8 @@
       </ResourceDictionary.MergedDictionaries>
       <!-- The theme asks for Inter; the host decides on the default font. -->
       <FontFamily x:Key="ContentControlThemeFontFamily">$Default</FontFamily>
+      <!-- The hints in empty fields have a colour that can be read; the theme would let them fade. -->
+      <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     </ResourceDictionary>
   </Application.Resources>
 

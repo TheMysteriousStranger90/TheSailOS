@@ -1,0 +1,236 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:r="using:TheSailOS.Desktop.Settings.Rows"
+             xmlns:s="using:TheSailOS.Desktop.Settings"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             x:Class="TheSailOS.Desktop.Settings.SettingsView"
+             x:DataType="s:SettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.option">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+    </Style>
+    <Style Selector="Button.option:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+    </Style>
+    <Style Selector="Button.option.selected, Button.option.selected:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Sail.Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource Sail.OnAccent}" />
+    </Style>
+    <Style Selector="Border.line">
+      <Setter Property="Padding" Value="12,11" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.line.found">
+      <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
+    </Style>
+    <Style Selector="Button.nav">
+      <Setter Property="Height" Value="38" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="NavigationItem" x:DataType="s:SettingsSection">
+      <Button Classes="sail row nav" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" AutomationProperties.AutomationId="{Binding Id}">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <c:IconView Icon="{Binding Icon}" />
+          <TextBlock Text="{Binding Title}" FontSize="15" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.DataTemplates>
+    <!-- The kinds of lines. -->
+    <DataTemplate x:DataType="r:HeadingRow">
+      <StackPanel Margin="12,18,12,2">
+        <TextBlock Classes="heading" Text="{Binding Title}" />
+        <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:InfoRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <TextBlock Classes="name" Text="{Binding Title}" />
+            <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="15" Foreground="{DynamicResource Sail.Muted}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:ToggleRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}" IsEnabled="{Binding IsEnabled}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <TextBlock Classes="name" Text="{Binding Title}" />
+            <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="" OffContent="" MinWidth="0" Height="32" Margin="0,0,-10,0" AutomationProperties.Name="{Binding Title}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:StepperRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}" IsEnabled="{Binding IsEnabled}">
+        <Grid ColumnDefinitions="*,Auto,120,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <TextBlock Classes="name" Text="{Binding Title}" />
+            <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <Button x:Name="Less" Grid.Column="1" Classes="sail option" Width="36" Padding="0" Margin="0" Content="−" Command="{Binding ShrinkCommand}" IsEnabled="{Binding CanShrink}" />
+          <TextBlock Grid.Column="2" Text="{Binding ValueText}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Button x:Name="More" Grid.Column="3" Classes="sail option" Width="36" Padding="0" Margin="0" Content="+" Command="{Binding GrowCommand}" IsEnabled="{Binding CanGrow}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:ChoiceRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}" IsEnabled="{Binding IsEnabled}">
+        <StackPanel>
+          <TextBlock Classes="name" Text="{Binding Title}" />
+          <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding Options}" Margin="0,8,0,-4">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="r:OptionViewModel">
+                <StackPanel>
+                  <c:Wallpaper Width="150" Height="94" Backdrop="{Binding Preview}" Margin="0,0,8,6" HorizontalAlignment="Left"
+                               IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Button Classes="sail option" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Sample}" BorderBrush="{DynamicResource Sail.Text}" BorderThickness="1"
+                              IsVisible="{Binding Sample, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:ButtonRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}">
+        <StackPanel>
+          <TextBlock Classes="name" Text="{Binding Title}" />
+          <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding Buttons}" IsEnabled="{Binding IsEnabled}" Margin="0,8,0,-4">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="r:RowButton">
+                <Button Classes="sail option" Content="{Binding Text}" Command="{Binding RunCommand}" AutomationProperties.AutomationId="{Binding Id}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="r:FormRow">
+      <Border Classes="line" Classes.found="{Binding IsFound}" IsEnabled="{Binding IsEnabled}">
+        <StackPanel>
+          <TextBlock Classes="name" Text="{Binding Title}" />
+          <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding Fields}" Margin="0,8,0,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="r:FieldViewModel">
+                <TextBox Classes="field" Height="40" FontSize="15" Width="{Binding Width}" Margin="0,0,8,8" Text="{Binding Text}" PlaceholderText="{Binding Label}"
+                         PasswordChar="{Binding PasswordChar}" AutomationProperties.AutomationId="{Binding Id}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasButton}">
+            <Button Classes="sail option" Margin="0" Content="{Binding ButtonText}" Command="{Binding SubmitCommand}" AutomationProperties.AutomationId="{Binding ButtonId}" />
+            <Panel VerticalAlignment="Center" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Muted}" IsVisible="{Binding IsDone}" />
+              <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" IsVisible="{Binding !IsDone}" />
+            </Panel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid ColumnDefinitions="272,*">
+    <Border Background="{DynamicResource Sail.Panel}">
+      <DockPanel Margin="12">
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Classes="field" Height="40" FontSize="15" Text="{Binding Query}" PlaceholderText="{Binding L.Current.Settings.SearchHint}" Margin="0,0,0,10">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ShowFirstCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Panel>
+          <ScrollViewer IsVisible="{Binding !IsSearching}">
+            <StackPanel>
+              <TextBlock Classes="muted" Text="{Binding L.Current.Settings.Personal}" Margin="12,4,0,4" />
+              <ItemsControl x:Name="PersonalList" ItemsSource="{Binding PersonalSections}" ItemTemplate="{StaticResource NavigationItem}" />
+              <TextBlock Classes="muted" Text="{Binding L.Current.Settings.Computer}" Margin="12,14,0,4" />
+              <ItemsControl x:Name="ComputerList" ItemsSource="{Binding ComputerSections}" ItemTemplate="{StaticResource NavigationItem}" />
+            </StackPanel>
+          </ScrollViewer>
+          <TextBlock Classes="muted" Text="{Binding L.Current.NothingFound}" TextWrapping="Wrap" Margin="12,8" IsVisible="{Binding IsNothingFound}" />
+          <ScrollViewer IsVisible="{Binding IsSearching}">
+            <ItemsControl ItemsSource="{Binding Results}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MenuEntry">
+                  <Button Classes="sail row" Height="50" Command="{Binding RunCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <c:IconView Icon="{Binding Icon}" Margin="0,0,12,0" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted" Text="{Binding Description}" FontSize="12" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1" Margin="20,16,8,0">
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Selected.Title}" FontSize="24" FontWeight="SemiBold" Margin="12,0,12,8" />
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Raised}" CornerRadius="4" Padding="12,8" Margin="12,0,12,8" IsVisible="{Binding IsNoticeVisible}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:IconView Icon="Shield" />
+          <TextBlock Grid.Column="1" Text="{Binding NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0" />
+          <Panel Grid.Column="2">
+            <Button x:Name="UnlockButton" Classes="sail primary text" Height="34" Content="{Binding L.Current.Settings.Unlock}" Command="{Binding ToggleLockCommand}" IsVisible="{Binding !IsUnlocked}" />
+            <Button x:Name="LockButton" Classes="sail text" Height="34" Content="{Binding L.Current.Settings.LockAgain}" Command="{Binding ToggleLockCommand}" IsVisible="{Binding IsUnlocked}" />
+          </Panel>
+        </Grid>
+      </Border>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="12,0,12,8"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ScrollViewer x:Name="Page">
+        <ItemsControl x:Name="Lines" ItemsSource="{Binding Selected.Rows}" Margin="0,0,14,20" />
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Users;
+using TheSailOS.Desktop.Settings;
 
 namespace TheSailOS.Desktop.Localization;
 
@@ -261,6 +262,10 @@ public sealed partial class TextSet
     public required string Gallery { get; init; }
 
     public required string GalleryHint { get; init; }
+
+    public required string AllSettings { get; init; }
+
+    public required SettingsTextSet Settings { get; init; }
 
     public static TextSet For(InterfaceLanguage language) => language switch
     {

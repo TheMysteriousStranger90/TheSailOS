@@ -7,13 +7,12 @@ namespace TheSailOS.Core.Input;
 /// <summary>Knows the layout of the keyboard and switches it with Alt+Shift. All consoles share it, as they share the keyboard.</summary>
 public sealed class KeyboardService : SystemService
 {
-    /// <summary>Shorter than anyone can press two keys.</summary>
+    /// <summary>The press itself is noticed by the keyboard, so this may take a little longer.</summary>
     private static readonly TimeSpan s_checkInterval = TimeSpan.FromMilliseconds(20);
 
     private readonly IKeyboardControl _keyboard;
     private readonly SystemSettings _settings;
     private readonly Lock _lock = new();
-    private bool _wasHeld;
 
     public KeyboardService(IKeyboardControl keyboard, SystemSettings settings)
     {
@@ -61,13 +60,10 @@ public sealed class KeyboardService : SystemService
     /// <summary>Goes to the next layout once each time the keys are pressed.</summary>
     internal void CheckKeys()
     {
-        bool isHeld = _keyboard.IsSwitchHeld;
-        if (isHeld && !_wasHeld)
+        if (_keyboard.TakeSwitch())
         {
             int index = KeyboardLayouts.All.Index().First(pair => pair.Item == Current).Index;
             Use(KeyboardLayouts.All[(index + 1) % KeyboardLayouts.All.Count]);
         }
-
-        _wasHeld = isHeld;
     }
 }

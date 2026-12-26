@@ -9,11 +9,11 @@ public sealed class KeyboardServiceTests : IDisposable
     private readonly ShellHarness _shell = new();
 
     [Fact]
-    public void CheckKeys_HeldForAWhile_SwitchesOnce()
+    public void CheckKeys_PressedOnce_SwitchesOnce()
     {
         KeyboardService keyboard = _shell.Runtime.Keyboard;
 
-        _shell.Keyboard.IsSwitchHeld = true;
+        _shell.Keyboard.PressSwitch();
         keyboard.CheckKeys();
         keyboard.CheckKeys();
 
@@ -27,9 +27,7 @@ public sealed class KeyboardServiceTests : IDisposable
         var seen = new List<string>();
         for (int i = 0; i < 3; i++)
         {
-            _shell.Keyboard.IsSwitchHeld = true;
-            _shell.Runtime.Keyboard.CheckKeys();
-            _shell.Keyboard.IsSwitchHeld = false;
+            _shell.Keyboard.PressSwitch();
             _shell.Runtime.Keyboard.CheckKeys();
             seen.Add(_shell.Runtime.Keyboard.Current.Code);
         }

@@ -15,7 +15,7 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
     {
         Volume = new TemporarySystem(withUsers);
         Terminal = new ShellTerminal(_output, _error, this) { Screen = Screen };
-        Runtime = new SystemRuntime(Volume.System, Volume.Clock, new FakeProbe(), Network, Sound, Keyboard);
+        Runtime = new SystemRuntime(Volume.System, new FakeProbe(), Network, Sound, Keyboard, new FakeDisks());
         Registry = withCoreCommands ? Runtime.Commands : new CommandRegistry();
         Interpreter = withCoreCommands ? Runtime.Interpreter : new CommandInterpreter(Registry, Volume.System.Files, Runtime.Processes);
     }

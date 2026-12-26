@@ -64,14 +64,12 @@ public sealed class SailKernel : Sys.Kernel
 
     private static SystemRuntime CreateRuntime(SailSystem system, out DesktopScreen desktop)
     {
-        var runtime = new SystemRuntime(system, TimeProvider.System, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl());
+        var runtime = new SystemRuntime(system, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl(), new DiskControl());
         var power = new PowerControl(system);
         desktop = new DesktopScreen(runtime, power);
         runtime.Commands.Register(new ClearCommand());
         runtime.Commands.Register(new MemoryCommand());
         runtime.Commands.Register(new DesktopCommand(desktop));
-        runtime.Commands.Register(new DisksCommand(system));
-        runtime.Commands.Register(new FreeSpaceCommand(system));
         runtime.Commands.Register(new SetupDiskCommand(system));
         runtime.Commands.Register(new RebootCommand(power));
         runtime.Commands.Register(new ShutdownCommand(power));

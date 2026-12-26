@@ -66,8 +66,22 @@ public sealed class SailAvaloniaHost
         }
     }
 
+    /// <summary>The size of the mouse pointer in addition to <see cref="Scaling"/>.</summary>
+    public double PointerScaling
+    {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                PointerShapeChanged?.Invoke();
+            }
+        }
+    } = 1;
+
     /// <summary>What the mouse pointer looks like at its current place.</summary>
-    public PointerShape PointerShape => PointerShapes.Get(_topLevel.Cursor, Scaling);
+    public PointerShape PointerShape => PointerShapes.Get(_topLevel.Cursor, Scaling * PointerScaling);
 
     public InputRouter Input { get; }
 
@@ -163,7 +177,8 @@ public sealed class SailAvaloniaHost
     /// <summary>Runs until nothing has happened for a moment, or for at most <paramref name="milliseconds"/>. For tests.</summary>
     internal void RunUntilIdle(int milliseconds = 1000)
     {
-        const long Quiet = 60;
+        // A change is on the screen after two turns of the render timer at most, 16 ms each.
+        const long Quiet = 40;
 
         long start = _loop.Now;
         while (_loop.Now - Math.Max(start, Math.Max(_loop.LastWork, _lastFrame)) < Quiet && _loop.Now - start < milliseconds)

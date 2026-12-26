@@ -50,7 +50,7 @@ public sealed class ScheduleCommand(SystemRuntime runtime) : IShellCommand
         }
     }
 
-    private static string Time(DateTimeOffset time) => time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    private string Time(DateTimeOffset time) => TimeZoneInfo.ConvertTime(time, runtime.Clock.LocalTimeZone).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
     /// <summary>Without the command: it may contain a password.</summary>
     private void Log(ShellSession session, string message) => runtime.System.Log.Write(EventLevel.Info, session.UserName, message);
