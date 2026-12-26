@@ -192,6 +192,10 @@ public sealed partial class SettingsTextSet
 
     public required SettingText Summer { get; init; }
 
+    public required SettingText AutomaticTime { get; init; }
+
+    public required SettingText LastTimeCheck { get; init; }
+
     public required SettingText SetClock { get; init; }
 
     public required string DateAndTime { get; init; }
@@ -207,6 +211,10 @@ public sealed partial class SettingsTextSet
     public required SettingText HardwareAddress { get; init; }
 
     public required SettingText NetworkOn { get; init; }
+
+    public required SettingText NetworkCard { get; init; }
+
+    public required SettingText LocalAddress6 { get; init; }
 
     public required SettingText AutomaticAddress { get; init; }
 

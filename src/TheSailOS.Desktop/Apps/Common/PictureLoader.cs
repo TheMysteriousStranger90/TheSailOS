@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using Avalonia.Media.Imaging;
+using TheSailOS.Core.Applications;
 using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Shell;
 
@@ -16,12 +16,16 @@ internal static class PictureLoader
     public static Bitmap Load(DesktopViewModel desktop, SailPath path)
     {
         byte[] data = desktop.Context.Runtime.System.Files.ReadAllBytes(desktop.Session.Identity, path);
+        return Decode(data) ?? throw new InvalidDataException(desktop.Context.Texts.Settings.PictureTooLarge);
+    }
 
-        // Width and height stand at fixed places in a PNG file. Looking at them first saves the memory for a picture that is too large.
-        if (data.Length > 24
-            && (ulong)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16)) * BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)) > MaximumPixels)
+    /// <returns><see langword="null"/> for a picture that is too large. Looking at its size first saves the memory for it.</returns>
+    /// <exception cref="InvalidDataException">This is no picture.</exception>
+    public static Bitmap? Decode(byte[] data)
+    {
+        if (PictureSize.Read(data) is { } size && (long)size.Width * size.Height > MaximumPixels)
         {
-            throw new InvalidDataException(desktop.Context.Texts.Settings.PictureTooLarge);
+            return null;
         }
 
         using var stream = new MemoryStream(data);

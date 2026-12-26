@@ -19,6 +19,8 @@
              xmlns:notes="using:TheSailOS.Desktop.Apps.Notes"
              xmlns:player="using:TheSailOS.Desktop.Apps.Player"
              xmlns:games="using:TheSailOS.Desktop.Apps.Games"
+             xmlns:browser="using:TheSailOS.Desktop.Apps.Browser"
+             xmlns:downloads="using:TheSailOS.Desktop.Apps.Downloads"
              xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
@@ -39,6 +41,8 @@
     <DataTemplate x:DataType="notes:NotesViewModel"><notes:NotesView /></DataTemplate>
     <DataTemplate x:DataType="player:PlayerViewModel"><player:PlayerView /></DataTemplate>
     <DataTemplate x:DataType="games:GameViewModel"><games:GameView /></DataTemplate>
+    <DataTemplate x:DataType="browser:BrowserViewModel"><browser:BrowserView /></DataTemplate>
+    <DataTemplate x:DataType="downloads:DownloadsViewModel"><downloads:DownloadsView /></DataTemplate>
     <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
     <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>
     <DataTemplate x:DataType="s:SettingsViewModel"><s:SettingsView /></DataTemplate>

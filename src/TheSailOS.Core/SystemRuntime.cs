@@ -1,6 +1,8 @@
+using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Network;
+using TheSailOS.Core.Network.Web;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
@@ -48,6 +50,7 @@ public sealed class SystemRuntime
         Timers = new TimerTable(clock);
         Sound = new SoundPlayer(sound, system.Settings);
         Network = new NetworkService(network, system.Store, system.Log);
+        Time = new TimeService(clock, network, system.Log);
         Memory = new MemoryService(probe, () => Sound.IsPlaying, GC.Collect);
         Keyboard = new KeyboardService(keyboard, system.Settings);
         Commands = new CommandRegistry();
@@ -58,10 +61,14 @@ public sealed class SystemRuntime
         Calendar = new CalendarBook(system.Files);
         Scores = new HighScoreTable(system.Files, clock);
         Notes = new NoteBook(system.Files, Trash);
+        Downloads = new DownloadManager(system, disks, Processes, Sessions);
+        Bookmarks = new BookmarkList(system.Files);
+        Visits = new VisitList(system.Files, clock);
 
         Services = new ServiceManager(system.Store, Processes, system.Log);
         Services.Register(_scheduler);
         Services.Register(Network);
+        Services.Register(Time);
         Services.Register(Keyboard);
         Services.Register(Memory);
         Services.Register(new HistoryService(system, disks));
@@ -97,9 +104,18 @@ public sealed class SystemRuntime
 
     public NoteBook Notes { get; }
 
+    public DownloadManager Downloads { get; }
+
+    public BookmarkList Bookmarks { get; }
+
+    /// <summary>The pages the users have seen.</summary>
+    public VisitList Visits { get; }
+
     public SoundPlayer Sound { get; }
 
     public NetworkService Network { get; }
+
+    public TimeService Time { get; }
 
     public KeyboardService Keyboard { get; }
 

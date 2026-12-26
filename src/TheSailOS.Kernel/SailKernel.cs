@@ -65,6 +65,7 @@ public sealed class SailKernel : Sys.Kernel
 
     private static SystemRuntime CreateRuntime(SailSystem system, out DesktopScreen desktop)
     {
+        HardwareClock.Instance.Follow(system.Settings);
         var runtime = new SystemRuntime(system, new SystemProbe(), new NetworkControl(), new SoundCard(), new KeyboardControl(), new DiskControl());
         var power = new PowerControl(system);
         desktop = new DesktopScreen(runtime, power);

@@ -5,14 +5,14 @@ using TheSailOS.Core.Storage;
 namespace TheSailOS.Core.History;
 
 /// <summary>
-/// Which files have no history: what the shell and the scheduler write all the time, and what the user has listed in <c>~/.timemachine</c>, a name or a pattern in each line.
+/// Which files have no history: what the shell, the scheduler and the browser write all the time, and what the user has listed in <c>~/.timemachine</c>, a name or a pattern in each line.
 /// </summary>
 internal sealed class IgnoreRules(DiskStore store)
 {
     public const string FileName = ".timemachine";
     private const int HomeDepth = 2;
 
-    private static readonly string[] s_always = [".history", ".tasks"];
+    private static readonly string[] s_always = [".history", ".tasks", ".visits", ".downloads"];
     private static readonly SailPath s_system = SailPath.Parse("/System");
     private static readonly SailPath s_home = SailPath.Parse("/Home");
 

@@ -10,20 +10,24 @@ using TheSailOS.AvaloniaBackend.Imaging;
 using TheSailOS.AvaloniaBackend.Platform;
 using TheSailOS.Core.Applications.Drawing;
 using TheSailOS.Core.Applications.Sheets;
+using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
 using TheSailOS.Core.Windowing;
+using TheSailOS.Desktop.Apps.Browser;
 using TheSailOS.Desktop.Apps.Calculator;
+using TheSailOS.Desktop.Apps.Clock;
 using TheSailOS.Desktop.Apps.Disks;
+using TheSailOS.Desktop.Apps.Downloads;
 using TheSailOS.Desktop.Apps.Editor;
+using TheSailOS.Desktop.Apps.Events;
 using TheSailOS.Desktop.Apps.Files;
 using TheSailOS.Desktop.Apps.Games;
 using TheSailOS.Desktop.Apps.Images;
-using TheSailOS.Desktop.Apps.Events;
-using TheSailOS.Desktop.Apps.Clock;
 using TheSailOS.Desktop.Apps.Monitor;
 using TheSailOS.Desktop.Apps.Notes;
 using TheSailOS.Desktop.Apps.Paint;
@@ -81,6 +85,7 @@ public sealed class ScreenTests : IDisposable
         UsePaint();
         UsePlanners();
         UsePlayer();
+        UseBrowser();
         PlayGames();
         UseGallery();
         AskAnAdministrator();
@@ -935,6 +940,115 @@ public sealed class ScreenTests : IDisposable
         Press(Key.Q, KeyModifiers.Alt);
         Press(Key.Q, KeyModifiers.Alt);
         WaitUntil(() => !_test.Sound.IsPlaying);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void UseBrowser()
+    {
+        using var server = new WebServer();
+        string words = string.Concat(Enumerable.Repeat("The wind blows over the <i>wide sea</i>, and the boat goes on towards the <b>white cliffs</b>. ", 12));
+        server.Add("/boats.html", $$"""
+            <!DOCTYPE html><html><head><title>Boats of the north</title><link rel=stylesheet href=/boats.css>
+            <style>.fact { border-left: 4px solid var(--sail); background: #F3E8F7; padding: 10px 16px; margin: 16px 0 }</style></head>
+            <body><nav class=menu><a href=/>Home</a><a href=/boats.html>Boats</a><a href=/harbours.html>Harbours</a><a href=/about.html>About</a></nav>
+            <main><h1>Boats of the north</h1><p>{{words}}</p><img src=/picture.png alt="A picture" width=300>
+            <div class=fact>A <code>ketch</code> has two masts, see <a href="/harbours.html">where they rest</a>. Water: H<sub>2</sub>O, 10 m<sup>2</sup>.</div>
+            <table class=list><tr><th>Boat<th>Length<th>Masts<tr><td>Sloop<td>9 m<td>1<tr><td>Ketch<td>14 m<td>2<tr><td>Парусник «Мир»<td>110 m<td>3</table>
+            <h2 id=history>History</h2><ol><li>Rafts<li>Longships<ul><li>of oak</ul><li>Clippers</ol><p>{{words}}</p><p>{{words}}</p>
+            <pre>if (wind > 20)
+                reef(sail);</pre></main><footer>Not a part of the text</footer></body></html>
+            """, "Content-Type: text/html; charset=utf-8");
+        server.Add("/boats.css", """
+            :root { --sail: #68217A } body { margin: 0; color: #202023; background: #FDFCFA } main { max-width: 760px; margin: 0 auto; padding: 8px 24px }
+            .menu { display: flex; background: var(--sail); padding: 12px 24px } .menu a { color: white; text-decoration: none }
+            h1 { color: var(--sail); border-bottom: 1px solid #D8CCDD } .list { width: 100% } .list td, .list th { border: 1px solid #D8CCDD; padding: 6px 10px; text-align: left }
+            .list th { background: #EFE7F2 } @media print { main { display: none } }
+            """, "Content-Type: text/css");
+
+        // As slow as in the kernel: the page has to take the keys although it comes long after Enter.
+        server.SlowDown("/boats.css", TimeSpan.FromMilliseconds(400));
+        server.Add("/harbours.html", "<title>Harbours</title><h1>Harbours</h1><p>Quiet water.", "Content-Type: text/html");
+        SavePicture("/Home/anna/Documents/page.png");
+        server.Add("/picture.png", _test.Volume.System.Files.ReadAllBytes(Desktop.Session.Identity, SailPath.Parse("/Home/anna/Documents/page.png")), "Content-Type: image/png");
+
+        OpenFromMenu("browser");
+        Save("browser-start");
+        Click("AddressBox");
+        Type(server["/boats.html"].AbsoluteUri);
+        Press(Key.Enter);
+        var browser = Content<BrowserViewModel>();
+        BrowserTabViewModel tab = browser.Tab!;
+        WaitUntil(() => tab.Layout?.Fragments.Any(static fragment => fragment.Picture is not null) == true && !tab.IsLoading);
+        Save("browser-page");
+        AssertScreenIsUpToDate();
+
+        // Nothing leaves the page, and a wheel moves it.
+        Assert.All(tab.Layout!.Fragments, fragment => Assert.True(fragment.X >= 0 && fragment.X + fragment.Width <= tab.Layout.Width + 1));
+        ScrollViewer scroller = Host.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static viewer => viewer.Name == "PageScroller");
+        Press(Key.PageDown);
+        Assert.True(scroller.Offset.Y > 200);
+        AssertScreenIsUpToDate();
+        Press(Key.Home);
+
+        Press(Key.F, KeyModifiers.Control);
+        Type("wide sea");
+        Assert.Equal(36, tab.Matches.Count);
+        Press(Key.Enter);
+        Assert.Equal("2 / 36", tab.FindResult);
+        Save("browser-find");
+        Press(Key.Escape);
+        Assert.Empty(tab.Matches);
+
+        Click("ReadButton");
+        WaitUntil(() => tab.IsReading && tab.Paper != 0xFFFDFCFA);
+        Save("browser-reading");
+        Assert.DoesNotContain("Not a part", tab.Layout!.GetText(), StringComparison.Ordinal);
+        Click("ReadButton");
+        WaitUntil(() => tab.Paper == 0xFFFDFCFA);
+        Click("BookmarkButton");
+        WaitUntil(() => tab.IsBookmarked);
+
+        // A link, and the way back.
+        PageFragment link = tab.Layout!.Fragments.First(static fragment => fragment.Text == "Harbours");
+        PixelRect page = BoundsOf("Page", Desktop.Manager.Active);
+        Host.Input.MovePointer(page.X + (int)(link.X + 5), page.Y + (int)(link.Y - scroller.Offset.Y + 5));
+        Run();
+        Assert.EndsWith("/harbours.html", tab.Target, StringComparison.Ordinal);
+        ClickAt(page.X + (int)(link.X + 5), page.Y + (int)(link.Y - scroller.Offset.Y + 5));
+        WaitUntil(() => tab.Title == "Harbours" && !tab.IsLoading);
+        Click("BackButton");
+        WaitUntil(() => tab.Title == "Boats of the north" && !tab.IsLoading && tab.HasPage);
+
+        // The page has the keys again, or no shortcut would work.
+        Press(Key.L, KeyModifiers.Control);
+        Assert.True(Host.View.GetVisualDescendants().OfType<TextBox>().Single(static box => box.Name == "AddressBox").IsFocused);
+
+        Click("AddTabButton");
+        WaitUntil(() => browser.HasBookmarks && browser.HasVisits);
+        Save("browser-bookmarks");
+        Click("AddressBox");
+        Type(server["/nowhere"].AbsoluteUri);
+        Press(Key.Enter);
+        WaitUntil(() => browser.Tab!.Error is not null);
+        Save("browser-error");
+        Press(Key.Q, KeyModifiers.Alt);
+
+        server.Add("/boat.iso", new byte[900_000], "ETag: \"1\"");
+        server.SlowDown("/boat.iso", TimeSpan.FromMilliseconds(20));
+        OpenFromMenu("downloads");
+        Click("DownloadAddress");
+        Type(server["/boat.iso"].AbsoluteUri);
+        Press(Key.Enter);
+        var downloads = Content<DownloadsViewModel>();
+        WaitUntil(() => downloads.Items is [{ Percent: > 20 }]);
+        Click("PauseDownload");
+        WaitUntil(() => downloads.Items[0].CanResume);
+        Save("downloads-paused");
+        server.SlowDown("/boat.iso", TimeSpan.Zero);
+        Click("ResumeDownload");
+        WaitUntil(() => downloads.Items[0].IsDone);
+        Save("downloads-done");
+        Press(Key.Q, KeyModifiers.Alt);
         Assert.Empty(Desktop.Windows);
     }
 

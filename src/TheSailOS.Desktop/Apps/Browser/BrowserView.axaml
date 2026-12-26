@@ -1,0 +1,95 @@
+<t:TabbedView xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:t="using:TheSailOS.Desktop.Apps.Common"
+             xmlns:b="using:TheSailOS.Desktop.Apps.Browser"
+             x:Class="TheSailOS.Desktop.Apps.Browser.BrowserView"
+             x:DataType="b:BrowserViewModel">
+  <DockPanel>
+    <t:TabStrip DockPanel.Dock="Top" />
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,2,8,6">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal">
+          <Button x:Name="BackButton" Classes="sail tool" Command="{Binding Tab.GoBackCommand}" ToolTip.Tip="{Binding L.Current.Apps.Back}"><c:IconView Icon="Previous" /></Button>
+          <Button x:Name="ForwardButton" Classes="sail tool" Command="{Binding Tab.GoForwardCommand}" ToolTip.Tip="{Binding L.Current.Apps.Forward}"><c:IconView Icon="Next" /></Button>
+          <Button x:Name="ReloadButton" Classes="sail tool" Margin="0,0,6,0" Command="{Binding Tab.ReloadCommand}" ToolTip.Tip="{Binding L.Current.Apps.Reload}"><c:IconView Icon="{Binding Tab.ReloadIcon}" Width="18" Height="18" /></Button>
+        </StackPanel>
+        <TextBox x:Name="AddressBox" Grid.Column="1" Classes="small start" Text="{Binding Tab.AddressText}" PlaceholderText="{Binding L.Current.Apps.AddressHint}">
+          <TextBox.InnerLeftContent>
+            <Panel>
+              <c:IconView Icon="Lock" Width="16" Height="16" Margin="10,0,0,0" IsVisible="{Binding Tab.IsSecure}" ToolTip.Tip="{Binding L.Current.Apps.ConnectionSecure}" />
+              <TextBlock x:Name="InsecureMark" Text="{Binding L.Current.Apps.ConnectionInsecure}" Foreground="{DynamicResource Sail.Danger}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"
+                         IsVisible="{Binding Tab.IsInsecure}" />
+            </Panel>
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
+          <Button x:Name="ReadButton" Classes="sail tool" Classes.selected="{Binding Tab.IsReading}" Command="{Binding Tab.ToggleReadingCommand}" ToolTip.Tip="{Binding L.Current.Apps.ReadingView}"><c:IconView Icon="Book" /></Button>
+          <Button x:Name="BookmarkButton" Classes="sail tool" Classes.selected="{Binding Tab.IsBookmarked}" Command="{Binding Tab.ToggleBookmarkCommand}" ToolTip.Tip="{Binding L.Current.Apps.BookmarkPage}"><c:IconView Icon="Star" /></Button>
+          <Button x:Name="FindButton" Classes="sail tool" Classes.selected="{Binding Tab.IsFinding}" Command="{Binding Tab.ToggleFindingCommand}" ToolTip.Tip="{Binding L.Current.Apps.FindOnPage}"><c:IconView Icon="Search" Width="18" Height="18" /></Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="8,0,8,6" IsVisible="{Binding Tab.IsFinding}">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+        <TextBlock x:Name="FindResultLabel" Classes="muted" Text="{Binding Tab.FindResult}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <TextBox x:Name="FindBox" Classes="small" Width="260" Text="{Binding Tab.FindText}" PlaceholderText="{Binding L.Current.Apps.FindOnPage}" />
+        <Button x:Name="FindPreviousButton" Classes="sail tool" Command="{Binding Tab.FindPreviousCommand}"><c:IconView Icon="Up" Width="16" Height="16" /></Button>
+        <Button x:Name="FindNextButton" Classes="sail tool" Command="{Binding Tab.FindNextCommand}"><c:IconView Icon="Down" Width="16" Height="16" /></Button>
+      </StackPanel>
+    </Border>
+    <Panel x:Name="PageArea">
+      <ScrollViewer x:Name="PageScroller" IsVisible="{Binding Tab.HasPage}" HorizontalScrollBarVisibility="Disabled">
+        <b:PageView x:Name="Page" Tab="{Binding Tab}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </ScrollViewer>
+      <StackPanel Spacing="16" MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Tab.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock x:Name="PageError" Text="{Binding Tab.Error}" FontSize="17" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button x:Name="TryAgainButton" Classes="sail primary text" HorizontalAlignment="Center" Content="{Binding L.Current.Apps.TryAgain}" Command="{Binding Tab.ReloadCommand}" />
+      </StackPanel>
+      <ScrollViewer IsVisible="{Binding Tab.IsStart}">
+        <StackPanel MaxWidth="640" Margin="24,28" Spacing="8">
+          <TextBlock Classes="heading" Text="{Binding L.Current.Apps.BookmarksTitle}" />
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoBookmarks}" TextWrapping="Wrap" IsVisible="{Binding !HasBookmarks}" />
+          <ItemsControl x:Name="BookmarkList" ItemsSource="{Binding Bookmarks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="b:PageLinkViewModel">
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button Classes="sail row" Height="38" Focusable="False" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <c:IconView Icon="Star" Width="16" Height="16" Margin="0,0,12,0" />
+                      <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Server}" FontSize="13" Margin="16,0,0,0" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                  <Button Grid.Column="1" Classes="sail tool" Command="{Binding RemoveCommand}"><c:IconView Icon="Close" Width="12" Height="12" /></Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,18,0,0">
+            <TextBlock Classes="heading" Text="{Binding L.Current.Apps.VisitsTitle}" VerticalAlignment="Center" />
+            <CheckBox x:Name="KeepVisitsBox" Grid.Column="1" Focusable="False" IsChecked="{Binding KeepsVisits}" Content="{Binding L.Current.Apps.KeepVisits}" FontSize="13" Margin="0,0,8,0" />
+            <Button x:Name="ClearVisitsButton" Grid.Column="2" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.ClearVisits}" FontSize="13" Command="{Binding ClearVisitsCommand}" IsVisible="{Binding HasVisits}" />
+          </Grid>
+          <ItemsControl x:Name="VisitList" ItemsSource="{Binding Visits}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="b:PageLinkViewModel">
+                <Button Classes="sail row" Height="38" Focusable="False" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <c:IconView Icon="History" Width="16" Height="16" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Server}" FontSize="13" Margin="16,0,0,0" VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <Border x:Name="StatusLine" Background="{DynamicResource Sail.Panel}" CornerRadius="0,4,0,0" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" MaxWidth="700"
+              IsVisible="{Binding Tab.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Classes="muted" Text="{Binding Tab.StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+      </Border>
+    </Panel>
+  </DockPanel>
+</t:TabbedView>

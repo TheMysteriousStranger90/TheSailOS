@@ -1,6 +1,8 @@
+using TheSailOS.Desktop.Apps.Browser;
 using TheSailOS.Desktop.Apps.Calculator;
 using TheSailOS.Desktop.Apps.Clock;
 using TheSailOS.Desktop.Apps.Disks;
+using TheSailOS.Desktop.Apps.Downloads;
 using TheSailOS.Desktop.Apps.Editor;
 using TheSailOS.Desktop.Apps.Files;
 using TheSailOS.Desktop.Apps.Games;
@@ -27,6 +29,8 @@ public static class AppCatalog
     [
         new("files", "Folder", static texts => texts.Apps.Files, static texts => texts.Apps.FilesHint,
             static desktop => new FilesViewModel(desktop), 900, 560),
+        new("browser", "Globe", static texts => texts.Apps.Browser, static texts => texts.Apps.BrowserHint,
+            static desktop => new BrowserViewModel(desktop), 1040, 620, IsPinned: false),
         new("terminal", "Console", static texts => texts.Apps.Terminal, static texts => texts.Apps.TerminalHint,
             static desktop => new TerminalViewModel(desktop), 760, 500),
         new("editor", "Editor", static texts => texts.Apps.Editor, static texts => texts.Apps.EditorHint,
@@ -49,6 +53,8 @@ public static class AppCatalog
             static desktop => new PaintViewModel(desktop), 980, 620, IsPinned: false),
         new("player", "Music", static texts => texts.Apps.Player, static texts => texts.Apps.PlayerHint,
             static desktop => new PlayerViewModel(desktop), 640, 540, IsPinned: false),
+        new("downloads", "Download", static texts => texts.Apps.DownloadsApp, static texts => texts.Apps.DownloadsHint,
+            static desktop => new DownloadsViewModel(desktop), 700, 460, IsPinned: false),
         new("timemachine", "History", static texts => texts.Apps.TimeMachine, static texts => texts.Apps.TimeMachineHint,
             static desktop => new TimeMachineViewModel(desktop), 960, 620, IsPinned: false),
         new("images", "Picture", static texts => texts.Apps.Images, static texts => texts.Apps.ImagesHint,

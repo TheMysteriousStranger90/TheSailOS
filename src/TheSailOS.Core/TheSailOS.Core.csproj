@@ -8,6 +8,13 @@
   <ItemGroup>
     <!-- Managed code: the cryptography of .NET calls OpenSSL, which a kernel does not have. -->
     <PackageReference Include="BouncyCastle.Cryptography" />
+    <!-- HTTP and HTTPS on the sockets of .NET, in spite of its name without a reference to Cosmos. -->
+    <PackageReference Include="Cosmos.Network.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- That package has classes with the same names. -->
+    <Using Remove="System.Net.Http" />
   </ItemGroup>
 
   <ItemGroup>

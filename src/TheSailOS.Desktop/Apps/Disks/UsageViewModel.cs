@@ -1,3 +1,4 @@
+using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Apps.Common;
 
 namespace TheSailOS.Desktop.Apps.Disks;

@@ -18,7 +18,10 @@
        into a file and measures it, and works on two consoles.
     8. In a seventh one it goes back in time: undo, versions and the timeline of the desktop, and the
        history after the power failed while files were written.
-    9. In an eighth one it uses the spreadsheet, paint, notes, calendar, alarms, the player and the games.
+    9. In an eighth one, with mouse and keyboard on USB, it uses the spreadsheet, paint, notes, calendar, alarms, the player and the games.
+   10. In a ninth one, whose clock is years behind, it asks a time server, downloads a file that breaks off, refuses
+       a wrong certificate, uses two network cards and IPv6, and opens pages in the browser. With the internet it
+       also loads two real pages; without it, it says that this was skipped.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -28,7 +31,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -589,9 +592,9 @@ function Test-Settings {
         Start-Sleep -Milliseconds 500
         Send-Key $qmp 'ret'
         Start-Sleep -Milliseconds 700
-        Send-Click $machine 1228 462
+        Send-Click $machine 1228 562
         Wait-Line $machine 'settings changed the system' 'another time zone'
-        Send-Click $machine 1228 462
+        Send-Click $machine 1228 562
         Wait-Line $machine 'settings changed the system' 'one more time zone'
         Start-Sleep -Milliseconds 700
         Save-Screenshot $qmp (Join-Path $artifacts 'settings-clock.png')
@@ -725,7 +728,9 @@ function Test-Apps {
         Start-Sleep -Milliseconds 1200
         Send-Key $qmp 'down'; Send-Key $qmp 'ret'
         Wait-Line $machine 'images shows a picture' 'the picture'
-        Start-Sleep -Milliseconds 900
+        # A picture leaves a lot of garbage, which is collected one second later with the interrupts off. The PS/2 mouse of
+        # QEMU has room for 16 bytes, so a whole click in these 0.3 s could get lost.
+        Start-Sleep -Milliseconds 2500
         Save-Screenshot $qmp (Join-Path $artifacts 'apps-images.png')
         Send-Click $machine 589 177
         Wait-Line $machine 'desktop shows the own wallpaper' 'the picture behind the windows'
@@ -1108,10 +1113,214 @@ function Test-Services {
     "PASS  the sound card played two tones and the timer: $text"
 }
 
+# A web server, one with a certificate nobody knows, and a time server, all on this machine. They run until the job is stopped.
+function Start-WebServers([byte[]] $File) {
+    $shared = [hashtable]::Synchronized(@{ File = $File; Requests = [Collections.Concurrent.ConcurrentQueue[string]]::new(); Pages = @{} })
+    $shared.Web = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $shared.Web.Start()
+    $shared.Secure = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $shared.Secure.Start()
+    $shared.Time = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    $key = [Security.Cryptography.RSA]::Create(2048)
+    $request = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=10.0.2.2', $key, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    $names = [Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new(); $names.AddIpAddress([Net.IPAddress]::Parse('10.0.2.2'))
+    $request.CertificateExtensions.Add($names.Build())
+    $made = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(1))
+    $shared.Certificate = [Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12($made.Export('Pfx'), $null)
+
+    $serve = {
+        param($shared, $listener, $isSecure)
+        $ErrorActionPreference = 'Stop' # so that a closed listener ends the loop
+        while ($true) {
+            $client = $listener.AcceptTcpClient()
+            try {
+                $client.NoDelay = $true
+                $stream = $client.GetStream(); $stream.ReadTimeout = 5000
+                if ($isSecure) { $stream = [Net.Security.SslStream]::new($stream); $stream.AuthenticateAsServer($shared.Certificate) }
+                $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::ASCII)
+                $lines = @(while ($line = $reader.ReadLine()) { $line })
+                if (-not $lines) { continue }
+                $shared.Requests.Enqueue($lines -join "`n")
+                $path = $lines[0].Split(' ')[1]; $status = '200 OK'; $start = 0; $end = [int]::MaxValue; $extra = ''
+                $type = 'application/octet-stream'
+                if ($path -eq '/boat.bin') {
+                    $body = $shared.File; $extra = "ETag: `"boat`"`r`n"
+                    $range = $lines -match '^Range: bytes=(\d+)-'
+                    # The first answer breaks off in the middle.
+                    if ($range) { $start = [int] ([regex]::Match($range[0], '\d+').Value); $status = '206 Partial Content'; $extra += "Content-Range: bytes $start-$($body.Length - 1)/$($body.Length)`r`n" }
+                    else { $end = [int] ($body.Length / 2) }
+                }
+                elseif ($shared.Pages.ContainsKey($path)) { $body = $shared.Pages[$path].Body; $type = $shared.Pages[$path].Type; $status = $shared.Pages[$path].Status ?? $status; $extra = $shared.Pages[$path].Extra }
+                else { $body = [Text.Encoding]::ASCII.GetBytes('nothing'); $status = '404 Not Found' }
+                $head = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $status`r`nContent-Type: $type`r`nContent-Length: $($body.Length - $start)`r`nConnection: close`r`n$extra`r`n")
+                $stream.Write($head, 0, $head.Length)
+                $stream.Write($body, $start, [Math]::Min($body.Length, $end) - $start); $stream.Flush()
+            }
+            catch { }
+            finally { $client.Close() }
+        }
+    }
+    $tell = {
+        param($shared)
+        $ErrorActionPreference = 'Stop'
+        $from = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
+        while ($true) {
+            $question = $shared.Time.Receive([ref] $from)
+            $answer = [byte[]]::new(48); $answer[0] = 0x24; $answer[1] = 2
+            [Array]::Copy($question, 40, $answer, 24, 8)
+            $seconds = [uint32] ([DateTime]::UtcNow - [DateTime]::new(1900, 1, 1)).TotalSeconds
+            $bytes = [BitConverter]::GetBytes($seconds); [Array]::Reverse($bytes)
+            [Array]::Copy($bytes, 0, $answer, 32, 4); [Array]::Copy($bytes, 0, $answer, 40, 4)
+            [void] $shared.Time.Send($answer, 48, $from)
+        }
+    }
+    $shared.Jobs = @(
+        1..3 | ForEach-Object { Start-ThreadJob -ThrottleLimit 8 $serve -ArgumentList $shared, $shared.Web, $false }
+        Start-ThreadJob $serve -ArgumentList $shared, $shared.Secure, $true
+        Start-ThreadJob $tell -ArgumentList $shared
+    )
+    $shared
+}
+
+function Stop-WebServers($Servers) {
+    $Servers.Web.Stop(); $Servers.Secure.Stop(); $Servers.Time.Close()
+    $Servers.Jobs | Remove-Job -Force
+}
+
+# A photo as cameras make them: JPEG, painted with a few shapes.
+function New-Photo([int] $Width, [int] $Height) {
+    $picture = [Drawing.Bitmap]::new($Width, $Height); $draw = [Drawing.Graphics]::FromImage($picture)
+    $sky = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0, 0, $Width, $Height), [Drawing.Color]::SkyBlue, [Drawing.Color]::MidnightBlue, 90)
+    $draw.FillRectangle($sky, 0, 0, $Width, $Height); $draw.FillEllipse([Drawing.Brushes]::Gold, $Width * 0.7, $Height * 0.1, $Height * 0.2, $Height * 0.2)
+    $draw.FillPolygon([Drawing.Brushes]::White, [Drawing.PointF[]] @([Drawing.PointF]::new($Width * 0.4, $Height * 0.2), [Drawing.PointF]::new($Width * 0.4, $Height * 0.7), [Drawing.PointF]::new($Width * 0.15, $Height * 0.7)))
+    $stream = [IO.MemoryStream]::new(); $picture.Save($stream, [Drawing.Imaging.ImageFormat]::Jpeg); $draw.Dispose(); $picture.Dispose()
+    , $stream.ToArray()
+}
+
+function Test-Browser($Machine, $Servers, [string] $Web, [bool] $IsOnline) {
+    $qmp = $Machine.Qmp
+    $words = 'The wind blows over the <i>wide sea</i>, and the boat goes on towards the <b>white cliffs</b>. ' * 14
+    $page = "<!DOCTYPE html><html><head><title>Boats</title><link rel=stylesheet href=/boats.css></head><body><nav><a href=/>Home</a><a href=/harbours.html>Harbours</a></nav>" +
+        "<main><h1>Boats of the north</h1><p>$words</p><img src=/photo.jpg width=420 alt='a photo'><table><tr><th>Boat<th>Length<tr><td>Sloop<td>9 m<tr><td>Ketch<td>14 m</table><p>$words</p></main></body></html>"
+    $css = ':root{--sail:#68217A} body{margin:0;background:#FDFCFA} main{max-width:760px;margin:0 auto;padding:8px 24px} nav{display:flex;background:var(--sail);padding:12px 24px} nav a{color:white;text-decoration:none} h1{color:var(--sail)} td,th{border:1px solid #D8CCDD;padding:6px 10px}'
+    $utf8 = [Text.Encoding]::UTF8
+    $Servers.Pages['/boats.html'] = @{ Type = 'text/html; charset=utf-8'; Body = $utf8.GetBytes($page) }
+    $Servers.Pages['/boats.css'] = @{ Type = 'text/css'; Body = $utf8.GetBytes($css) }
+    $Servers.Pages['/harbours.html'] = @{ Type = 'text/html'; Body = $utf8.GetBytes('<title>Harbours</title><h1>Harbours</h1><p>Quiet water.') }
+    $Servers.Pages['/photo.jpg'] = @{ Type = 'image/jpeg'; Body = New-Photo 1200 800 }
+
+    Show-Console $Machine 1
+    $Machine.X = 640; $Machine.Y = 400
+    Start-Sleep -Milliseconds 700
+    $Machine.Position = (Get-Content $Machine.Log -Raw).Length
+    Open-FromMenu $Machine 'browser'
+    Wait-Line $Machine 'active=browser' 'the browser'
+    Start-Sleep -Milliseconds 1200
+    # The whole screen, so that everything has its place.
+    Send-Key $qmp 'alt', 'w'
+    Wait-Line $Machine 'active=browser placement=Maximized'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Send-Text $qmp "$Web/boats.html`n"
+    Wait-Line $Machine 'browser shows a page' 'the page'
+    $shown = $clock.Elapsed.TotalSeconds
+    Wait-Line $Machine 'browser pictures=1' 'the photo'
+    '      {0:N1} s until the text, {1:N1} s with the photo of 1200 x 800' -f $shown, $clock.Elapsed.TotalSeconds
+    Start-Sleep -Milliseconds 1200
+    Save-Screenshot $qmp (Join-Path $artifacts 'web-page.png')
+    'PASS  the browser shows a page with styles, a table and a photo'
+
+    Send-Key $qmp 'pgdn'; Start-Sleep -Milliseconds 600; Send-Key $qmp 'pgdn'
+    Start-Sleep -Milliseconds 900
+    Save-Screenshot $qmp (Join-Path $artifacts 'web-scrolled.png')
+    Send-Key $qmp 'home'
+    Start-Sleep -Milliseconds 600
+    # "Harbours" in the bar at the top of the page, then back with the key.
+    Send-Click $Machine 118 210
+    Wait-Line $Machine 'browser shows a page' 'the page behind the link'
+    Start-Sleep -Milliseconds 700
+    Send-Key $qmp 'backspace'
+    Wait-Line $Machine 'browser shows a page' 'the page before'
+    'PASS  a link leads to a page, and there is a way back'
+
+    if ($IsOnline) {
+        Send-Key $qmp 'ctrl', 'l'
+        Start-Sleep -Milliseconds 400
+        $clock.Restart()
+        Send-Text $qmp "https://en.wikipedia.org/wiki/Sail`n"
+        Wait-Line $Machine 'browser shows a page' 'Wikipedia'
+        '      {0:N1} s for a long article of Wikipedia' -f $clock.Elapsed.TotalSeconds
+        Start-Sleep -Seconds 6
+        Save-Screenshot $qmp (Join-Path $artifacts 'web-wikipedia.png')
+        'PASS  the browser shows a page of Wikipedia'
+    }
+
+    # A file is no page: it becomes a download.
+    Send-Key $qmp 'ctrl', 'l'
+    Start-Sleep -Milliseconds 400
+    Send-Text $qmp "$Web/boat.bin`n"
+    Wait-Line $Machine 'active=downloads' 'the downloads'
+    Wait-Line $Machine 'desktop notification' 'the end of the download'
+    Start-Sleep -Milliseconds 3000
+    Save-Screenshot $qmp (Join-Path $artifacts 'web-downloads.png')
+    'PASS  a file from the browser becomes a download'
+    Send-Key $qmp 'alt', 'q'
+    Wait-Line $Machine 'active=browser'
+    Send-Key $qmp 'alt', 'q'
+    Wait-Line $Machine 'windows=0'
+    $log = Get-Content $Machine.Log -Raw
+    if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])'" }
+}
+
+# The clock of this machine is years behind, so secure pages prove that the time server has corrected it for the certificates too.
+function Test-Web {
+    $file = [byte[]]::new(3MB); [Random]::new(7).NextBytes($file)
+    $sum = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($file)).ToLowerInvariant()
+    $servers = Start-WebServers $file
+    $web = "http://10.0.2.2:$($servers.Web.LocalEndpoint.Port)"
+    $machine = Start-Machine 'web' -Devices @('-nic', 'user,model=e1000e', '-nic', 'user,model=e1000e,net=10.0.9.0/24,mac=52:54:00:12:34:99', '-rtc', 'base=2020-02-02T02:02:02')
+    try {
+        # Only the time server of this test may set the clock. With the internet the service has done it already.
+        Invoke-Line $machine 'service stop time; settime 2020-02-02 02:02; date | grep 2020' 0 'the clock is years behind'
+        Invoke-Line $machine 'netconfig dhcp' 0
+        Invoke-Line $machine "download -o - https://example.com" 1 'a secure page with a wrong clock is refused'
+        Invoke-Line $machine "settime -s 10.0.2.2:$($servers.Time.Client.LocalEndPoint.Port) && date | grep $([DateTime]::UtcNow.Year)" 0 'a time server corrects the clock'
+
+        Invoke-Line $machine "download -c $sum $web/boat.bin && checksum boat.bin | grep ^$sum" 0 'a download that breaks off goes on and has the right checksum'
+        if (-not ($servers.Requests | Where-Object { $_ -match 'Range: bytes=\d+-' })) { throw 'The kernel has asked for the whole file again' }
+        Invoke-Line $machine "download $web/missing" 1
+        Invoke-Line $machine "download https://10.0.2.2:$($servers.Secure.LocalEndpoint.Port)/" 1 'a certificate nobody knows is refused'
+        if ($servers.Requests | Where-Object { $_ -match '^GET / ' }) { throw 'The kernel has talked to a server it cannot trust' }
+
+        Invoke-Line $machine 'netstatus | grep "^IPv6: *fe80::"' 0
+        Invoke-Line $machine 'ping -n 2 fec0::2 | grep "^fec0::2 answered"' 0
+        Invoke-Line $machine 'netconfig card 2 && netstatus | grep "^Address: *10.0.9.15"' 0 'the second card gets its own address'
+        Invoke-Line $machine 'netconfig card 1 && netstatus | grep "^Address: *10.0.2.15"' 0 'and the first one again'
+
+        # The only thing here that needs the internet.
+        $isOnline = try { [void] (Invoke-WebRequest 'https://example.com' -TimeoutSec 10); $true } catch { $false }
+        if ($isOnline) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            Invoke-Line $machine 'download -o - https://example.com | grep "Example Domain"' 0 'a real secure page'
+            '      {0:N1} s for the page' -f $clock.Elapsed.TotalSeconds
+        }
+        else { 'SKIP  a real secure page: this computer has no internet' }
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'web-console.png')
+        Test-Browser $machine $servers $web $isOnline
+    }
+    catch {
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'web-failed.png')
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Stop-WebServers $servers
+    }
+}
+
 function Test-Programs {
     $sound = Join-Path $artifacts 'programs.wav'
     Remove-Item $sound -ErrorAction SilentlyContinue
+    # Mouse and keyboard are on USB here, on PS/2 in all other machines. QEMU gives the input to the newest devices.
     $machine = Start-Machine 'programs' -Console 1 -Devices @(
+        '-device', 'qemu-xhci', '-device', 'usb-mouse', '-device', 'usb-kbd'
         '-audiodev', "wav,id=snd,path=`"$sound`"", '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd')
     $qmp = $machine.Qmp
     try {
@@ -1307,7 +1516,7 @@ function Test-Soak {
 
             if ($round % 4 -eq 0) {
                 # The history grows all the time, and the timeline looks at all of it. The others need large pictures and timers.
-                Open-FromMenu $machine ('time machine', 'paint', 'calendar', 'snake', '2048', 'spreadsheet')[($round / 4) % 6]; $menus++
+                Open-FromMenu $machine ('time machine', 'browser', 'paint', 'calendar', 'snake', '2048', 'spreadsheet')[($round / 4) % 7]; $menus++
                 Start-Sleep -Milliseconds 800
                 1..4 | ForEach-Object { Send-Key $qmp 'left' }
                 Send-Key $qmp 'alt', 'q'
@@ -1384,6 +1593,8 @@ else {
     $jobs += Start-Part 'History'
     $jobs[4].Process.WaitForExit()
     $jobs += Start-Part 'Programs'
+    $jobs[3].Process.WaitForExit()
+    $jobs += Start-Part 'Web'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

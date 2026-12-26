@@ -15,7 +15,7 @@ public static class FileKinds
     /// <param name="name">The name of a file, not of a directory.</param>
     public static FileKind Get(string name) => Path.GetExtension(name).ToUpperInvariant() switch
     {
-        ".PNG" => FileKind.Picture,
+        ".PNG" or ".JPG" or ".JPEG" => FileKind.Picture,
         ".WAV" => FileKind.Sound,
         ".SAIL" or ".SH" => FileKind.Script,
         ".TXT" or ".LOG" or ".CSV" => FileKind.Text,

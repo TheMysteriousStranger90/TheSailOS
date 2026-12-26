@@ -53,6 +53,9 @@ public sealed record DesktopPreferences
 
     public bool ShowsDate { get; init; } = true;
 
+    /// <summary>The browser remembers which pages were seen.</summary>
+    public bool KeepsVisits { get; init; } = true;
+
     /// <summary>The applications in the dock in their order, or <see langword="null"/> for the usual ones.</summary>
     public IReadOnlyList<string>? Dock { get; init; }
 

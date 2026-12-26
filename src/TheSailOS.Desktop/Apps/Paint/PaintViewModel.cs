@@ -136,6 +136,8 @@ public sealed partial class PaintViewModel : DocumentViewModel, IRefreshable
         return () => Show(picture);
     }
 
+    protected override SailPath GetSavePath(SailPath path) => PictureFile.GetSavePath(path);
+
     protected override (Func<byte[]> Write, Action MarkSaved) PrepareSave()
     {
         Picture picture = Picture;

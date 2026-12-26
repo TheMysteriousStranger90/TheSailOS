@@ -1,24 +1,23 @@
-using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using TheSailOS.Core.Applications;
 using TheSailOS.Core.Applications.Drawing;
+using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Desktop.Apps.Paint;
 
-/// <summary>Pictures as PNG files, and as the bitmaps that Avalonia shows.</summary>
+/// <summary>Reads PNG and JPEG files, writes PNG files, and makes the bitmaps that Avalonia shows.</summary>
 internal static class PictureFile
 {
     private static readonly Vector s_dpi = new(96, 96);
 
-    /// <exception cref="InvalidDataException">The picture is too large.</exception>
-    /// <exception cref="NotSupportedException">This is no PNG file.</exception>
+    /// <exception cref="InvalidDataException">The picture is too large, or this is none.</exception>
     public static Picture Read(byte[] file, string tooLarge)
     {
-        // Width and height stand at fixed places. Looking at them first saves the memory for a picture that is too large.
-        if (file.Length > 24
-            && Math.Max(BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(16)), BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(20))) > Picture.MaximumSize)
+        // Looking at the size first saves the memory for a picture that is too large.
+        if (PictureSize.Read(file) is { } found && Math.Max(found.Width, found.Height) > Picture.MaximumSize)
         {
             throw new InvalidDataException(tooLarge);
         }
@@ -47,6 +46,10 @@ internal static class PictureFile
 
         return new Picture(size.Width, size.Height, pixels);
     }
+
+    /// <summary>What was painted over a photo becomes a PNG file next to it. The photo stays as it is.</summary>
+    public static SailPath GetSavePath(SailPath path) =>
+        Path.GetExtension(path.Name).ToUpperInvariant() is ".JPG" or ".JPEG" ? path.Parent.Combine(Path.GetFileNameWithoutExtension(path.Name) + ".png") : path;
 
     public static byte[] Write(int width, int height, int[] pixels)
     {

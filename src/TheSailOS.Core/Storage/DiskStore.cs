@@ -1,3 +1,5 @@
+using Org.BouncyCastle.Crypto.Digests;
+
 namespace TheSailOS.Core.Storage;
 
 /// <summary>
@@ -8,6 +10,9 @@ namespace TheSailOS.Core.Storage;
 public class DiskStore(string rootDirectory)
 {
     private const int CopyBufferSize = 64 * 1024;
+
+    /// <summary>To reach a place in a file FAT looks at everything before it, so there are few pieces.</summary>
+    private const int HashBufferSize = 512 * 1024;
     private static readonly SailPath s_journalPath = SailPath.Parse("/System/journal.tmp");
 
     /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
@@ -135,6 +140,39 @@ public class DiskStore(string rootDirectory)
             using var stream = new FileStream(Map(path), FileMode.Append, FileAccess.Write);
             stream.Write(contents);
             stream.Flush(flushToDisk: true);
+        }
+    }
+
+    /// <summary>The SHA-256 of a file of any size. The disk is free for others between two pieces.</summary>
+    /// <returns><see langword="null"/> if it was cancelled.</returns>
+    internal string? ComputeSha256(SailPath path, Func<bool> isCancelled)
+    {
+        var digest = new Sha256Digest();
+        byte[] buffer = new byte[HashBufferSize];
+        for (long position = 0; ;)
+        {
+            if (isCancelled())
+            {
+                return null;
+            }
+
+            int count;
+            lock (SyncRoot)
+            {
+                using var stream = new FileStream(Map(path), FileMode.Open, FileAccess.Read);
+                stream.Position = position;
+                count = stream.Read(buffer, 0, buffer.Length);
+            }
+
+            if (count == 0)
+            {
+                byte[] hash = new byte[digest.GetDigestSize()];
+                digest.DoFinal(hash, 0);
+                return Convert.ToHexString(hash);
+            }
+
+            digest.BlockUpdate(buffer, 0, count);
+            position += count;
         }
     }
 

@@ -44,7 +44,7 @@ public sealed class NetworkService : SystemService
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        _file.Save([[settings.Mode.ToString(), Text(settings.Address), Text(settings.Mask), Text(settings.Gateway), Text(settings.NameServer)]]);
+        _file.Save([[settings.Mode.ToString(), Text(settings.Address), Text(settings.Mask), Text(settings.Gateway), Text(settings.NameServer), settings.Card ?? ""]]);
         _settings = settings;
 
         static string Text(IPAddress? address) => address?.ToString() ?? "";
@@ -61,6 +61,12 @@ public sealed class NetworkService : SystemService
             if (ReferenceEquals(_applied, settings))
             {
                 continue;
+            }
+
+            // A card that was taken out is no reason to have no network.
+            if (!_control.UseCard(settings.Card))
+            {
+                _control.UseCard(null);
             }
 
             if (_control.GetStatus() is { Device: not null, IsLinkUp: true } && TryApply(settings))
@@ -112,12 +118,13 @@ public sealed class NetworkService : SystemService
 
     private static NetworkSettings Load(IReadOnlyList<string[]>? records)
     {
-        if (records is not [[var mode, var address, var mask, var gateway, var server]] || !Enum.TryParse(mode, out NetworkMode parsed))
+        // Older files say nothing about the card.
+        if (records is not [[var mode, var address, var mask, var gateway, var server, .. var rest]] || !Enum.TryParse(mode, out NetworkMode parsed))
         {
             return new NetworkSettings(NetworkMode.Automatic);
         }
 
-        return new NetworkSettings(parsed, Parse(address), Parse(mask), Parse(gateway), Parse(server));
+        return new NetworkSettings(parsed, Parse(address), Parse(mask), Parse(gateway), Parse(server), rest is [{ Length: > 0 } card, ..] ? card : null);
 
         static IPAddress? Parse(string text) => IPAddress.TryParse(text, out IPAddress? result) ? result : null;
     }

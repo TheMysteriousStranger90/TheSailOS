@@ -19,6 +19,24 @@ public sealed class NetworkSection : SettingsSection
         AddAddress(static texts => new SettingText(texts.Gateway), static status => status.Gateway?.ToString());
         AddAddress(static texts => texts.Settings.NameServer, static status => string.Join(", ", status.NameServers.Select(static server => server.ToString())));
         AddAddress(static texts => texts.Settings.HardwareAddress, static status => status.HardwareAddress);
+        Add(new InfoRow(static texts => texts.Settings.LocalAddress6, () => Runtime.NetworkControl.GetCards().FirstOrDefault(static card => card.IsUsed)?.LocalAddress6 ?? "—"));
+        IReadOnlyList<NetworkCard> cards = Runtime.NetworkControl.GetCards();
+        if (cards.Count > 1)
+        {
+            Add(new ChoiceRow(
+                static texts => texts.Settings.NetworkCard,
+                [
+                    .. cards.Select((card, index) => new OptionViewModel(
+                        $"card-{index + 1}",
+                        () => $"{index + 1}. {card.Name} {card.HardwareAddress}",
+                        () => Runtime.NetworkControl.GetCards().Any(other => other.IsUsed && other.HardwareAddress == card.HardwareAddress),
+                        () => ConnectAsync(Runtime.Network.Settings with { Card = card.HardwareAddress }))),
+                ])
+            {
+                IsSystem = true,
+            });
+        }
+
         Add(new ToggleRow(static texts => texts.Settings.NetworkOn, () => Runtime.IsNetworkOn, isOn => Owner.RunSystemAsync(administrator =>
         {
             Runtime.SwitchNetwork(isOn);
@@ -29,7 +47,7 @@ public sealed class NetworkSection : SettingsSection
         });
         Add(new ButtonRow(
             static texts => texts.Settings.AutomaticAddress,
-            new RowButton("dhcp", () => Texts.Use, () => ConnectAsync(new NetworkSettings(NetworkMode.Automatic))))
+            new RowButton("dhcp", () => Texts.Use, () => ConnectAsync(new NetworkSettings(NetworkMode.Automatic, Card: Runtime.Network.Settings.Card))))
         {
             IsSystem = true,
         });
@@ -61,7 +79,7 @@ public sealed class NetworkSection : SettingsSection
             & AddressText.TryParse(fields[2], out IPAddress? gateway)
             & (fields[3].Length == 0 || AddressText.TryParse(fields[3], out server));
         return !isValid ? Texts.AddressInvalid
-            : await ConnectAsync(new NetworkSettings(NetworkMode.Fixed, address, mask, gateway, server)) ? null
+            : await ConnectAsync(new NetworkSettings(NetworkMode.Fixed, address, mask, gateway, server, Runtime.Network.Settings.Card)) ? null
             : Owner.TakeMessage();
     }
 

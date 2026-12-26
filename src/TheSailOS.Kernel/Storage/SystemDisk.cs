@@ -4,6 +4,7 @@ using Cosmos.Kernel.System.FileSystem.Fat;
 using Cosmos.Kernel.System.Storage;
 using TheSailOS.Core;
 using TheSailOS.Core.Storage;
+using TheSailOS.Kernel.Hardware;
 
 namespace TheSailOS.Kernel.Storage;
 
@@ -46,7 +47,7 @@ internal static class SystemDisk
 
             try
             {
-                SystemRuntime runtime = createRuntime(SailSystem.Open(MountPoint, TimeProvider.System));
+                SystemRuntime runtime = createRuntime(SailSystem.Open(MountPoint, HardwareClock.Instance));
                 Current = partition;
                 return runtime;
             }
@@ -149,7 +150,7 @@ internal static class SystemDisk
 
         try
         {
-            SailSystem.Open(ProbePoint, TimeProvider.System);
+            SailSystem.Open(ProbePoint, HardwareClock.Instance);
         }
         finally
         {
@@ -166,6 +167,6 @@ internal static class SystemDisk
             throw new IOException("The memory disk could not be created.");
         }
 
-        return SailSystem.Open(MountPoint, TimeProvider.System, isLive: true);
+        return SailSystem.Open(MountPoint, HardwareClock.Instance, isLive: true);
     }
 }

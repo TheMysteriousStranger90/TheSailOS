@@ -17,11 +17,11 @@ public sealed class NetworkStatusCommand(SystemRuntime runtime) : IShellCommand
         ArgumentNullException.ThrowIfNull(context);
 
         NetworkStatus status = runtime.NetworkControl.GetStatus();
-        Print(status, context.Output);
+        Print(status, runtime.NetworkControl.GetCards(), context.Output);
         return status.Address is null ? ExitCode.Failure : ExitCode.Success;
     }
 
-    internal static void Print(NetworkStatus status, TextWriter output)
+    internal static void Print(NetworkStatus status, IReadOnlyList<NetworkCard> cards, TextWriter output)
     {
         if (status.Device is null)
         {
@@ -37,7 +37,17 @@ public sealed class NetworkStatusCommand(SystemRuntime runtime) : IShellCommand
         {
             output.WriteLine($"Mask:        {status.Mask?.ToString()}");
             output.WriteLine($"Gateway:     {status.Gateway?.ToString()}");
-            output.WriteLine($"Name server: {(status.NameServers.Count == 0 ? "none" : string.Join(", ", status.NameServers))}");
+            output.WriteLine($"Name server: {(status.NameServers.Count == 0 ? "none" : string.Join(", ", status.NameServers.Select(static server => server.ToString())))}");
+        }
+
+        if (cards.FirstOrDefault(static card => card.IsUsed)?.LocalAddress6 is { } address6)
+        {
+            output.WriteLine($"IPv6:        {address6}, for the local network only");
+        }
+
+        for (int i = 0; cards.Count > 1 && i < cards.Count; i++)
+        {
+            output.WriteLine($"{(cards[i].IsUsed ? '*' : ' ')} {i + 1}  {cards[i].Name} ({cards[i].HardwareAddress}), {(cards[i].IsLinkUp ? "connected" : "no cable")}");
         }
     }
 }

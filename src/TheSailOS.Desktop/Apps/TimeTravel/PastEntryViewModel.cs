@@ -1,3 +1,4 @@
+using TheSailOS.Core.Storage;
 using TheSailOS.Core.History;
 using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;

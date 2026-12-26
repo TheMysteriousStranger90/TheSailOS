@@ -16,6 +16,6 @@ public sealed class NetworkShutdownCommand(SystemRuntime runtime) : IShellComman
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return NetworkConfigureCommand.Apply(runtime, new NetworkSettings(NetworkMode.Off), context);
+        return NetworkConfigureCommand.Apply(runtime, new NetworkSettings(NetworkMode.Off, Card: runtime.Network.Settings.Card), context);
     }
 }

@@ -76,10 +76,12 @@ public abstract partial class DocumentViewModel(DesktopViewModel desktop, string
     [RelayCommand(CanExecute = nameof(IsIdle))]
     public async Task SaveAsync()
     {
-        if (Resolve() is not { } path)
+        if (Resolve() is not { } wanted)
         {
             return;
         }
+
+        SailPath path = GetSavePath(wanted);
 
         (Func<byte[]> write, Action markSaved) = PrepareSave();
         bool isOther = path != _path;
@@ -122,6 +124,9 @@ public abstract partial class DocumentViewModel(DesktopViewModel desktop, string
     /// <summary>Called on the UI thread, so that the document does not change while it is written.</summary>
     /// <returns>Makes the contents of the file on another thread, and what to do after the file was written.</returns>
     protected abstract (Func<byte[]> Write, Action MarkSaved) PrepareSave();
+
+    /// <summary>Another name for a file that can be read, but not written in the same way.</summary>
+    protected virtual SailPath GetSavePath(SailPath path) => path;
 
     /// <summary>The document was saved under another name.</summary>
     protected virtual void OnRenamed(SailPath path)

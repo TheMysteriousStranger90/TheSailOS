@@ -31,6 +31,7 @@
 
   <ItemGroup Label="Security">
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageVersion Include="Cosmos.Network.Http" Version="3.0.0" />
   </ItemGroup>
 
   <!-- One exact version: TheSailOS.AvaloniaBackend implements private interfaces of Avalonia. -->

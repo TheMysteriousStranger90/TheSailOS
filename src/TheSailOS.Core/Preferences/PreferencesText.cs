@@ -26,6 +26,7 @@ public static class PreferencesText
         Add("pointer-size", Number(preferences.PointerSize));
         Add("quiet", Flag(preferences.IsQuiet));
         Add("notification-sound", Flag(preferences.HasNotificationSound));
+        Add("keep-visits", Flag(preferences.KeepsVisits));
         Add("notification-seconds", Number(preferences.NotificationSeconds));
         Add("12-hours", Flag(preferences.Uses12Hours));
         Add("seconds", Flag(preferences.ShowsSeconds));
@@ -91,6 +92,7 @@ public static class PreferencesText
         "pointer-size" => old with { PointerSize = Read(value, DesktopPreferences.PointerSizeRange, old.PointerSize) },
         "quiet" => old with { IsQuiet = Read(value, old.IsQuiet) },
         "notification-sound" => old with { HasNotificationSound = Read(value, old.HasNotificationSound) },
+        "keep-visits" => old with { KeepsVisits = Read(value, old.KeepsVisits) },
         "notification-seconds" => old with { NotificationSeconds = Read(value, DesktopPreferences.NotificationSecondsRange, old.NotificationSeconds) },
         "12-hours" => old with { Uses12Hours = Read(value, old.Uses12Hours) },
         "seconds" => old with { ShowsSeconds = Read(value, old.ShowsSeconds) },

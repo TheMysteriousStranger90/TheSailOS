@@ -122,7 +122,8 @@ internal sealed class RenderInterface : IPlatformRenderInterface
         byte[] file = memory.ToArray();
         return file.AsSpan().StartsWith(PngDecoder.Signature)
             ? new BitmapImpl(PngDecoder.Decode(file), new Vector(96, 96))
-            : throw new NotSupportedException("Only PNG images can be loaded.");
+            : file.AsSpan().StartsWith(JpegDecoder.Signature) ? new BitmapImpl(JpegDecoder.Decode(file), new Vector(96, 96))
+            : throw new InvalidDataException("Only PNG and JPEG images can be loaded.");
     }
 
     private static BitmapImpl ToWidth(BitmapImpl image, int width, BitmapInterpolationMode interpolation) =>

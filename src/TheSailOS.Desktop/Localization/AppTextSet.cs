@@ -263,6 +263,62 @@ public sealed partial class AppTextSet
 
     public required string KeptInTimeMachine { get; init; }
 
+    public required string Browser { get; init; }
+
+    public required string BrowserHint { get; init; }
+
+    public required string AddressHint { get; init; }
+
+    public required string PageLoading { get; init; }
+
+    public required string TryAgain { get; init; }
+
+    public required string ConnectionSecure { get; init; }
+
+    public required string ConnectionInsecure { get; init; }
+
+    public required string PageNotTrusted { get; init; }
+
+    public required string ServerUnknown { get; init; }
+
+    public required string ServerSilent { get; init; }
+
+    public required string PageMissing { get; init; }
+
+    public required string LinkNotSupported { get; init; }
+
+    public required string ReadingView { get; init; }
+
+    public required string BookmarkPage { get; init; }
+
+    public required string FindOnPage { get; init; }
+
+    public required string BookmarksTitle { get; init; }
+
+    public required string NoBookmarks { get; init; }
+
+    public required string VisitsTitle { get; init; }
+
+    public required string KeepVisits { get; init; }
+
+    public required string ClearVisits { get; init; }
+
+    public required string DownloadsApp { get; init; }
+
+    public required string DownloadsHint { get; init; }
+
+    public required string DownloadHint { get; init; }
+
+    public required string DownloadStart { get; init; }
+
+    public required string DownloadWaits { get; init; }
+
+    public required string DownloadPaused { get; init; }
+
+    public required string NoDownloads { get; init; }
+
+    public required string AddressWrong { get; init; }
+
     public required string Paint { get; init; }
 
     public required string PaintHint { get; init; }

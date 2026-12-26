@@ -34,6 +34,10 @@ public sealed class ClockSection : SettingsSection
             static texts => texts.Settings.ShowsDate,
             static preferences => preferences.ShowsDate,
             static (preferences, value) => preferences with { ShowsDate = value });
+        Add(new ToggleRow(static texts => texts.Settings.AutomaticTime, () => Runtime.Services.IsRunning(Runtime.Time.Name), SwitchServiceAsync) { IsSystem = true });
+        Add(new InfoRow(static texts => texts.Settings.LastTimeCheck, () => Runtime.Time.LastSuccess is { } last
+            ? TimeZoneInfo.ConvertTime(last, Runtime.Clock.LocalTimeZone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : Texts.Never));
         AddNumber(static texts => texts.Settings.Zone, "time.zone-minutes", s_zones, FormatZone);
         AddSwitch(static texts => texts.Settings.Summer, "time.summer");
         Add(new FormRow(static texts => texts.Settings.SetClock, () => Texts.Set, SetAsync, new FieldViewModel("clock", () => Texts.DateAndTime))
@@ -44,6 +48,26 @@ public sealed class ClockSection : SettingsSection
 
     private static string FormatZone(int minutes) => string.Create(
         CultureInfo.InvariantCulture, $"UTC{(minutes < 0 ? '−' : '+')}{Math.Abs(minutes) / 60:00}:{Math.Abs(minutes) % 60:00}");
+
+    /// <summary>Also for the next start, or the clock would be changed again then.</summary>
+    private Task<bool> SwitchServiceAsync(bool isOn) => Owner.RunSystemAsync(administrator =>
+    {
+        string name = Runtime.Time.Name;
+        Runtime.Services.SetEnabled(name, isOn);
+        if (isOn != Runtime.Services.IsRunning(name))
+        {
+            if (isOn)
+            {
+                Runtime.Services.Start(name);
+            }
+            else
+            {
+                Runtime.Services.Stop(name);
+            }
+        }
+
+        Runtime.System.Log.Write(EventLevel.Info, administrator, $"Automatic time turned {(isOn ? "on" : "off")}");
+    });
 
     private async Task<string?> SetAsync(IReadOnlyList<string> fields)
     {

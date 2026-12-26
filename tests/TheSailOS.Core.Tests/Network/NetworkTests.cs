@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using TheSailOS.Core.Network;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Shell.Commands.Network;
 using TheSailOS.Core.Tests.Shell;
@@ -61,6 +62,48 @@ public sealed class NetworkTests : IDisposable
         Assert.Equal(ExitCode.Success, _shell.Execute("ping -n 2 10.0.2.2"));
         Assert.EndsWith("2 of 2 answered\n", _shell.Output, StringComparison.Ordinal);
         Assert.Equal(ExitCode.Failure, _shell.Execute("ping -n 1 10.0.2.99"));
+    }
+
+    [Fact]
+    public void Ping_Address6_AsksInTheLocalNetwork()
+    {
+        Assert.Equal(ExitCode.Success, _shell.Execute("ping -n 1 fec0:0:0:0:0:0:0:2"));
+        Assert.StartsWith("fec0::2 answered", _shell.Output, StringComparison.Ordinal);
+        Assert.Equal(ExitCode.Failure, _shell.Execute("ping -n 1 fe80::1:3"));
+        Assert.NotEqual(ExitCode.Success, _shell.Execute("ping -n 1 fe80::1::3"));
+    }
+
+    [Theory]
+    [InlineData("::", "::")]
+    [InlineData("::1", "::1")]
+    [InlineData("FE80::5054:00FF:fe12:3456", "fe80::5054:ff:fe12:3456")]
+    [InlineData("1:0:0:2:0:0:0:3", "1:0:0:2::3")]
+    [InlineData("1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8")]
+    [InlineData("1:0:2:3:4:5:6:7", "1:0:2:3:4:5:6:7")]
+    [InlineData("1:2:3:4:5:6:7", null)]
+    [InlineData("1:2:3:4:5:6:7:8:9", null)]
+    [InlineData("1:2:3:4::5:6:7:8", null)]
+    [InlineData("12345::", null)]
+    [InlineData("fe80::g", null)]
+    [InlineData(":1", null)]
+    public void Address6_Text_BecomesShort(string text, string? expected)
+    {
+        Assert.Equal(expected is not null, Address6Text.TryParse(text, out byte[]? address));
+        Assert.Equal(expected, address is null ? null : Address6Text.Format(address));
+    }
+
+    [Fact]
+    public void Configure_AnotherCard_IsUsedAndKept()
+    {
+        Assert.Equal(ExitCode.Success, _shell.Execute("netconfig card 2"));
+        Assert.Contains("* 2  nic1", _shell.Output, StringComparison.Ordinal);
+        Assert.Equal("52:54:00:12:34:57", _shell.Network.Card);
+
+        // The other settings do not forget it.
+        Assert.Equal(ExitCode.Success, _shell.Execute("netconfig dhcp"));
+        var later = new TheSailOS.Core.Network.NetworkService(_shell.Network, _shell.System.Store, _shell.System.Log);
+        Assert.Equal("52:54:00:12:34:57", later.Settings.Card);
+        Assert.NotEqual(ExitCode.Success, _shell.Execute("netconfig card 3"));
     }
 
     [Fact]

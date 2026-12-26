@@ -5,7 +5,7 @@ using EndPoint = Cosmos.Kernel.System.Network.EndPoint;
 
 namespace TheSailOS.Kernel.Hardware;
 
-/// <summary>The first network card.</summary>
+/// <summary>The network cards. The first one is used unless another was chosen.</summary>
 internal sealed class NetworkControl : INetworkControl
 {
     /// <summary>Cosmos keeps one client per DHCP exchange and per pinged address, so these calls go one after another.</summary>
@@ -27,6 +27,35 @@ internal sealed class NetworkControl : INetworkControl
             Convert(config?.SubnetMask),
             Convert(config?.DefaultGateway),
             [.. DnsConfig.Nameservers.Select(server => Convert(server)!)]);
+    }
+
+    public IReadOnlyList<NetworkCard> GetCards() =>
+    [
+        .. Enumerable.Range(0, NetworkManager.DeviceCount).Select(NetworkManager.GetAdapter).Where(static card => card.IsValid).Select(static card => new NetworkCard(
+            card.Name ?? "?",
+            card.MacAddress?.ToString() ?? "",
+            card.LinkUp,
+            card == NetworkManager.Primary,
+            Convert(card.IPConfig?.Address),
+            card.LinkLocalAddress?.ToString())),
+    ];
+
+    public bool UseCard(string? hardwareAddress)
+    {
+        lock (_lock)
+        {
+            for (int i = 0; i < NetworkManager.DeviceCount; i++)
+            {
+                NetworkAdapter card = NetworkManager.GetAdapter(i);
+                if (card.IsValid && (hardwareAddress is null || string.Equals(card.MacAddress?.ToString(), hardwareAddress, StringComparison.OrdinalIgnoreCase)))
+                {
+                    NetworkManager.Primary = card;
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     public bool RequestAddress()
@@ -79,6 +108,25 @@ internal sealed class NetworkControl : INetworkControl
             client.Connect(Convert(address));
             client.SendEcho();
             var sender = new EndPoint(Address4.Zero, 0);
+            int elapsed = client.Receive(ref sender, (int)timeout.TotalMilliseconds);
+            return elapsed < 0 ? null : TimeSpan.FromMilliseconds(elapsed);
+        }
+    }
+
+    public TimeSpan? Ping6(byte[] address, TimeSpan timeout)
+    {
+        lock (_lock)
+        {
+            // The answer to an echo tells nothing about the address if the network is off.
+            if (NetworkManager.Primary.LinkLocalAddress is null)
+            {
+                return null;
+            }
+
+            using var client = new Icmpv6Client();
+            client.Connect(new Address6(address));
+            client.SendEcho();
+            var sender = new EndPoint(Address6.Zero, 0);
             int elapsed = client.Receive(ref sender, (int)timeout.TotalMilliseconds);
             return elapsed < 0 ? null : TimeSpan.FromMilliseconds(elapsed);
         }

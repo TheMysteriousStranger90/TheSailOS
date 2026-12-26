@@ -253,6 +253,22 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         }
     }
 
+    /// <summary>Gives a user a file that a part of the system has made in <c>/System</c>. Nothing is copied.</summary>
+    /// <param name="identity">Who gets it.</param>
+    /// <param name="source">Where it is. The caller answers for it: this path is not checked.</param>
+    /// <param name="target">A name that is not taken yet.</param>
+    internal void Adopt(Identity identity, SailPath source, SailPath target)
+    {
+        lock (store.SyncRoot)
+        {
+            SailPath file = ResolveNew(identity, target);
+            RequireChange(identity, file.Parent);
+            history?.NoteCreate(identity, file);
+            store.Move(source, file);
+            catalog.SetCreator(file, identity, isDirectory: false);
+        }
+    }
+
     /// <summary>Changes permissions, owner or group. Owners may change permissions; the rest needs an administrator.</summary>
     public FileEntry SetOwnership(
         Identity identity, SailPath path, PermissionSet? permissions = null, string? owner = null, string? group = null)

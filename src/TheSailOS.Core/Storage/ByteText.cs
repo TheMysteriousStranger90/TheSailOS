@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace TheSailOS.Desktop.Apps.Common;
+namespace TheSailOS.Core.Storage;
 
 /// <summary>Sizes for people.</summary>
 public static class ByteText

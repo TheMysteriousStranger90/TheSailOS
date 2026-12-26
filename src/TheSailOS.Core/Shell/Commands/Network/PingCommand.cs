@@ -26,13 +26,12 @@ public sealed class PingCommand(INetworkControl network) : IShellCommand
             return ExitCode.InvalidUsage;
         }
 
-        IPAddress address = HostName.Resolve(options.Operands[0]);
-        string name = address.ToString();
+        (string name, Func<TimeSpan?> ask) = Prepare(options.Operands[0]);
         int answers = 0;
         for (int i = 0; i < count; i++)
         {
             context.Terminal.ThrowIfInterrupted();
-            if (network.Ping(address, s_timeout) is { } time)
+            if (ask() is { } time)
             {
                 answers++;
                 context.Output.WriteLine($"{name} answered in {(time.TotalMilliseconds < 10 ? "less than 10" : time.TotalMilliseconds.ToString("F0", global::System.Globalization.CultureInfo.InvariantCulture))} ms");
@@ -45,5 +44,18 @@ public sealed class PingCommand(INetworkControl network) : IShellCommand
 
         context.Output.WriteLine($"{answers} of {count} answered");
         return answers > 0 ? ExitCode.Success : ExitCode.Failure;
+    }
+
+    private (string Name, Func<TimeSpan?> Ask) Prepare(string target)
+    {
+        if (Address6Text.IsCandidate(target))
+        {
+            return Address6Text.TryParse(target, out byte[]? address6)
+                ? (Address6Text.Format(address6), () => network.Ping6(address6, s_timeout))
+                : throw new ArgumentException($"'{target}' is no IPv6 address.");
+        }
+
+        IPAddress address = HostName.Resolve(target);
+        return (address.ToString(), () => network.Ping(address, s_timeout));
     }
 }
