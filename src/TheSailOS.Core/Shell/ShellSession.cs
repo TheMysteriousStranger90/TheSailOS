@@ -57,6 +57,9 @@ public sealed class ShellSession
 
     public JobTable Jobs { get; }
 
+    /// <summary>Whether the user sees the desktop, which says many things itself and in the language of the user.</summary>
+    public bool ShowsDesktop { get; set; }
+
     public CommandHistory History { get; }
 
     /// <summary>What other parts of the system have to tell this user, for example that a timer has run out.</summary>

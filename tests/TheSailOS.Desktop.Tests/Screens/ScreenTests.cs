@@ -89,6 +89,7 @@ public sealed class ScreenTests : IDisposable
         UsePlanners();
         UsePlayer();
         UseBrowser();
+        PlugInSticks();
         LetOthersIn();
         PlayGames();
         UseGallery();
@@ -1053,6 +1054,35 @@ public sealed class ScreenTests : IDisposable
         WaitUntil(() => downloads.Items[0].IsDone);
         Save("downloads-done");
         Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void PlugInSticks()
+    {
+        using var stick = new FakeStick("KINGSTON");
+        using var disc = new FakeStick("HOLIDAYS 2026", MediaKind.Disc, "cdrom0p0");
+        File.WriteAllText(Path.Combine(stick.Directory, "report.txt"), "all is well");
+        Directory.CreateDirectory(Path.Combine(stick.Directory, "Music"));
+        VolumeManager volumes = _test.Context.Runtime.Volumes;
+        _test.Disks.Sticks.AddRange([stick, disc]);
+        volumes.Refresh();
+        OpenFromMenu("files");
+        WaitUntil(() => Content<FilesViewModel>().Volumes.Count == 2);
+        Click("volume-KINGSTON");
+        WaitUntil(() => Content<FilesViewModel>().Folder is { IsBusy: false, Items.Count: 2 });
+        Save("files-stick");
+        AssertScreenIsUpToDate();
+        Click("eject-KINGSTON");
+        WaitUntil(() => !stick.IsMounted);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("settings");
+        Settings.Show("devices");
+        Run();
+        Save("settings-devices");
+        Press(Key.Q, KeyModifiers.Alt);
+        _test.Disks.Sticks.Clear();
+        volumes.Refresh();
         Assert.Empty(Desktop.Windows);
     }
 

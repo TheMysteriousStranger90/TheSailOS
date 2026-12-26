@@ -1,4 +1,5 @@
 using TheSailOS.Core.Storage;
+using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Users;
 using TheSailOS.Desktop.Apps.Editor;
 using TheSailOS.Desktop.Apps.Files;
@@ -118,6 +119,67 @@ public sealed class FilesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Stick_OpenedUsedAndEjected()
+    {
+        using FakeStick stick = PlugIn("KINGSTON");
+        File.WriteAllText(Path.Combine(stick.Directory, "photo.txt"), "sea");
+        Assert.Contains(_anna.Desktop.Notifications.Items, static item => item.Text.Contains("KINGSTON is here", StringComparison.Ordinal));
+        VolumeViewModel volume = Assert.Single(_files.Volumes);
+        Assert.False(volume.IsOpen);
+
+        volume.OpenCommand.Execute(null);
+        LoggedInDesktop.WaitUntil(() => Folder.Location?.Value == "/Media/KINGSTON");
+        WaitForIdle();
+        Assert.Equal("photo.txt", Names);
+        Assert.True(volume.IsOpen && volume.IsSelected);
+
+        // A stick has no trash, so there is a question first.
+        Select("photo.txt");
+        Task deleting = Folder.DeleteAsync();
+        Assert.True(File.Exists(Path.Combine(stick.Directory, "photo.txt")));
+        _anna.Accept();
+        Wait(deleting);
+        Assert.False(File.Exists(Path.Combine(stick.Directory, "photo.txt")));
+
+        volume.EjectCommand.Execute(null);
+        LoggedInDesktop.WaitUntil(() => !stick.IsMounted && !volume.EjectCommand.IsRunning);
+        WaitForIdle();
+        Assert.Equal("/Home/anna", Folder.Location!.Value);
+        Assert.False(volume.IsOpen);
+        Assert.Contains(_anna.Desktop.Notifications.Items, static item => item.Text.Contains("can be taken out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Stick_PulledOutWhileOpen_IsSaidAndLeft()
+    {
+        using FakeStick stick = PlugIn("KINGSTON");
+        _files.Volumes[0].OpenCommand.Execute(null);
+        LoggedInDesktop.WaitUntil(() => Folder.Location?.Value == "/Media/KINGSTON");
+        _anna.Root.Refresh();
+
+        _anna.Test.Disks.Sticks.Clear();
+        _anna.Test.Context.Runtime.Volumes.Refresh();
+        _anna.Root.Refresh();
+        WaitForIdle();
+
+        Assert.Empty(_files.Volumes);
+        Assert.Equal("/Home/anna", Folder.Location!.Value);
+        Assert.Contains(_anna.Desktop.Notifications.Items, static item => item.Text.Contains("without being ejected", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Stick_UnknownFormat_IsShownButNotOpened()
+    {
+        using FakeStick stick = PlugIn("", isKnown: false);
+
+        _files.Volumes[0].OpenCommand.Execute(null);
+
+        LoggedInDesktop.WaitUntil(() => !_files.Volumes[0].OpenCommand.IsRunning);
+        Assert.False(stick.IsMounted);
+        Assert.Equal("/Home/anna", Folder.Location!.Value);
+    }
+
+    [Fact]
     public void CopyAndCut_PastedElsewhere_NeverOverwrite()
     {
         Select("b.txt");
@@ -189,6 +251,15 @@ public sealed class FilesViewModelTests : IDisposable
     }
 
     private void WaitForIdle() => LoggedInDesktop.WaitUntil(() => !Folder.IsBusy);
+
+    private FakeStick PlugIn(string label, bool isKnown = true)
+    {
+        var stick = new FakeStick(label, isKnown: isKnown);
+        _anna.Test.Disks.Sticks.Add(stick);
+        _anna.Test.Context.Runtime.Volumes.Refresh();
+        _anna.Root.Refresh();
+        return stick;
+    }
 
     private void Select(string name)
     {

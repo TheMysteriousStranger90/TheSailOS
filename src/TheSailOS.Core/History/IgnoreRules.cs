@@ -21,8 +21,8 @@ internal sealed class IgnoreRules(DiskStore store)
 
     public bool IsIgnored(SailPath path)
     {
-        // Passwords and permissions never have a history.
-        if (path.IsWithin(s_system))
+        // Passwords and permissions never have a history. And a stick may be somewhere else when its files are wanted back.
+        if (path.IsWithin(s_system) || path.IsWithin(VolumeTable.Directory))
         {
             return true;
         }

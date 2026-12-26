@@ -83,6 +83,18 @@ public sealed partial class AppTextSet
 
     public required string DeleteForGood { get; init; }
 
+    public required string Eject { get; init; }
+
+    public required string CanBeTakenOut { get; init; }
+
+    public required string VolumeHere { get; init; }
+
+    public required string VolumeUnknown { get; init; }
+
+    public required string VolumeLost { get; init; }
+
+    public required string NoTrashThere { get; init; }
+
     public required string CannotBeUndone { get; init; }
 
     public required string ShowHidden { get; init; }

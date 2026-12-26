@@ -30,6 +30,9 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
         return path.IsWithin(session.Resolve(Directory));
     }
 
+    /// <summary>Whether something is on a stick. The trash is on the system disk, so it would have to be copied there first.</summary>
+    public static bool IsTooFar(SailPath path) => VolumeTable.Contains(path);
+
     public IReadOnlyList<TrashItem> List(ShellSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -67,6 +70,11 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
         SailPath directory = session.Resolve(Directory);
         lock (_lock)
         {
+            if (IsTooFar(path))
+            {
+                throw new IOException($"{path} is not on the system disk. It can only be deleted for good.");
+            }
+
             // This checks the rights before anything changes.
             FileEntry entry = files.GetDeletable(session.Identity, path);
             if (directory.IsWithin(entry.Path))

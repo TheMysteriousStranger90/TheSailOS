@@ -177,6 +177,11 @@ public sealed partial class SettingsTextSet
         SystemVolume = new("System volume"),
         FreeSpace = "{0} of {1} MiB free",
         DiskList = new("Disks", "To erase a disk and set it up for TheSailOS, use the command setupdisk in the text console"),
+        Devices = "Devices",
+        DevicesMissed = new("Do not work", "TheSailOS has no driver for them, or the driver could not use them"),
+        DevicesWorking = new("Work"),
+        DevicesBoard = new("Parts of the mainboard", "Most of them need no driver"),
+        NoDriver = "no driver",
         EmptyDisk = "no partitions",
         RunningSystem = "the running system",
         AnotherSystem = "another TheSailOS",
@@ -199,9 +204,11 @@ public sealed partial class SettingsTextSet
         AtNextStart = "Next: at the next start",
         ScheduleInvalid = "Type a time like this: every 10m, daily 07:30, at 2026-12-31 23:59 or startup",
         AccentNames = ["Sail", "Purple", "Blue", "Teal", "Green", "Orange", "Red", "Graphite"],
+        DeviceKinds = ["Other device", "Mainboard", "Keyboard", "Mouse", "Graphics", "Network card", "Storage", "Sound", "USB"],
         SceneNames = ["Sails", "Waves", "Moon", "One colour"],
         ServiceNames = new Dictionary<string, string>
         {
+            ["volumes"] = "Notices USB sticks and CDs",
             ["network"] = "Connects to the network",
             ["scheduler"] = "Runs scheduled tasks and timers",
             ["keyboard"] = "Switches the layout with Alt+Shift",

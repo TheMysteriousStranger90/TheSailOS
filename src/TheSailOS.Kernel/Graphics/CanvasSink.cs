@@ -1,4 +1,5 @@
 using Avalonia;
+using Cosmos.Kernel.HAL.Devices.Display;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Sessions;
 using TheSailOS.AvaloniaBackend.Drawing;
@@ -6,7 +7,10 @@ using TheSailOS.AvaloniaBackend.Platform;
 
 namespace TheSailOS.Kernel.Graphics;
 
-/// <summary>Shows the frames of Avalonia on the screen and draws the mouse pointer over them.</summary>
+/// <summary>
+/// Shows the frames of Avalonia on the screen and draws the mouse pointer over them. <see cref="Canvas.Display"/> copies the
+/// whole picture, 4 MB for each movement of the mouse, so only what has changed goes to the screen here.
+/// </summary>
 internal sealed class CanvasSink(Canvas canvas) : IFrameSink
 {
     private readonly int[] _screen = canvas.GetBuffer()
@@ -43,8 +47,15 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
             Copy(frame, rect);
         }
 
-        _shape?.DrawOver(frame, _screen, _position.X, _position.Y);
-        canvas.Display();
+        if (_shape is { } shape)
+        {
+            shape.DrawOver(frame, _screen, _position.X, _position.Y);
+            Show([.. changed, shape.GetArea(_position.X, _position.Y)]);
+        }
+        else
+        {
+            Show(changed);
+        }
     }
 
     /// <summary>Moves the pointer without a new frame: only the pixels it covered are repaired.</summary>
@@ -62,9 +73,10 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
             return;
         }
 
-        if (_shape is { } old)
+        PixelRect before = _shape?.GetArea(_position.X, _position.Y) ?? default;
+        if (_shape is not null)
         {
-            Copy(frame, old.GetArea(_position.X, _position.Y).Intersect(new PixelRect(0, 0, Width, Height)));
+            Copy(frame, Clip(before));
         }
 
         (_position, _shape) = (position, shape);
@@ -75,8 +87,49 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
         }
 
         shape.DrawOver(frame, _screen, x, y);
-        canvas.Display();
+        Show([before, shape.GetArea(x, y)]);
     }
+
+    /// <summary>Brings parts of the picture from the memory of the canvas to the screen.</summary>
+    private void Show(IReadOnlyList<PixelRect> areas)
+    {
+        if (DisplayManager.Primary is not { } device
+            || !device.TryGetFacet(out IDisplay? display)
+            || display.Mode is not { BitsPerPixel: 32 } mode || mode.Width != Width || mode.Height != Height
+            || display.Framebuffer is not { } memory || memory.Length < (ulong)mode.Height * (ulong)mode.Pitch)
+        {
+            // Another kind of screen. Cosmos knows what to do with it.
+            canvas.Display();
+            return;
+        }
+
+        try
+        {
+            Span<int> target = memory.As<int>();
+            int pitch = mode.Pitch / sizeof(int);
+            foreach (PixelRect area in areas)
+            {
+                PixelRect visible = Clip(area);
+                if (visible.Width <= 0 || visible.Height <= 0)
+                {
+                    continue;
+                }
+
+                for (int y = visible.Y; y < visible.Bottom; y++)
+                {
+                    _screen.AsSpan((y * Width) + visible.X, visible.Width).CopyTo(target[((y * pitch) + visible.X)..]);
+                }
+
+                display.Flush(visible.X, visible.Y, visible.Width, visible.Height);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Another driver is just taking the screen over. The next frame finds it.
+        }
+    }
+
+    private PixelRect Clip(PixelRect area) => area.Intersect(new PixelRect(0, 0, Width, Height));
 
     private void Copy(PixelBuffer frame, PixelRect area)
     {

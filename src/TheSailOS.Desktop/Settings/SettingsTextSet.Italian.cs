@@ -177,6 +177,11 @@ public sealed partial class SettingsTextSet
         SystemVolume = new("Volume di sistema"),
         FreeSpace = "{0} di {1} MiB liberi",
         DiskList = new("Dischi", "Per cancellare un disco e prepararlo per TheSailOS usa il comando setupdisk nella console testuale"),
+        Devices = "Dispositivi",
+        DevicesMissed = new("Non funzionano", "TheSailOS non ha un driver, oppure il driver non ha potuto usarli"),
+        DevicesWorking = new("Funzionano"),
+        DevicesBoard = new("Parti della scheda madre", "La maggior parte non ha bisogno di driver"),
+        NoDriver = "nessun driver",
         EmptyDisk = "nessuna partizione",
         RunningSystem = "il sistema in uso",
         AnotherSystem = "un altro TheSailOS",
@@ -199,9 +204,11 @@ public sealed partial class SettingsTextSet
         AtNextStart = "Prossima: al prossimo avvio",
         ScheduleInvalid = "Scrivi un orario così: every 10m, daily 07:30, at 2026-12-31 23:59 o startup",
         AccentNames = ["Vela", "Viola", "Blu", "Verde acqua", "Verde", "Arancione", "Rosso", "Grafite"],
+        DeviceKinds = ["Altro dispositivo", "Scheda madre", "Tastiera", "Mouse", "Grafica", "Scheda di rete", "Memoria di massa", "Audio", "USB"],
         SceneNames = ["Vele", "Onde", "Luna", "Un colore"],
         ServiceNames = new Dictionary<string, string>
         {
+            ["volumes"] = "Nota chiavette USB e CD",
             ["network"] = "Collega alla rete",
             ["scheduler"] = "Esegue attività pianificate e timer",
             ["keyboard"] = "Cambia layout con Alt+Maiusc",

@@ -7,8 +7,9 @@
              x:DataType="f:FilesViewModel">
   <DockPanel>
     <t:TabStrip DockPanel.Dock="Top" />
-    <Grid ColumnDefinitions="180,*">
+    <Grid ColumnDefinitions="210,*">
       <Border Background="{DynamicResource Sail.Panel}">
+        <StackPanel>
         <ItemsControl ItemsSource="{Binding Places}" Margin="8">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="f:PlaceViewModel">
@@ -21,6 +22,28 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <!-- Sticks and discs, each with a button that makes it ready to be taken out. -->
+        <ItemsControl ItemsSource="{Binding Volumes}" Margin="8,4,8,8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="f:VolumeViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Classes="sail row" Height="44" Focusable="False" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                  <DockPanel>
+                    <c:IconView DockPanel.Dock="Left" Icon="{Binding Icon}" Margin="0,0,12,0" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Text="{Binding Size}" FontSize="11" />
+                    </StackPanel>
+                  </DockPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="sail tool" IsVisible="{Binding IsOpen}" Command="{Binding EjectCommand}" ToolTip.Tip="{Binding EjectText}" AutomationProperties.AutomationId="{Binding EjectId}">
+                  <c:IconView Icon="Eject" Width="18" Height="18" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
       </Border>
       <ContentControl Grid.Column="1" Content="{Binding Folder}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
         <ContentControl.ContentTemplate>

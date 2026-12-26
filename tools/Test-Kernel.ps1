@@ -24,6 +24,8 @@
        also loads two real pages; without it, it says that this was skipped.
    11. In a tenth one, installed on a disk image, it lets programs of Windows in: curl with encrypted FTP, a browser with
        HTTPS and a Telnet client. It also tries wrong passwords and ends a connection from the desktop.
+   12. In an eleventh one it reads the CD it was started from, and somebody plugs in a USB stick, works with it, ejects it,
+       and pulls it out without a warning.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -33,7 +35,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -1471,6 +1473,135 @@ function Test-Remote {
     'PASS  no password reached the serial log'
 }
 
+# A stick as one buys it: one FAT32 partition of 300 MB with clusters of 4 KiB. It gets a label and one small file.
+function New-StickImage([string] $Path, [string] $Label, [string] $Text) {
+    $sectors, $reserved, $tableSectors, $first = 600000, 32, 600, 2048
+    # Only the beginning is written, the rest of the file stays empty.
+    $image = [byte[]]::new(2MB)
+    $boot = [byte[]]::new(512)
+    [byte[]] (0xEB, 0x58, 0x90) + [Text.Encoding]::ASCII.GetBytes('MSWIN4.1') | ForEach-Object { $i = 0 } { $boot[$i++] = $_ }
+    $numbers = @(, @(11, 512, 2)) + @(, @(13, 8, 1)) + @(, @(14, $reserved, 2)) + @(, @(16, 2, 1)) + @(, @(21, 0xF8, 1)) + @(, @(24, 63, 2)) +
+        @(, @(26, 255, 2)) + @(, @(28, $first, 4)) + @(, @(32, $sectors, 4)) + @(, @(36, $tableSectors, 4)) + @(, @(44, 2, 4)) + @(, @(48, 1, 2)) + @(, @(50, 6, 2)) +
+        @(, @(64, 0x80, 1)) + @(, @(66, 0x29, 1)) + @(, @(67, 0x12345678, 4)) + @(, @(510, 0xAA55, 2))
+    foreach ($number in $numbers) { [Array]::Copy([BitConverter]::GetBytes([uint32] $number[1]), 0, $boot, $number[0], $number[2]) }
+    [Text.Encoding]::ASCII.GetBytes('NO NAME    FAT32   ').CopyTo($boot, 71)
+    $boot.CopyTo($image, 0); $boot.CopyTo($image, 6 * 512)
+    foreach ($at in 1, 7) {
+        [BitConverter]::GetBytes([uint32] 0x41615252).CopyTo($image, $at * 512); [BitConverter]::GetBytes([uint32] 0x61417272).CopyTo($image, $at * 512 + 484)
+        [BitConverter]::GetBytes([uint32]::MaxValue).CopyTo($image, $at * 512 + 488); [BitConverter]::GetBytes([uint32]::MaxValue).CopyTo($image, $at * 512 + 492)
+        $image[$at * 512 + 510] = 0x55; $image[$at * 512 + 511] = 0xAA
+    }
+
+    # The first two entries are fixed, then the root directory and the file, one cluster each.
+    foreach ($copy in 0, 1) {
+        $table = ($reserved + $copy * $tableSectors) * 512
+        [BitConverter]::GetBytes([uint32] 0x0FFFFFF8).CopyTo($image, $table)
+        1..3 | ForEach-Object { [BitConverter]::GetBytes([uint32] 0x0FFFFFFF).CopyTo($image, $table + 4 * $_) }
+    }
+
+    $root = ($reserved + 2 * $tableSectors) * 512
+    [Text.Encoding]::ASCII.GetBytes($Label.PadRight(11)).CopyTo($image, $root); $image[$root + 11] = 8
+    [Text.Encoding]::ASCII.GetBytes('HELLO   TXT').CopyTo($image, $root + 32); $image[$root + 32 + 11] = 0x20
+    $image[$root + 32 + 26] = 3; [BitConverter]::GetBytes([uint32] $Text.Length).CopyTo($image, $root + 32 + 28)
+    [Text.Encoding]::ASCII.GetBytes($Text).CopyTo($image, $root + 4096)
+
+    $mbr = [byte[]]::new(512)
+    $mbr[446] = 0x80; $mbr[450] = 0x0C; $mbr[510] = 0x55; $mbr[511] = 0xAA
+    [BitConverter]::GetBytes([uint32] $first).CopyTo($mbr, 454); [BitConverter]::GetBytes([uint32] $sectors).CopyTo($mbr, 458)
+    $file = [IO.File]::Create($Path)
+    $file.SetLength(($first + $sectors) * 512)
+    $file.Write($mbr, 0, 512); $file.Position = $first * 512; $file.Write($image, 0, $image.Length)
+    $file.Dispose()
+}
+
+function Add-Stick($Machine, [string] $Path) {
+    Invoke-Qmp $Machine.Qmp 'blockdev-add' @{ driver = 'raw'; 'node-name' = 'stick'; file = @{ driver = 'file'; filename = $Path } }
+    Invoke-Qmp $Machine.Qmp 'device_add' @{ driver = 'usb-storage'; drive = 'stick'; id = 'usbstick'; bus = 'xhci.0' }
+}
+
+function Remove-Stick($Machine) {
+    Invoke-Qmp $Machine.Qmp 'device_del' @{ id = 'usbstick' }
+    Start-Sleep -Milliseconds 1500
+    Invoke-Qmp $Machine.Qmp 'blockdev-del' @{ 'node-name' = 'stick' }
+}
+
+function Test-Media {
+    $stick = Join-Path $artifacts 'stick.img'
+    New-StickImage $stick 'BOATS' 'hello from the sea'
+    $machine = Start-Machine 'media' -Devices @('-device', 'qemu-xhci,id=xhci')
+    $qmp = $machine.Qmp
+    try {
+        Invoke-Line $machine 'devices | grep XhciDriver' 0 'the hardware and its drivers'
+        Invoke-Line $machine 'devices -a | grep "Board.*no driver"' 0 'parts without a driver'
+        Invoke-Line $machine 'devices | grep "Display.*firmware"' 0 'the graphics card works without a driver of its own'
+        Save-Screenshot $qmp (Join-Path $artifacts 'media-devices.png')
+
+        # The CD it was started from.
+        Invoke-Line $machine 'cd $(mount cdrom0p0) && ls boot | grep -i sailos' 0 'the files of a CD'
+        Invoke-Line $machine 'write new.txt no' 126 'nobody writes to a CD'
+        Invoke-Line $machine 'cd ~; eject cdrom0p0' 0
+
+        Add-Stick $machine $stick
+        Start-Sleep -Seconds 4
+        Save-Screenshot $qmp (Join-Path $artifacts 'media-arrived.png')
+        Invoke-Line $machine 'mount BOATS && cat /Media/BOATS/hello.txt | grep sea' 0 'a file on a stick'
+        Invoke-Line $machine 'beep 440 10000 -o tone.wav' 0
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Line $machine 'cp tone.wav /Media/BOATS' 0 'a large file goes to the stick'
+        '      1.8 MiB in {0:N1} s, with the typing' -f $clock.Elapsed.TotalSeconds
+        $clock.Restart()
+        Invoke-Line $machine 'cp tone.wav here.wav' 0 'the same in memory'
+        '      {0:N1} s' -f $clock.Elapsed.TotalSeconds
+        Invoke-Line $machine 'compare tone.wav /Media/BOATS/tone.wav' 0 'and is the same there'
+        Invoke-Line $machine 'mkdir /Media/BOATS/Harbour; write /Media/BOATS/Harbour/marker.txt written by TheSailOS' 0
+        Invoke-Line $machine 'eject BOATS' 0 'the stick can be taken out'
+        Remove-Stick $machine
+        $beginning = [byte[]]::new(16MB); $file = [IO.File]::OpenRead($stick); [void] $file.Read($beginning, 0, $beginning.Length); $file.Dispose()
+        if ([Text.Encoding]::ASCII.GetString($beginning) -cnotmatch 'written by TheSailOS') { throw 'The file is not on the stick' }
+
+        # The same stick again, now on the desktop.
+        Show-Console $machine 1
+        Wait-Line $machine 'desktop started in' 'the desktop'
+        Start-Sleep -Seconds 2
+        $machine.X = 640; $machine.Y = 400
+        Open-FromMenu $machine 'files'
+        Wait-Line $machine 'active=files' 'Files'
+        Add-Stick $machine $stick
+        Wait-Line $machine 'desktop volume arrived' 'the notification'
+        Start-Sleep -Milliseconds 1500
+        Send-Click $machine 200 430
+        Start-Sleep -Milliseconds 1800
+        Save-Screenshot $qmp (Join-Path $artifacts 'media-files.png')
+        Show-Console $machine 2
+        Invoke-Line $machine 'mount | grep "BOATS.*live"' 0 'a click opens the stick'
+        Invoke-Line $machine 'compare tone.wav /Media/BOATS/tone.wav; cat /Media/BOATS/Harbour/marker.txt' 0 'everything is still there'
+
+        # Pulled out while a command writes to it.
+        Send-Text $qmp "while true; do cp tone.wav /Media/BOATS/again.wav; rm /Media/BOATS/again.wav; done &`n"
+        [void] (Wait-Event $machine 'the background job')
+        Start-Sleep -Seconds 2
+        Remove-Stick $machine
+        Wait-Line $machine 'desktop volume lost' 'the message about the lost stick'
+        Invoke-Line $machine 'ls /Media/BOATS' 1 'a stick that was pulled out is gone'
+        Invoke-Line $machine 'write after.txt still here && cat after.txt | grep still' 0 'the system goes on'
+        Show-Console $machine 1
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'media-lost.png')
+        $log = Get-Content $machine.Log -Raw
+        if ($log -cmatch $faultPattern) { throw "Kernel fault: '$($Matches[0])'" }
+        if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])'" }
+        'PASS  no fault and no error on the desktop'
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $qmp (Join-Path $artifacts 'media-failed.png') }
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Remove-Item $stick -ErrorAction SilentlyContinue
+    }
+}
+
 function Test-Programs {
     $sound = Join-Path $artifacts 'programs.wav'
     Remove-Item $sound -ErrorAction SilentlyContinue
@@ -1698,10 +1829,15 @@ function Test-Soak {
             if ($machine.Process.HasExited) { throw "The virtual machine exited after $round rounds. See $($machine.Log)" }
         }
 
-        Start-Sleep -Seconds 6
+        # On a busy computer the desktop is behind with its work. Late is not lost, but more than a minute is too much.
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Seconds 6
+            $log = Get-Content $machine.Log -Raw
+            $counted = [regex]::Matches($log, 'desktop menu').Count
+        } while ($counted -lt $menus -and $clock.Elapsed.TotalSeconds -lt 60)
+        if ($clock.Elapsed.TotalSeconds -gt 8) { '      the desktop was {0:N0} s behind' -f $clock.Elapsed.TotalSeconds }
         Save-Screenshot $qmp (Join-Path $artifacts "soak-$Accelerator.png")
-        $log = Get-Content $machine.Log -Raw
-        $counted = [regex]::Matches($log, 'desktop menu').Count
         $reports = [regex]::Matches($log, 'desktop frames=(\d+) average=([\d.]+) ms max=([\d.]+) ms memory=(\d+) MiB collections=(\d+)')
         $frames = ($reports | ForEach-Object { [int] $_.Groups[1].Value } | Measure-Object -Sum).Sum
         if ($counted -ne $menus) { throw "The menu was asked for $menus times and opened $counted times. See $($machine.Log)" }
@@ -1753,6 +1889,8 @@ else {
     $jobs += Start-Part 'Web'
     $jobs[2].Process.WaitForExit()
     $jobs += Start-Part 'Remote'
+    $jobs[5].Process.WaitForExit()
+    $jobs += Start-Part 'Media'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

@@ -352,6 +352,16 @@ public sealed partial class SettingsTextSet
 
     public required SettingText DiskList { get; init; }
 
+    public required string Devices { get; init; }
+
+    public required SettingText DevicesMissed { get; init; }
+
+    public required SettingText DevicesWorking { get; init; }
+
+    public required SettingText DevicesBoard { get; init; }
+
+    public required string NoDriver { get; init; }
+
     public required string EmptyDisk { get; init; }
 
     public required string RunningSystem { get; init; }
@@ -396,6 +406,9 @@ public sealed partial class SettingsTextSet
 
     /// <summary>The names of <see cref="Core.Preferences.AccentColor"/> in its order.</summary>
     public required IReadOnlyList<string> AccentNames { get; init; }
+
+    /// <summary>The names of <see cref="Core.Processes.DeviceKind"/> in its order.</summary>
+    public required IReadOnlyList<string> DeviceKinds { get; init; }
 
     /// <summary>The names of <see cref="Core.Preferences.WallpaperScene"/> in its order, without the own picture.</summary>
     public required IReadOnlyList<string> SceneNames { get; init; }

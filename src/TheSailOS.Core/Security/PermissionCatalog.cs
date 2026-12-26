@@ -20,13 +20,18 @@ public sealed class PermissionCatalog
         [SailPath.Root.Value] = SystemOwned("755"),
         [s_system.Value] = SystemOwned("700"),
         [s_home.Value] = SystemOwned("755"),
+        [VolumeTable.Directory.Value] = SystemOwned("755"),
     };
 
+    private readonly VolumeTable _volumes;
     private readonly RecordFile _file;
     private readonly Dictionary<string, Ownership> _records = new(StringComparer.Ordinal);
 
     public PermissionCatalog(DiskStore store)
     {
+        ArgumentNullException.ThrowIfNull(store);
+
+        _volumes = store.Volumes;
         _file = new RecordFile(store, DatabasePath, "permissions 1");
         foreach (string[] fields in _file.Load() ?? [])
         {
@@ -41,6 +46,12 @@ public sealed class PermissionCatalog
     public Ownership Get(SailPath path, bool isDirectory)
     {
         ArgumentNullException.ThrowIfNull(path);
+
+        if (_volumes.Find(path) is { Ownership: var ownership })
+        {
+            // Files from elsewhere are no commands here.
+            return isDirectory ? ownership : ownership with { Permissions = ownership.Permissions.WithoutEnter() };
+        }
 
         for (SailPath current = path; ; current = current.Parent)
         {
@@ -58,7 +69,7 @@ public sealed class PermissionCatalog
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        if (s_builtIn.ContainsKey(path.Value) || path.IsWithin(s_system))
+        if (s_builtIn.ContainsKey(path.Value) || path.IsWithin(s_system) || VolumeTable.Contains(path))
         {
             throw new UnauthorizedAccessException($"The permissions of {path} are fixed.");
         }
@@ -74,6 +85,11 @@ public sealed class PermissionCatalog
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(creator);
+
+        if (VolumeTable.Contains(path))
+        {
+            return;
+        }
 
         Ownership inherited = Get(path.Parent, isDirectory: true);
         PermissionSet permissions = isDirectory ? inherited.Permissions : inherited.Permissions.WithoutEnter();
@@ -101,6 +117,11 @@ public sealed class PermissionCatalog
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
 
+        if (VolumeTable.Contains(source))
+        {
+            return;
+        }
+
         Ownership ownership = Get(source, isDirectory);
         foreach (string key in KeysWithin(source).ToArray())
         {
@@ -116,6 +137,7 @@ public sealed class PermissionCatalog
     /// <summary>Gives everything one user owns to another, when an account is renamed or deleted.</summary>
     public void ReplaceOwner(string owner, string newOwner)
     {
+        _volumes.ReplaceOwner(owner, newOwner);
         foreach ((string key, Ownership record) in _records.ToArray())
         {
             if (record.Owner.Equals(owner, StringComparison.OrdinalIgnoreCase))

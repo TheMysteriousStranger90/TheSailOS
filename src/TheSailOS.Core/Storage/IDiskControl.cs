@@ -17,4 +17,20 @@ public interface IDiskControl
     /// <summary>Erases a disk and makes an empty system volume on it. Whoever calls it has asked for the name of the disk again.</summary>
     /// <exception cref="InvalidOperationException">The disk cannot be used.</exception>
     void SetUp(string name);
+
+    /// <summary>The volumes on sticks and discs. It reads nothing from them and needs no lock.</summary>
+    IReadOnlyList<MediaInfo> GetMedia();
+
+    /// <summary>Reads sectors of a stick or a disc, to see what it is.</summary>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    byte[] Read(MediaInfo media, ulong sector, int count);
+
+    /// <summary>Makes the files of a stick or a disc accessible.</summary>
+    /// <returns>The directory of the kernel they are in.</returns>
+    /// <exception cref="IOException">It is gone or damaged.</exception>
+    (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format);
+
+    /// <summary>Writes what is left and lets go of a stick or a disc.</summary>
+    /// <param name="rootDirectory">What <see cref="Mount"/> has returned.</param>
+    void Unmount(string rootDirectory);
 }

@@ -25,6 +25,7 @@ public static class SettingsCatalog
         new("users", "User", static texts => texts.Users, IsPersonal: false, static owner => new UsersSection(owner)),
         new("security", "Shield", static texts => texts.Security, IsPersonal: false, static owner => new SecuritySection(owner)),
         new("disks", "Disk", static texts => texts.Disks, IsPersonal: false, static owner => new DisksSection(owner)),
+        new("devices", "Chip", static texts => texts.Devices, IsPersonal: false, static owner => new DevicesSection(owner)),
         new("services", "Gears", static texts => texts.Startup, IsPersonal: false, static owner => new ServicesSection(owner)),
         new("tasks", "Calendar", static texts => texts.Tasks, IsPersonal: false, static owner => new TasksSection(owner)),
         new("system", "Info", static texts => texts.About, IsPersonal: false, static owner => new SystemSection(owner)),

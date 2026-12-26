@@ -40,7 +40,7 @@
         <Button x:Name="LanguageButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Language}" Command="{Binding TogglePanelCommand}" CommandParameter="language"
                 Content="{Binding KeyboardCode}" />
         <Button x:Name="AppearanceButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Appearance}" Command="{Binding TogglePanelCommand}" CommandParameter="appearance">
-          <c:IconView Icon="Settings" />
+          <c:IconView Icon="Sun" />
         </Button>
         <Button x:Name="NotificationsButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Notifications}" Command="{Binding TogglePanelCommand}" CommandParameter="notifications">
           <Panel Width="44" Height="44">

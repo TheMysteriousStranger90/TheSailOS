@@ -22,7 +22,8 @@ public static class WebSearch
             return address;
         }
 
-        string? target = address.Query.TrimStart('?').Split('&').FirstOrDefault(static part => part.StartsWith(Mark, StringComparison.Ordinal))?[Mark.Length..];
+        string? target = address.Query.TrimStart('?').Split('&')
+            .Where(static part => part.StartsWith(Mark, StringComparison.Ordinal)).Select(static part => part[Mark.Length..]).FirstOrDefault();
         return target is not null && WebAddress.TryParse(Uri.UnescapeDataString(target), out Uri? real) ? real : address;
     }
 }

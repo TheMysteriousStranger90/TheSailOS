@@ -23,6 +23,7 @@ public sealed class SailSystem
         store.Recover();
         store.CreateDirectory(s_systemDirectory);
         store.CreateDirectory(s_homeDirectory);
+        store.CreateDirectory(VolumeTable.Directory);
         if (!store.FileExists(s_mark))
         {
             new RecordFile(store, s_mark, "volume 1").Save([]);

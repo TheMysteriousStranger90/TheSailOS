@@ -37,6 +37,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private string _loggedState = "";
 
     /// <summary>What of the time machine the desktop has seen.</summary>
+    private IReadOnlyList<VolumeEntry> _volumes;
     private int _historyRevision;
     private int _lastStep;
     private long _nextLookAtHistory;
@@ -60,6 +61,8 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         Switcher = new WindowSwitcher(Manager);
         Workspaces = [.. Enumerable.Range(0, WindowManager.WorkspaceCount).Select(number => new WorkspaceViewModel(Manager, number, L))];
         Manager.Changed += OnWindowsChanged;
+        Session.ShowsDesktop = true;
+        _volumes = context.Runtime.Volumes.Entries;
         L.PropertyChanged += OnLanguageChanged;
         UpdateDock();
         Refresh();
@@ -159,6 +162,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Panel?.OnClosed();
+        Session.ShowsDesktop = false;
         L.PropertyChanged -= OnLanguageChanged;
         Manager.Changed -= OnWindowsChanged;
         foreach (WindowViewModel window in Windows)
@@ -184,6 +188,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         KeyboardCode = _context.Runtime.Keyboard.Current.Code.ToUpperInvariant();
 
         RemoteCount = RemoteSection.GetConnections(this).Count;
+        FollowVolumes();
 
         while (Session.Messages.TryDequeue(out string? message))
         {
@@ -210,6 +215,34 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         {
             (window.Content as IRefreshable)?.Refresh();
         }
+    }
+
+    /// <summary>Says what somebody has plugged in or pulled out.</summary>
+    private void FollowVolumes()
+    {
+        IReadOnlyList<VolumeEntry> before = _volumes;
+        IReadOnlyList<VolumeEntry> now = _context.Runtime.Volumes.Entries;
+        if (ReferenceEquals(before, now))
+        {
+            return;
+        }
+
+        _volumes = now;
+        AppTextSet texts = _context.Texts.Apps;
+        foreach (VolumeEntry lost in before.Where(old => old.Mounted is { } volume && Session.Identity.Is(volume.Ownership.Owner) && !Contains(now, old)))
+        {
+            _context.Host.Log("desktop volume lost");
+            Notifications.Add(TextSet.Format(texts.VolumeLost, lost.Name), isImportant: true);
+        }
+
+        foreach (VolumeEntry entry in now.Where(entry => !Contains(before, entry)))
+        {
+            _context.Host.Log("desktop volume arrived");
+            Notifications.Add(TextSet.Format(entry.IsReadable ? texts.VolumeHere : texts.VolumeUnknown, entry.Name));
+        }
+
+        static bool Contains(IReadOnlyList<VolumeEntry> entries, VolumeEntry wanted) =>
+            entries.Any(entry => ReferenceEquals(entry.Media.Handle, wanted.Media.Handle));
     }
 
     /// <summary>Uses new preferences at once and saves them in the background.</summary>

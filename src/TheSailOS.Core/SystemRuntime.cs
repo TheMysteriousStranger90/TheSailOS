@@ -33,6 +33,7 @@ public sealed class SystemRuntime
         ArgumentNullException.ThrowIfNull(system);
 
         System = system;
+        Probe = probe;
         SystemClock clock = system.Clock;
         NetworkControl = network;
         Disks = disks;
@@ -41,6 +42,7 @@ public sealed class SystemRuntime
         Tasks = new TaskTable(system.Store, clock);
         Accounts = new AccountManager(system, Tasks);
         Trash = new TrashBin(system.Files, clock);
+        Volumes = new VolumeManager(system, disks, Sessions);
         system.Settings.Changed += name =>
         {
             if (name.StartsWith(SystemClock.SettingPrefix, StringComparison.Ordinal))
@@ -76,6 +78,7 @@ public sealed class SystemRuntime
         Services.Register(Time);
         Services.Register(Keyboard);
         Services.Register(Memory);
+        Services.Register(new VolumeService(Volumes));
         Services.Register(new HistoryService(system, disks));
         Services.Register(new ReminderService(system, Sessions, Alarms, Calendar, Sound));
         foreach (RemoteServer server in RemoteServers)
@@ -90,6 +93,9 @@ public sealed class SystemRuntime
 
     public SystemClock Clock => System.Clock;
 
+    /// <summary>What the kernel knows about processors, memory and hardware.</summary>
+    public ISystemProbe Probe { get; }
+
     public INetworkControl NetworkControl { get; }
 
     public IDiskControl Disks { get; }
@@ -97,6 +103,9 @@ public sealed class SystemRuntime
     public AccountManager Accounts { get; }
 
     public TrashBin Trash { get; }
+
+    /// <summary>USB sticks and CDs.</summary>
+    public VolumeManager Volumes { get; }
 
     public ProcessTable Processes { get; }
 

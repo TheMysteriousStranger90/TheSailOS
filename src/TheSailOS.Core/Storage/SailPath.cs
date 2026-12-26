@@ -80,6 +80,20 @@ public sealed record SailPath
 
     public override string ToString() => Value;
 
+    /// <summary>Whether something may be called like this.</summary>
+    internal static bool IsValidName(string name)
+    {
+        try
+        {
+            ValidateName(name);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     private static void ValidateName(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);

@@ -17,6 +17,14 @@ internal sealed class DiskControl : IDiskControl
     public void SetUp(string name) =>
         SystemDisk.SetUp(Find(name) ?? throw new InvalidOperationException($"There is no disk '{name}'."));
 
+    public IReadOnlyList<MediaInfo> GetMedia() => MediaDrives.Find();
+
+    public byte[] Read(MediaInfo media, ulong sector, int count) => MediaDrives.Read(media, sector, count);
+
+    public (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format) => MediaDrives.Mount(media, format);
+
+    public void Unmount(string rootDirectory) => MediaDrives.Unmount(rootDirectory);
+
     private static IBlockDevice? Find(string name) => StorageManager.Devices.FirstOrDefault(device => device.Name == name);
 
     private static PartitionInfo Describe(Partition partition) => new(

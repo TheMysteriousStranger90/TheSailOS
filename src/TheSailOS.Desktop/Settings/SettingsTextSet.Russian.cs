@@ -177,6 +177,11 @@ public sealed partial class SettingsTextSet
         SystemVolume = new("Системный том"),
         FreeSpace = "Свободно {0} из {1} МиБ",
         DiskList = new("Диски", "Стереть диск и подготовить его для TheSailOS можно командой setupdisk в текстовой консоли"),
+        Devices = "Устройства",
+        DevicesMissed = new("Не работают", "У TheSailOS нет для них драйвера, или драйвер не смог их использовать"),
+        DevicesWorking = new("Работают"),
+        DevicesBoard = new("Части материнской платы", "Большинству не нужен драйвер"),
+        NoDriver = "нет драйвера",
         EmptyDisk = "нет разделов",
         RunningSystem = "работающая система",
         AnotherSystem = "другая TheSailOS",
@@ -199,9 +204,11 @@ public sealed partial class SettingsTextSet
         AtNextStart = "Следующий запуск: при старте системы",
         ScheduleInvalid = "Введите время так: every 10m, daily 07:30, at 2026-12-31 23:59 или startup",
         AccentNames = ["Парус", "Пурпурный", "Синий", "Бирюзовый", "Зелёный", "Оранжевый", "Красный", "Графит"],
+        DeviceKinds = ["Другое устройство", "Материнская плата", "Клавиатура", "Мышь", "Видеокарта", "Сетевая карта", "Накопитель", "Звук", "USB"],
         SceneNames = ["Паруса", "Волны", "Луна", "Один цвет"],
         ServiceNames = new Dictionary<string, string>
         {
+            ["volumes"] = "Замечает флешки и компакт-диски",
             ["network"] = "Подключает к сети",
             ["scheduler"] = "Выполняет задания и таймеры",
             ["keyboard"] = "Переключает раскладку по Alt+Shift",

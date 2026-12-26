@@ -47,6 +47,9 @@ public static class CoreCommands
         registry.Register(new MoveCommand(system.Files));
         registry.Register(new DeleteCommand(system.Files));
         registry.Register(new TrashCommand(runtime.Trash));
+        registry.Register(new MountCommand(runtime.Volumes));
+        registry.Register(new EjectCommand(runtime.Volumes));
+        registry.Register(new DevicesCommand(runtime.Probe));
         registry.Register(new ShowPermissionsCommand(system.Files));
         registry.Register(new SetPermissionsCommand(system));
         registry.Register(new BackCommand(system.Files));

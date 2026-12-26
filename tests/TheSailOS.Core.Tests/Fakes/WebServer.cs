@@ -178,7 +178,7 @@ internal sealed class WebServer : IDisposable
     }
 
     private static string Header(IEnumerable<string> lines, string name) =>
-        lines.FirstOrDefault(line => line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..].Trim() ?? "";
+        lines.FirstOrDefault(line => line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) is { } found ? found[(name.Length + 1)..].Trim() : "";
 
     private sealed record Page(string Status, byte[] Body, string[] Headers)
     {

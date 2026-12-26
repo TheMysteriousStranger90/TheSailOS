@@ -18,6 +18,9 @@ public class DiskStore(string rootDirectory)
     /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
     public object SyncRoot { get; } = new();
 
+    /// <summary>The sticks and discs that are open now. They are in <c>/Media</c>.</summary>
+    public VolumeTable Volumes { get; } = new();
+
     public virtual bool Exists(SailPath path) => FileExists(path) || DirectoryExists(path);
 
     public bool FileExists(SailPath path)
@@ -47,9 +50,19 @@ public class DiskStore(string rootDirectory)
     /// <summary>The names in a directory exactly as the disk stores them.</summary>
     public IReadOnlyList<string> GetNames(SailPath directory)
     {
+        ArgumentNullException.ThrowIfNull(directory);
+
         lock (SyncRoot)
         {
-            return [.. Directory.EnumerateFileSystemEntries(Map(directory)).Select(entry => Path.GetFileName(entry))];
+            if (directory == VolumeTable.Directory)
+            {
+                return [.. Volumes.Volumes.Select(static volume => volume.Path.Name)];
+            }
+
+            IEnumerable<string> names = Directory.EnumerateFileSystemEntries(Map(directory)).Select(static entry => Path.GetFileName(entry));
+
+            // Other systems allow names on their sticks that nobody could type here.
+            return [.. VolumeTable.Contains(directory) ? names.Where(SailPath.IsValidName) : names];
         }
     }
 
@@ -94,6 +107,13 @@ public class DiskStore(string rootDirectory)
         lock (SyncRoot)
         {
             string target = Map(path);
+            if (VolumeTable.Contains(path))
+            {
+                // The journal would be on another disk, and the stick may be somewhere else after the next start.
+                WriteOrKeep(target, contents);
+                return;
+            }
+
             string journal = Map(s_journalPath);
             try
             {
@@ -122,6 +142,9 @@ public class DiskStore(string rootDirectory)
             File.Delete(journal);
         }
     }
+
+    /// <summary>Whether something can be renamed from one path to the other, or has to be copied.</summary>
+    public bool AreOnOneVolume(SailPath first, SailPath second) => Volumes.Find(first) == Volumes.Find(second);
 
     /// <summary>Writes a file without the journal. Only for files that nothing refers to before they are complete.</summary>
     public void WriteDirectly(SailPath path, ReadOnlySpan<byte> contents)
@@ -256,6 +279,21 @@ public class DiskStore(string rootDirectory)
     {
     }
 
+    /// <summary>Without a journal: if there is no room, the old contents stay.</summary>
+    private void WriteOrKeep(string file, ReadOnlySpan<byte> contents)
+    {
+        byte[]? previous = File.Exists(file) ? File.ReadAllBytes(file) : null;
+        try
+        {
+            WriteInPlace(file, contents);
+        }
+        catch (IOException) when (previous is not null && File.Exists(file))
+        {
+            WriteInPlace(file, previous);
+            throw;
+        }
+    }
+
     private void WriteInPlace(string file, ReadOnlySpan<byte> contents)
     {
         BeforeChange(file, contents);
@@ -264,5 +302,8 @@ public class DiskStore(string rootDirectory)
         stream.Flush(flushToDisk: true);
     }
 
-    private string Map(SailPath path) => path.IsRoot ? rootDirectory : rootDirectory + path.Value;
+    private string Map(SailPath path) =>
+        path.IsRoot ? rootDirectory
+        : Volumes.Find(path) is { } volume ? volume.RootDirectory + path.Value[volume.Path.Value.Length..]
+        : rootDirectory + path.Value;
 }

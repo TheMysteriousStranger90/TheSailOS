@@ -340,6 +340,16 @@ public sealed partial class FolderViewModel : ObservableObject
             return;
         }
 
+        if (items.Any(static item => TrashBin.IsTooFar(item.Entry.Path)))
+        {
+            if (await _desktop.Root.AskAsync(TextSet.Format(Texts.DeleteForGood, items.Length), Texts.NoTrashThere, L.Current.Settings.Delete))
+            {
+                await ChangeAsync(() => Array.ForEach(items, item => Files.Delete(_desktop.Session.Identity, item.Entry.Path)));
+            }
+
+            return;
+        }
+
         await ChangeAsync(() =>
         {
             foreach (FileItemViewModel item in items)

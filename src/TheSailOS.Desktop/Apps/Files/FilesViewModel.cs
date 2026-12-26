@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;
@@ -27,9 +29,14 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
 
     public IReadOnlyList<PlaceViewModel> Places { get; }
 
+    /// <summary>The sticks and discs in the machine.</summary>
+    public ObservableCollection<VolumeViewModel> Volumes { get; } = [];
+
     public FolderViewModel? Folder => Current as FolderViewModel;
 
     public string? WindowTitle => Folder?.Title;
+
+    internal Identity Identity => Desktop.Session.Identity;
 
     private AppTextSet Texts => L.Current.Apps;
 
@@ -44,7 +51,73 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
             place.Refresh();
         }
 
+        ShowVolumes();
         OnPropertyChanged(nameof(WindowTitle));
+    }
+
+    /// <summary>Does something with a stick on another thread, because that may take a while, and tells what went wrong.</summary>
+    internal async Task<VolumeEntry?> UseVolumeAsync(Func<VolumeManager, VolumeEntry> use, AppTextSet texts, VolumeEntry entry)
+    {
+        if (!entry.IsReadable)
+        {
+            Desktop.Notifications.Add(TextSet.Format(texts.VolumeUnknown, entry.Name));
+            return null;
+        }
+
+        try
+        {
+            return await Desktop.Context.RunAsync("volumes", () => use(Desktop.Context.Runtime.Volumes));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Desktop.Notifications.Add(exception.Message, isImportant: true);
+            return null;
+        }
+        finally
+        {
+            ShowVolumes();
+        }
+    }
+
+    internal void Tell(string message) => Desktop.Notifications.Add(message);
+
+    /// <summary>No tab stays in a directory that is going away.</summary>
+    internal void Leave(SailPath directory)
+    {
+        foreach (FolderViewModel folder in Tabs.Select(static tab => tab.Content).OfType<FolderViewModel>())
+        {
+            if (folder.Location is { } location && location.IsWithin(directory))
+            {
+                folder.GoTo(Desktop.Session.Account.HomeDirectory);
+            }
+        }
+    }
+
+    private void ShowVolumes()
+    {
+        IReadOnlyList<VolumeEntry> entries = Desktop.Context.Runtime.Volumes.Entries;
+        for (int i = Volumes.Count - 1; i >= 0 && i < Volumes.Count; i--)
+        {
+            if (!entries.Any(entry => ReferenceEquals(entry.Media.Handle, Volumes[i].Entry.Media.Handle)))
+            {
+                // Leaving shows the volumes again, so this one has to be gone by then.
+                SailPath directory = Volumes[i].Entry.Path;
+                Volumes.RemoveAt(i);
+                Leave(directory);
+            }
+        }
+
+        foreach (VolumeEntry entry in entries)
+        {
+            if (Volumes.FirstOrDefault(volume => ReferenceEquals(volume.Entry.Media.Handle, entry.Media.Handle)) is { } shown)
+            {
+                shown.Update(entry);
+            }
+            else
+            {
+                Volumes.Add(new VolumeViewModel(this, entry));
+            }
+        }
     }
 
     protected override void AddTab()
@@ -71,6 +144,11 @@ public sealed class FilesViewModel : TabbedViewModel, IFileApp, ITitled, IRefres
             foreach (PlaceViewModel place in Places ?? [])
             {
                 place.Refresh();
+            }
+
+            foreach (VolumeViewModel volume in Volumes ?? [])
+            {
+                volume.Update(volume.Entry);
             }
 
             OnPropertyChanged(nameof(Folder));

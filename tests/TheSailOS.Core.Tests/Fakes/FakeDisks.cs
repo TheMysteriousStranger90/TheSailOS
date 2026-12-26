@@ -19,5 +19,27 @@ internal sealed class FakeDisks : IDiskControl
 
     public void SetUp(string name) => SetUpDisk = name;
 
+    /// <summary>What is plugged in.</summary>
+    public List<FakeStick> Sticks { get; } = [];
+
+    public IReadOnlyList<MediaInfo> GetMedia()
+    {
+        lock (Sticks)
+        {
+            return [.. Sticks.Select(static stick => stick.Info)];
+        }
+    }
+
+    public byte[] Read(MediaInfo media, ulong sector, int count) => ((FakeStick)media.Handle).Read(sector, count);
+
+    public (string RootDirectory, bool IsReadOnly) Mount(MediaInfo media, MediaFormat format)
+    {
+        var stick = (FakeStick)media.Handle;
+        stick.IsMounted = true;
+        return (stick.Directory, media.Kind == MediaKind.Disc);
+    }
+
+    public void Unmount(string rootDirectory) => Sticks.Single(stick => stick.Directory == rootDirectory).IsMounted = false;
+
     public VolumeSpace GetSpace() => new("sata0p1", 511 * Mebibyte, 400 * Mebibyte);
 }

@@ -21,4 +21,7 @@ public interface ISystemProbe
 
     /// <returns>The processor time of a thread, or <see langword="null"/> if it has ended.</returns>
     TimeSpan? GetProcessorTime(uint threadId);
+
+    /// <summary>The hardware as it is now, also what has been plugged in since the start.</summary>
+    IReadOnlyList<DeviceEntry> GetDevices();
 }

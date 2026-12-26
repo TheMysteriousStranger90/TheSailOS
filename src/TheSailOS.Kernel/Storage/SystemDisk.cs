@@ -1,6 +1,7 @@
 using Cosmos.Kernel.HAL.Devices.Storage;
 using Cosmos.Kernel.System.FileSystem;
 using Cosmos.Kernel.System.FileSystem.Fat;
+using Cosmos.Kernel.System.FileSystem.Iso9660;
 using Cosmos.Kernel.System.Storage;
 using TheSailOS.Core;
 using TheSailOS.Core.Storage;
@@ -16,7 +17,7 @@ internal static class SystemDisk
 {
     private const string MountPoint = "/mnt";
     private const string ProbePoint = "/probe";
-    private const string DiskDriver = "fat";
+    public const string DiskDriver = "fat";
     private const string MemoryDriver = "ramfat";
     private const int MemoryDiskSectors = 32 * 1024; // 16 MiB
 
@@ -36,6 +37,7 @@ internal static class SystemDisk
     public static SystemRuntime Open(TextWriter error, Func<SailSystem, SystemRuntime> createRuntime)
     {
         VfsManager.RegisterFileSystem(DiskDriver, new FatFileSystemType());
+        VfsManager.RegisterFileSystem(MediaDrives.DiscDriver, new Iso9660FileSystemType());
 
         foreach (Partition partition in StorageManager.Partitions)
         {
@@ -73,6 +75,11 @@ internal static class SystemDisk
     {
         lock (system.Store.SyncRoot)
         {
+            foreach (MountedVolume volume in system.Store.Volumes.Volumes)
+            {
+                VfsManager.TryUnmount(volume.RootDirectory);
+            }
+
             VfsManager.TryUnmount(MountPoint);
         }
     }
@@ -111,6 +118,7 @@ internal static class SystemDisk
     public static string? FindProblem(IBlockDevice disk) =>
         disk is IRemovableMedia { IsReadOnly: true } ? "it is read-only"
         : ReferenceEquals(disk, Current?.Host) ? "the running system is on it"
+        : VfsManager.Mounts.Any(mount => ReferenceEquals(mount.Partition?.Host, disk)) ? "it is open; 'eject' closes it"
         : disk.BlockCount * disk.BlockSize < MinimumDiskBytes ? "it is smaller than 64 MiB"
         : disk.BlockCount > uint.MaxValue ? "it is too large for an MBR partition table"
         : null;

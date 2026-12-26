@@ -202,7 +202,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
             SailPath to = ResolveTarget(identity, from, destination);
             RequireChange(identity, to.Parent);
             history?.NoteCreate(identity, to);
-            CopyTree(identity, from, to);
+            CopyWhole(identity, from, to);
             return to;
         }
     }
@@ -244,6 +244,18 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
             SailPath to = ResolveTarget(identity, from, destination);
             RequireChange(identity, from.Parent);
             RequireChange(identity, to.Parent);
+            if (!store.AreOnOneVolume(from, to))
+            {
+                // Everything has to be there before anything is deleted here.
+                GetDeletable(identity, from);
+                InOneStep(identity, () =>
+                {
+                    history?.NoteCreate(identity, to);
+                    CopyWhole(identity, from, to);
+                    Delete(identity, from);
+                });
+                return to;
+            }
 
             bool isDirectory = store.DirectoryExists(from);
             history?.NoteMove(identity, from, to);
@@ -264,7 +276,16 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
             SailPath file = ResolveNew(identity, target);
             RequireChange(identity, file.Parent);
             history?.NoteCreate(identity, file);
-            store.Move(source, file);
+            if (store.AreOnOneVolume(source, file))
+            {
+                store.Move(source, file);
+            }
+            else
+            {
+                CopyFile(source, file);
+                store.DeleteFile(source);
+            }
+
             catalog.SetCreator(file, identity, isDirectory: false);
         }
     }
@@ -294,7 +315,10 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
             {
                 Delete(identity, file);
                 Adopt(identity, source, file);
-                catalog.Set(file, ownership, isDirectory: false);
+                if (!VolumeTable.Contains(file))
+                {
+                    catalog.Set(file, ownership, isDirectory: false);
+                }
             });
         }
     }
@@ -364,7 +388,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
     /// <summary>Gives a file that comes back the owner and the permissions it had.</summary>
     internal void GiveBack(SailPath path, Ownership? ownership)
     {
-        if (ownership is not null)
+        if (ownership is not null && !VolumeTable.Contains(path))
         {
             lock (store.SyncRoot)
             {
@@ -389,7 +413,8 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
     private static UnauthorizedAccessException Denied(SailPath path) => new($"Access to {path} is denied.");
 
     private static bool IsProtected(SailPath path) =>
-        path.IsRoot || path.IsWithin(s_system) || path.Value.Equals(s_home.Value, StringComparison.OrdinalIgnoreCase);
+        path.IsRoot || path.IsWithin(s_system) || path.Value.Equals(s_home.Value, StringComparison.OrdinalIgnoreCase)
+        || path == VolumeTable.Directory || path.Parent == VolumeTable.Directory;
 
     /// <summary>The directories the system relies on stay where they are, whoever asks.</summary>
     private static void RequireMovable(SailPath path)
@@ -397,6 +422,55 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         if (IsProtected(path))
         {
             throw new UnauthorizedAccessException($"{path} belongs to the system.");
+        }
+    }
+
+    /// <summary>Copies all of it or nothing: a stick may be full, or somebody pulls it out.</summary>
+    private void CopyWhole(Identity identity, SailPath from, SailPath to)
+    {
+        try
+        {
+            CopyTree(identity, from, to);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            TryDiscard(to);
+            throw;
+        }
+    }
+
+    private void CopyFile(SailPath from, SailPath to)
+    {
+        try
+        {
+            store.CopyFile(from, to);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        {
+            TryDiscard(to);
+            throw;
+        }
+    }
+
+    /// <summary>Removes the beginning of a copy. It did not exist before, so nothing else gets lost.</summary>
+    private void TryDiscard(SailPath path)
+    {
+        try
+        {
+            if (store.DirectoryExists(path))
+            {
+                store.DeleteDirectory(path);
+            }
+            else if (store.FileExists(path))
+            {
+                store.DeleteFile(path);
+            }
+
+            catalog.Remove(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The disk is gone, and what is on it cannot be reached. The first problem is the one to tell.
         }
     }
 
@@ -500,6 +574,11 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
 
     private void Require(Identity identity, SailPath path, Access access)
     {
+        if (access.HasFlag(Access.Write) && store.Volumes.Find(path) is { IsReadOnly: true } volume)
+        {
+            throw new UnauthorizedAccessException($"{volume.Path} can only be read.");
+        }
+
         if (!catalog.Get(path, store.DirectoryExists(path)).Allows(identity, access))
         {
             throw Denied(path);
@@ -512,6 +591,11 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog, File
         if (directory.IsWithin(s_system))
         {
             throw new UnauthorizedAccessException($"{directory} belongs to the system.");
+        }
+
+        if (directory == VolumeTable.Directory)
+        {
+            throw new UnauthorizedAccessException($"{directory} is for sticks and discs only.");
         }
 
         Require(identity, directory, Access.Write | Access.Enter);

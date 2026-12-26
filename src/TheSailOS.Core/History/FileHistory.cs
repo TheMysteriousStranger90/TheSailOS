@@ -361,7 +361,7 @@ public sealed class FileHistory
 
     private static string OneLine(string text) => string.Concat(text.Where(character => !char.IsControl(character)));
 
-    private bool IsWanted(SailPath path) => IsGoingBack ? !path.IsWithin(s_system) : IsEnabled && !_rules.IsIgnored(path);
+    private bool IsWanted(SailPath path) => IsGoingBack ? !path.IsWithin(s_system) && !path.IsWithin(VolumeTable.Directory) : IsEnabled && !_rules.IsIgnored(path);
 
     /// <summary>In the trash files have numbers for names. Those that had no history before get none there.</summary>
     private bool WasIgnored(SailPath path)
