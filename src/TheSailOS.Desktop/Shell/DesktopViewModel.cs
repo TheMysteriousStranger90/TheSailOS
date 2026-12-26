@@ -71,6 +71,11 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             Notifications.Add(context.Texts.LiveNotice);
         }
 
+        if (session.HasDefaultPassword)
+        {
+            Notifications.Add(context.Texts.DefaultPasswordNotice);
+        }
+
         ShowPicture();
         foreach (AppDefinition app in Preferences.StartApps.Select(AppCatalog.Find).OfType<AppDefinition>())
         {

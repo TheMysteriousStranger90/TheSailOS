@@ -60,6 +60,9 @@ public sealed class ShellSession
     /// <summary>Whether the user sees the desktop, which says many things itself and in the language of the user.</summary>
     public bool ShowsDesktop { get; set; }
 
+    /// <summary>Whether the user came in with the password of <see cref="DefaultAccount"/>, which everybody knows.</summary>
+    public bool HasDefaultPassword { get; init; }
+
     public CommandHistory History { get; }
 
     /// <summary>What other parts of the system have to tell this user, for example that a timer has run out.</summary>

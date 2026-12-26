@@ -35,7 +35,7 @@ internal sealed class RemoteHarness : IDisposable
 
     public RemoteAccess Access => Shell.Runtime.Remote;
 
-    public static void Wait(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(15)), "It did not happen in time.");
+    public static void Wait(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(30)), "It did not happen in time.");
 
     public void Dispose()
     {

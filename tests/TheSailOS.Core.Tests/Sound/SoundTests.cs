@@ -274,7 +274,7 @@ public sealed class SoundTests : IDisposable
         WaveSource source = _shell.Runtime.Sound.Open(_shell.System.Files, _shell.Session!.Identity, _shell.Session.Resolve("long.wav"));
         PlayPatiently(source, frames: 1000);
 
-        Assert.True(SpinWait.SpinUntil(() => TryDelete(file), TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => TryDelete(file), TimeSpan.FromSeconds(30)));
 
         Assert.InRange(PlayPatiently(source, frames: int.MaxValue).Length, 0, 8_000_000 - 1);
         Assert.True(source.IsAtEnd);

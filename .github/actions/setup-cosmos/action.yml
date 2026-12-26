@@ -1,0 +1,52 @@
+name: Set up Cosmos
+description: Installs the .NET SDK, the Cosmos commands and the tools they need (clang, lld, xorriso, QEMU).
+
+inputs:
+  github-token:
+    description: Cosmos asks the API of GitHub for its tools, which refuses many requests without a token.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+
+    - name: Read the version of Cosmos
+      id: cosmos
+      shell: pwsh
+      run: |
+        $version = ([xml](Get-Content Directory.Packages.props -Raw)).SelectSingleNode('//CosmosVersion').InnerText
+        "version=$version" >> $env:GITHUB_OUTPUT
+        "tools=$env:LOCALAPPDATA\Cosmos\Tools" >> $env:GITHUB_OUTPUT
+
+    - name: Cache the tools
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.cosmos.outputs.tools }}
+        key: cosmos-tools-${{ runner.os }}-${{ steps.cosmos.outputs.version }}
+
+    - name: Install the commands
+      shell: pwsh
+      run: |
+        foreach ($tool in 'Cosmos.Tools', 'Cosmos.Patcher') {
+            dotnet tool install --global $tool --version ${{ steps.cosmos.outputs.version }}
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        }
+
+    - name: Install the tools
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: cosmos install --tools --auto
+
+    - name: Check the tools
+      shell: pwsh
+      run: |
+        cosmos check
+        # The kernel tests start QEMU from here, not from the PATH.
+        if (-not (Test-Path "${{ steps.cosmos.outputs.tools }}\qemu\bin\qemu-system-x86_64.exe")) { throw 'QEMU was not installed.' }

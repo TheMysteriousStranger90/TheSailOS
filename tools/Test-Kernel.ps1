@@ -29,6 +29,8 @@
        to unpack; an empty stick is formatted with FAT32 and with ext2.
    13. In a twelfth one, with two sound cards, it plays music from a stick, copies a large file at the same time and beeps over
        the music, and then listens to the recordings of both cards.
+    The part Arm is not among them, because it needs the ISO for ARM64: cosmos build -p src/TheSailOS.Kernel -a arm64
+    It starts that one on the "virt" machine of QEMU, types commands and opens the menu of the desktop.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -38,7 +40,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media', 'Sound')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Media', 'Sound', 'Arm')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -53,7 +55,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src/TheSailOS.Kernel'
-$iso = Join-Path $project 'output-x64/TheSailOS.Kernel.iso'
+$architecture = if ($Test -eq 'Arm') { 'arm64' } else { 'x64' }
+$iso = Join-Path $project "output-$architecture/TheSailOS.Kernel.iso"
 $artifacts = Join-Path $root 'artifacts'
 $qemuHome = Join-Path $env:LOCALAPPDATA 'Cosmos/Tools/qemu'
 $readyPattern = '\[TheSailOS\] TheSailOS \S+ ready'
@@ -61,7 +64,7 @@ $readyPattern = '\[TheSailOS\] TheSailOS \S+ ready'
 # The last one is about methods the collector cannot read completely; the crash comes later.
 $faultPattern = 'slot table overflow|KERNEL PANIC|\*\*\* UNHANDLED EXCEPTION|CPU EXCEPTION: |System halted\.'
 
-if (-not (Test-Path $iso)) { throw "No ISO at $iso. Run: cosmos build -p src/TheSailOS.Kernel -a x64" }
+if (-not (Test-Path $iso)) { throw "No ISO at $iso. Run: cosmos build -p src/TheSailOS.Kernel -a $architecture" }
 New-Item -ItemType Directory -Force $artifacts | Out-Null
 
 function Wait-SerialLog([string] $Path, [scriptblock] $Condition, [string] $What, [Diagnostics.Process] $Process) {
@@ -184,10 +187,17 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
     # The Windows hypervisor cannot run the newest instructions of "max" or emulate the interrupt controller for us.
     $accel, $cpu = if ($Accelerator -eq 'whpx') { 'whpx,kernel-irqchip=off', 'qemu64' } else { 'tcg,tb-size=256', 'max' }
     $drive = if ($Disk) { '-drive', "file=`"$Disk`",if=none,id=hd,format=raw", '-device', 'ide-hd,drive=hd,bus=ide.1' } else { @() }
-    $process = Start-Process (Join-Path $qemuHome 'bin/qemu-system-x86_64.exe') -PassThru -NoNewWindow `
+    # The machine for ARM64 is the one of "cosmos run -a arm64".
+    $emulator, $board = if ($architecture -eq 'arm64') {
+        'qemu-system-aarch64.exe', @('-M', 'virt,highmem=off', '-accel', 'tcg,tb-size=256', '-cpu', 'cortex-a72', '-bios', 'edk2-aarch64-code.fd', '-device', 'ramfb'
+            '-device', 'virtio-scsi-pci,id=scsi0', '-device', 'scsi-cd,drive=cd,bus=scsi0.0,bootindex=0'
+            '-device', 'virtio-keyboard-device', '-device', 'virtio-mouse-device')
+    }
+    else { 'qemu-system-x86_64.exe', @('-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-device', 'ide-cd,drive=cd,bootindex=0') }
+    $process = Start-Process (Join-Path $qemuHome "bin/$emulator") -PassThru -NoNewWindow `
         -RedirectStandardError (Join-Path $artifacts "$Name.err") -ArgumentList (@(
-        '-L', "`"$qemuHome/share/qemu`"", '-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-m', "${MemoryMB}M"
-        '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on", '-device', 'ide-cd,drive=cd,bootindex=0'
+        '-L', "`"$qemuHome/share/qemu`"", '-m', "${MemoryMB}M"
+        '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on") + $board + @(
         '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive + $Devices)
     $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = $Console; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
@@ -277,6 +287,43 @@ function Invoke-Layout($Machine, [string] $Layout, [scriptblock] $Type, [string]
     $result = Wait-Event $Machine "typing in $Layout"
     if ($result -ne 0) { throw "Typing in the layout '$Layout' gave other letters. See artifacts/keyboard-$Layout.png" }
     "PASS  typing in the layout '$Layout'"
+}
+
+function Test-Arm {
+    $machine = Start-Machine 'arm'
+    $qmp = $machine.Qmp
+    try {
+        $text = Get-Content $machine.Log -Raw
+        foreach ($line in '0 unclean objects', '0 lost hash codes', 'many references kept') {
+            if ($text -notmatch "heap check: $line") { throw "The repair of the collector does not work on ARM64: '$line' is missing" }
+        }
+        'PASS  the repairs of the collector work on ARM64'
+        Invoke-Line $machine 'whoami | grep thesail' 0 'the live user'
+        Invoke-Line $machine 'write note.txt hello; cat note.txt | grep hello' 0
+        Invoke-Line $machine 'test "$(seq 5 | grep -v 3 | wc -l)" = 4' 0
+        Invoke-Line $machine 'memory; devices; date' 0
+        Invoke-Line $machine 'date | grep 20[2-9][0-9]' 0 'the clock'
+        Invoke-Line $machine 'service stop time; settime 2030-02-02 02:02; date | grep 2030' 0 'the clock can be set'
+        Invoke-Line $machine 'netconfig dhcp' 0
+        Invoke-Line $machine 'ping -n 2 10.0.2.2' 0 'the network'
+        Save-Screenshot $qmp (Join-Path $artifacts 'arm-shell.png')
+
+        Show-Console $machine 1
+        Start-Sleep -Seconds 1
+        # The driver for this keyboard does not know the key of the menu, so the mouse opens it.
+        $machine.X, $machine.Y = 400, 300 # the pointer starts in the middle
+        Send-Click $machine 204 542
+        Wait-Line $machine 'desktop menu' 'the menu'
+        Start-Sleep -Milliseconds 400
+        Send-Text $qmp 'calc'
+        Start-Sleep -Milliseconds 400
+        Send-Text $qmp "`n"
+        Wait-Line $machine 'desktop windows=1 active=calculator' 'the calculator'
+        Wait-Line $machine 'desktop frames=' 'its picture'
+        Save-Screenshot $qmp (Join-Path $artifacts 'arm-desktop.png')
+        'PASS  the desktop opens its menu and an application'
+    }
+    finally { Stop-Machine $machine }
 }
 
 function Test-Shell {
@@ -1650,7 +1697,7 @@ function Test-Media {
         Start-Sleep -Milliseconds 1800
         Save-Screenshot $qmp (Join-Path $artifacts 'media-files.png')
         Show-Console $machine 2
-        Invoke-Line $machine 'mount | grep "BOATS.*live"' 0 'a click opens the stick'
+        Invoke-Line $machine 'mount | grep "BOATS.*thesail"' 0 'a click opens the stick'
         Invoke-Line $machine 'compare tone.wav /Media/BOATS/tone.wav; cat /Media/BOATS/Harbour/marker.txt' 0 'everything is still there'
 
         # Pulled out while a command writes to it.
@@ -1750,7 +1797,9 @@ function Test-Sound {
         '-audiodev', "wav,id=snd2,path=`"$second`"", '-device', 'intel-hda,id=card2', '-device', 'hda-duplex,audiodev=snd2,bus=card2.0')
     $qmp = $machine.Qmp
     try {
-        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        # Enter twice makes the default account. Its password is known to everybody, so no other user gets it.
+        Invoke-Line $machine '', '' started 'the default account'
+        Invoke-Line $machine 'whoami | grep thesail' 0 'its name'
         Add-Stick $machine $stick
         Start-Sleep -Seconds 4
         Invoke-Line $machine 'mount MUSIC; volume 100; memory' 0 'a stick with music'

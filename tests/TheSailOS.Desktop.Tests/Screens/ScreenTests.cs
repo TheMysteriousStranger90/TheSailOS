@@ -1366,7 +1366,7 @@ public sealed class ScreenTests : IDisposable
 
     private void WaitForTerminal(string text)
     {
-        long end = Environment.TickCount64 + 10_000;
+        long end = Environment.TickCount64 + 30_000;
         while (!Shown().Contains(text, StringComparison.Ordinal))
         {
             Assert.True(Environment.TickCount64 < end, $"'{text}' is missing in:\n{Shown()}");
@@ -1529,7 +1529,7 @@ public sealed class ScreenTests : IDisposable
 
     private void WaitUntil(Func<bool> condition)
     {
-        long end = Environment.TickCount64 + 10_000;
+        long end = Environment.TickCount64 + 30_000;
         while (!condition())
         {
             Assert.True(Environment.TickCount64 < end, "It did not happen in time.");

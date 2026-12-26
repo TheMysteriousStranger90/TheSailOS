@@ -3,10 +3,12 @@ using System.Net.Sockets;
 using System.Text;
 using TheSailOS.Core.Network;
 using TheSailOS.Core.Network.Remote;
+using TheSailOS.Core.Security;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Shell;
 using TheSailOS.Core.Tests.Users;
+using TheSailOS.Core.Users;
 
 namespace TheSailOS.Core.Tests.Network.Remote;
 
@@ -46,6 +48,26 @@ public sealed class StatusTests
         await browser.PostAsync("/logout", null, Cancellation);
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/status", Cancellation)).StatusCode);
         Assert.Empty(harness.Access.Connections);
+    }
+
+    [Fact]
+    public async Task Login_WithTheDefaultPassword_IsRefused()
+    {
+        using var harness = new RemoteHarness(RemoteProtocol.Web);
+        harness.Shell.System.Users.Add(new UserAccount
+        {
+            Name = DefaultAccount.Name,
+            PasswordHash = new PasswordHasher(memoryKib: 64, iterations: 1).Hash(DefaultAccount.Password),
+            Groups = [Identity.UsersGroup, Identity.AdministratorsGroup],
+            PasswordChanged = DateTimeOffset.UnixEpoch,
+        });
+        Assert.NotNull(new SignInService(harness.Shell.System).SignIn(DefaultAccount.Name, DefaultAccount.Password).Session);
+        using HttpClient browser = CreateBrowser(harness);
+
+        await browser.PostAsync("/login", Form(DefaultAccount.Name, DefaultAccount.Password), Cancellation);
+
+        Assert.Empty(harness.Access.Connections);
+        Assert.Contains(harness.Shell.System.Log.ReadLast(5), line => line.Contains("default password", StringComparison.Ordinal));
     }
 
     [Fact]

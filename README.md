@@ -1,4 +1,6 @@
 # TheSailOS
+[![CI](https://github.com/TheMysteriousStranger90/TheSailOS/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/TheMysteriousStranger90/TheSailOS/actions/workflows/ci.yml)
+
 ![Image 1](Images/Screen.png)
 
 ## Overview
@@ -60,6 +62,8 @@ cosmos build -p src/TheSailOS.Kernel -a x64
 cosmos run -p src/TheSailOS.Kernel -a x64
 ```
 
+The kernel also builds for ARM64 (`-a arm64`) and runs on the ARM64 machine of QEMU. It has not been tried on a real ARM64 computer such as a Raspberry Pi.
+
 The shell of the new kernel understands pipes, redirections, variables, loops, scripts and background jobs, for example:
 
 ```sh
@@ -75,11 +79,16 @@ Tab completes names, Up and Down go through the history, and `help all | more` d
 
 This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.
 
-## Default Credentials (Version 0.0.4)
+## Default Credentials
 
-The new kernel on `develop` has no default password. Without a prepared disk it runs from memory and logs in by itself. `setupdisk` prepares a disk, and the first start from it asks you to create the administrator. Accounts of version 0.0.4 are taken over; they choose a new password at the first login.
+- **Username:** thesail
+- **Password:** thesail
 
-For administrative access in version 0.0.4, use the following default credentials:
+Without a prepared disk the system runs from memory and logs in as `thesail` by itself. `setupdisk` prepares a disk, and the first start from it asks for the name and the password of the administrator: press Enter for the default ones, or type your own.
+
+Everybody can read the default password here. The system reminds you to change it (`passwd`, or Settings), and until then it does not work over the network (FTP, Telnet, status page).
+
+Accounts of version 0.0.4 are taken over; they choose a new password at the first login. The default credentials of version 0.0.4 itself were:
 
 - **Username:** admin
 - **Password:** admin

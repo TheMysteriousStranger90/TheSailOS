@@ -185,6 +185,8 @@ public sealed partial class TextSet
 
     public required string LiveNotice { get; init; }
 
+    public required string DefaultPasswordNotice { get; init; }
+
     public required string PreferencesNotSaved { get; init; }
 
     public required string AppFailed { get; init; }

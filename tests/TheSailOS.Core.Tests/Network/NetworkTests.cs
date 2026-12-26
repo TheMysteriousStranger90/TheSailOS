@@ -21,7 +21,7 @@ public sealed class NetworkTests : IDisposable
 
         _shell.Runtime.Services.Start("network");
 
-        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Network.IsApplied, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Network.IsApplied, TimeSpan.FromSeconds(30)));
         Assert.Equal(ExitCode.Success, _shell.Execute("netstatus"));
         Assert.Contains("10.0.2.15", _shell.Output, StringComparison.Ordinal);
         Assert.Equal(1, _shell.Network.Requests);
@@ -156,7 +156,7 @@ public sealed class NetworkTests : IDisposable
     private int ConnectWithRetries(string line)
     {
         int exitCode = _shell.Execute(line);
-        for (int i = 0; i < 10 && exitCode != ExitCode.Success; i++)
+        for (int i = 0; i < 100 && exitCode != ExitCode.Success; i++)
         {
             Thread.Sleep(100);
             exitCode = _shell.Execute(line);

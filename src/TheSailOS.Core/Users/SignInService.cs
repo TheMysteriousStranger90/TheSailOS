@@ -10,8 +10,6 @@ namespace TheSailOS.Core.Users;
 /// </summary>
 public sealed class SignInService(SailSystem system)
 {
-    private const string LiveUser = "live";
-
     public bool IsLive => system.IsLive;
 
     /// <summary>Nobody can log in yet: the first administrator has to be created.</summary>
@@ -27,12 +25,12 @@ public sealed class SignInService(SailSystem system)
 
         lock (system.Store.SyncRoot)
         {
-            if (system.Users.Find(LiveUser) is null)
+            if (system.Users.Find(DefaultAccount.Name) is null)
             {
                 // This is not a hash, so no password fits.
                 system.Users.Add(new UserAccount
                 {
-                    Name = LiveUser,
+                    Name = DefaultAccount.Name,
                     PasswordHash = "-",
                     Groups = [Identity.UsersGroup, Identity.AdministratorsGroup],
                     PasswordChanged = DateTimeOffset.UnixEpoch,
@@ -40,7 +38,7 @@ public sealed class SignInService(SailSystem system)
             }
         }
 
-        return Start(LiveUser);
+        return Start(DefaultAccount.Name);
     }
 
     /// <summary>Checks a password.</summary>
@@ -48,7 +46,7 @@ public sealed class SignInService(SailSystem system)
     public (ShellSession? Session, LoginResult Result) SignIn(string name, string password)
     {
         LoginResult result = system.Authenticator.Login(name, password);
-        return (result.Status == LoginStatus.Success ? Start(result.Account!.Name) : null, result);
+        return (result.Status == LoginStatus.Success ? Start(result.Account!.Name, password) : null, result);
     }
 
     /// <summary>Replaces a password that has to be changed and starts the session.</summary>
@@ -73,10 +71,25 @@ public sealed class SignInService(SailSystem system)
         return (login, login.Account is { } account ? ReplacePassword(account, password, repeated) : null);
     }
 
+    /// <summary>Creates the first administrator and starts the session.</summary>
+    /// <param name="name">The name. Without one it is that of <see cref="DefaultAccount"/>.</param>
+    /// <param name="password">The password. The default account gets the default one if there is none.</param>
+    /// <param name="repeated">The password again.</param>
     public (ShellSession? Session, AccountProblem? Problem) CreateFirstUser(string name, string password, string repeated)
     {
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.Length == 0)
+        {
+            name = DefaultAccount.Name;
+        }
+
+        if (password.Length == 0 && repeated.Length == 0 && name.Equals(DefaultAccount.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            password = repeated = DefaultAccount.Password;
+        }
+
         AccountProblem? problem = UserNames.Check(name)
-            ?? system.PasswordPolicy.Check(name, password)
+            ?? (DefaultAccount.Is(name, password) ? null : system.PasswordPolicy.Check(name, password))
             ?? (password == repeated ? null : AccountProblem.PasswordsDiffer);
         if (problem is not null)
         {
@@ -84,7 +97,7 @@ public sealed class SignInService(SailSystem system)
         }
 
         CreateFirstUser(name, password);
-        return (Start(name), null);
+        return (Start(name, password), null);
     }
 
     /// <summary>Whether the password belongs to the user of a locked session.</summary>
@@ -140,9 +153,11 @@ public sealed class SignInService(SailSystem system)
         system.Log.Write(EventLevel.Info, name, "First administrator created");
     }
 
-    internal ShellSession Start(string name)
+    /// <param name="name">The user.</param>
+    /// <param name="password">The password they typed, if they did.</param>
+    internal ShellSession Start(string name, string password = "")
     {
         system.Log.Write(EventLevel.Info, name, "Session started");
-        return new ShellSession(system.Users, name);
+        return new ShellSession(system.Users, name) { HasDefaultPassword = DefaultAccount.Is(name, password) };
     }
 }

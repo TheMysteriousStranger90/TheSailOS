@@ -65,7 +65,10 @@ public sealed class UserDirectory
 
     public UserAccount Get(string name) => Find(name) ?? throw new ArgumentException($"There is no user '{name}'.");
 
-    public UserAccount Create(string name, string password, bool isAdministrator, bool mustChangePassword = false)
+    public UserAccount Create(string name, string password, bool isAdministrator, bool mustChangePassword = false) =>
+        Create(name, () => HashNew(name, password), isAdministrator, mustChangePassword);
+
+    private UserAccount Create(string name, Func<string> hash, bool isAdministrator, bool mustChangePassword)
     {
         lock (_store.SyncRoot)
         {
@@ -84,7 +87,7 @@ public sealed class UserDirectory
             var account = new UserAccount
             {
                 Name = name,
-                PasswordHash = HashNew(name, password),
+                PasswordHash = hash(),
                 Groups = isAdministrator ? [Identity.UsersGroup, Identity.AdministratorsGroup] : [Identity.UsersGroup],
                 PasswordChanged = _clock.GetUtcNow(),
                 MustChangePassword = mustChangePassword,
@@ -94,13 +97,16 @@ public sealed class UserDirectory
         }
     }
 
-    /// <summary>Creates the administrator of a new system. Of several consoles that try, only the first succeeds.</summary>
+    /// <summary>
+    /// Creates the administrator of a new system. Of several consoles that try, only the first succeeds.
+    /// <see cref="DefaultAccount"/> is the only one whose password may be against the rules.
+    /// </summary>
     public UserAccount CreateFirstAdministrator(string name, string password)
     {
         lock (_store.SyncRoot)
         {
             return _accounts.Count == 0
-                ? Create(name, password, isAdministrator: true)
+                ? Create(name, () => DefaultAccount.Is(name, password) ? _hasher.Hash(password) : HashNew(name, password), isAdministrator: true, mustChangePassword: false)
                 : throw new InvalidOperationException("The first user was already created on another console.");
         }
     }

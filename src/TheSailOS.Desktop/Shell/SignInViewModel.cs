@@ -120,7 +120,7 @@ public sealed partial class SignInViewModel : ObservableObject
         string name = Name.Trim();
         string password = Password;
         string repeated = Repeated;
-        if (HasName && name.Length == 0)
+        if (Stage == SignInStage.Password && name.Length == 0)
         {
             return;
         }

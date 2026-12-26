@@ -41,7 +41,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
 
         if (system.NeedsSetup)
         {
-            return CreateFirstAdministrator() is { } created ? _signIn.Start(created) : null;
+            return Welcome(CreateFirstAdministrator());
         }
 
         string name = terminal.Prompt.ReadLine("User: ").Trim();
@@ -54,7 +54,7 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
         switch (result.Status)
         {
             case LoginStatus.Success:
-                return session;
+                return Welcome(session);
 
             case LoginStatus.PasswordChangeRequired:
                 terminal.Output.WriteLine("You have to choose a new password first.");
@@ -95,24 +95,46 @@ public sealed class LoginFlow(SailSystem system, ShellTerminal terminal)
     private static string DescribeTime(TimeSpan time) =>
         time.TotalMinutes < 1 ? $"{Math.Ceiling(time.TotalSeconds):0} s" : $"{Math.Ceiling(time.TotalMinutes):0} min";
 
-    private string? CreateFirstAdministrator()
+    /// <summary>Warns of the password that everybody knows.</summary>
+    private ShellSession? Welcome(ShellSession? session)
+    {
+        if (session is { HasDefaultPassword: true })
+        {
+            terminal.Output.WriteLine("Your password is the default one, which everybody knows. Change it with 'passwd'. Until then nobody gets in over the network with it.");
+        }
+
+        return session;
+    }
+
+    private ShellSession? CreateFirstAdministrator()
     {
         terminal.Output.WriteLine("Welcome to TheSailOS. Create the first user; it will be an administrator.");
-        string name = terminal.Prompt.ReadLine("User name: ").Trim();
+        string name = terminal.Prompt.ReadLine($"User name [{DefaultAccount.Name}]: ").Trim();
+        if (name.Length == 0)
+        {
+            name = DefaultAccount.Name;
+        }
+
         if (UserNames.FindProblem(name) is { } problem)
         {
             terminal.Error.WriteLine(problem);
             return null;
         }
 
-        string password = terminal.Prompt.ReadSecret("Password: ");
-        if (!Accept(name, password))
+        bool isDefault = name.Equals(DefaultAccount.Name, StringComparison.OrdinalIgnoreCase);
+        string password = terminal.Prompt.ReadSecret(isDefault ? $"Password [{DefaultAccount.Password}]: " : "Password: ");
+        if (isDefault && password.Length == 0)
+        {
+            password = DefaultAccount.Password;
+        }
+
+        if (!DefaultAccount.Is(name, password) && !Accept(name, password))
         {
             return null;
         }
 
         _signIn.CreateFirstUser(name, password);
-        return name;
+        return _signIn.Start(name, password);
     }
 
     /// <summary>Checks the rules, then asks to type the password again.</summary>

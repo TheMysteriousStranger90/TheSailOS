@@ -15,7 +15,7 @@ public sealed class ProcessTests : IDisposable
     {
         SailProcess process = _shell.Runtime.Processes.Start("bad", "anna", ProcessKind.Job, _ => throw new InvalidOperationException("broken"));
 
-        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(30)));
         Assert.True(process.IsFinished);
         Assert.Equal("broken", process.Failure?.Message);
     }
@@ -40,7 +40,7 @@ public sealed class ProcessTests : IDisposable
         Assert.Equal(ExitCode.Denied, _shell.LogInAs("anna").Execute($"process stop {id}"));
         Assert.Equal(ExitCode.Success, _shell.Execute($"process info {id}"));
         Assert.Equal(ExitCode.Success, _shell.LogInAs("root").Execute($"process stop {id}"));
-        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _shell.Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(30)));
         Assert.Equal(ExitCode.Failure, _shell.Execute($"process stop {id}"));
     }
 

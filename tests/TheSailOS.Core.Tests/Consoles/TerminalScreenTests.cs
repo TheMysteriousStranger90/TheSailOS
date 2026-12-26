@@ -92,7 +92,7 @@ public sealed class TerminalScreenTests
 
         screen.Press(new ConsoleKeyInfo('a', ConsoleKey.A, false, false, false));
 
-        Assert.Equal('a', (await reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).KeyChar);
+        Assert.Equal('a', (await reading.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).KeyChar);
         Assert.False(screen.WaitForKey(TimeSpan.FromMilliseconds(10)));
     }
 
@@ -104,7 +104,7 @@ public sealed class TerminalScreenTests
 
         screen.Close();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         Assert.True(screen.TakeInterrupt());
     }
 

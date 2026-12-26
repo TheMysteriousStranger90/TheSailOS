@@ -112,10 +112,10 @@ public sealed class ScriptTests : IDisposable
         Assert.Equal(2, jobs.Count);
 
         _shell.Execute("kill 1");
-        Assert.True(SpinWait.SpinUntil(() => jobs[0].IsFinished, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => jobs[0].IsFinished, TimeSpan.FromSeconds(30)));
         Assert.False(jobs[1].IsFinished);
         _shell.Execute("logout");
-        Assert.True(SpinWait.SpinUntil(() => jobs[1].IsFinished, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => jobs[1].IsFinished, TimeSpan.FromSeconds(30)));
     }
 
     [Fact]

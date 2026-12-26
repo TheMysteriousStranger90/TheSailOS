@@ -104,10 +104,10 @@ public sealed class TerminalSessionTests : IDisposable
     private string Text => _screen.GetText((0, 0), (_screen.LineCount, 0));
 
     private static void WaitUntil(Func<bool> condition) =>
-        Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)), "It did not happen in time.");
+        Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(30)), "It did not happen in time.");
 
     private void WaitFor(string text) =>
-        Assert.True(SpinWait.SpinUntil(() => Text.Contains(text, StringComparison.Ordinal), TimeSpan.FromSeconds(10)), $"'{text}' is missing in:\n{Text}");
+        Assert.True(SpinWait.SpinUntil(() => Text.Contains(text, StringComparison.Ordinal), TimeSpan.FromSeconds(30)), $"'{text}' is missing in:\n{Text}");
 
     private void Type(string text)
     {

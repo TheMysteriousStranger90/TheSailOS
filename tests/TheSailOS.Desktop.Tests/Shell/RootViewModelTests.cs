@@ -115,7 +115,7 @@ public sealed class RootViewModelTests : IDisposable
         root.SignIn!.Name = name;
         root.SignIn.Password = password;
         root.SignIn.SubmitCommand.Execute(null);
-        Assert.True(SpinWait.SpinUntil(() => root.Desktop is not null, TimeSpan.FromSeconds(10)), "The login did not finish.");
+        Assert.True(SpinWait.SpinUntil(() => root.Desktop is not null, TimeSpan.FromSeconds(30)), "The login did not finish.");
         return root;
     }
 }

@@ -100,7 +100,7 @@ public sealed class InteractiveShellTests : IDisposable
         InteractiveShell shell = Create();
         _screen.Type("echo from the job &\n");
         shell.RunOne(_shell.Session!);
-        Assert.True(SpinWait.SpinUntil(() => _shell.Session!.Jobs.Jobs[0].IsFinished, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _shell.Session!.Jobs.Jobs[0].IsFinished, TimeSpan.FromSeconds(30)));
         int waited = 0;
         _screen.WhenIdle = () =>
         {

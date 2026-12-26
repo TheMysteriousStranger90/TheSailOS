@@ -62,6 +62,26 @@ public sealed class SignInServiceTests : IDisposable
     }
 
     [Fact]
+    public void CreateFirstUser_NothingTyped_MakesTheDefaultAccount()
+    {
+        using var volume = new TemporarySystem(withUsers: false);
+        var service = new SignInService(volume.System);
+
+        // The default password belongs to the default name only.
+        Assert.Equal((null, AccountProblem.PasswordTooShort), service.CreateFirstUser("captain", "", ""));
+        Assert.Equal((null, AccountProblem.PasswordTooShort), service.CreateFirstUser("captain", "thesail", "thesail"));
+        Assert.Equal((null, AccountProblem.PasswordsDiffer), service.CreateFirstUser("", NewPassword, ""));
+        (ShellSession? session, _) = service.CreateFirstUser("", "", "");
+
+        Assert.Equal("thesail", session?.UserName);
+        Assert.True(session?.HasDefaultPassword);
+        Assert.True(service.SignIn("thesail", "thesail").Session?.HasDefaultPassword);
+
+        volume.System.Users.SetPassword("thesail", NewPassword);
+        Assert.False(service.SignIn("thesail", NewPassword).Session?.HasDefaultPassword);
+    }
+
+    [Fact]
     public void StartLiveSession_OnAnInstalledSystem_IsRefused() =>
         Assert.Throws<InvalidOperationException>(Service.StartLiveSession);
 

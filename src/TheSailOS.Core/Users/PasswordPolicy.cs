@@ -11,7 +11,7 @@ public sealed class PasswordPolicy(SystemSettings settings)
     private static readonly string[] s_obvious =
     [
         "password", "passw0rd", "12345678", "123456789", "1234567890", "qwertyui", "qwerty123", "11111111",
-        "00000000", "iloveyou", "adminadmin", "admin123", "administrator", "thesailos", "sailsail", "letmein1",
+        "00000000", "iloveyou", "adminadmin", "admin123", "administrator", DefaultAccount.Password, "thesailos", "sailsail", "letmein1",
     ];
 
     /// <returns>What is wrong with the password, or <see langword="null"/>.</returns>

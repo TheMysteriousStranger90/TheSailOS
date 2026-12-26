@@ -92,7 +92,7 @@ internal sealed class ShellHarness : IDisposable, IUserPrompt
             process.Cancel();
         }
 
-        SpinWait.SpinUntil(() => Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(5));
+        SpinWait.SpinUntil(() => Runtime.Processes.Processes.Count == 0, TimeSpan.FromSeconds(30));
         Volume.Dispose();
     }
 

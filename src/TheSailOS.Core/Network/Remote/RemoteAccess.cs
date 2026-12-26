@@ -145,6 +145,13 @@ public sealed class RemoteAccess
 
         LoginResult result = _system.Authenticator.Login(name, password);
         UserAccount? account = result.Status == LoginStatus.Success ? result.Account : null;
+        if (account is not null && password == DefaultAccount.Password)
+        {
+            // Everybody knows this one. To the other side it looks like any wrong password.
+            _system.Log.Write(EventLevel.Warning, account.Name, "The default password is not accepted over the network. Change it first");
+            account = null;
+        }
+
         Remember(new RemoteAttempt(_system.Clock.GetUtcNow(), protocol, from, account?.Name));
         if (account is not null)
         {

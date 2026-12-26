@@ -50,6 +50,21 @@ public sealed class LoginFlowTests : IDisposable
         Assert.NotNull(_shell.RunLogin("anna", "a good new one"));
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("thesail", "thesail")]
+    public void Run_NewSystemWithoutAChoice_CreatesTheDefaultAccount(string name, string password)
+    {
+        using var empty = new ShellHarness(withUsers: false);
+
+        ShellSession? session = empty.RunLogin(name, password);
+
+        Assert.Equal("thesail", session?.UserName);
+        Assert.True(session?.Identity.IsAdministrator);
+        Assert.Contains("Change it with 'passwd'", empty.Output, StringComparison.Ordinal);
+        Assert.True(empty.RunLogin("thesail", "thesail")?.HasDefaultPassword);
+    }
+
     [Fact]
     public void Run_NewSystem_CreatesTheFirstAdministrator()
     {

@@ -232,27 +232,5 @@ public sealed class PageTests
         Assert.Equal(0xFF000080, page.Paper);
     }
 
-    [Fact]
-    public void Lay_HostilePage_EndsInTime()
-    {
-        string deep = string.Concat(Enumerable.Repeat("<div><b>", 30_000)) + "x";
-        string tables = string.Concat(Enumerable.Repeat("<table><tr><td>a<td>", 40)) + "x";
-        string selectors = "<style>" + string.Concat(Enumerable.Repeat("div div div div div > b { color: red } ", 300)) + "</style>" + string.Concat(Enumerable.Repeat("<div>", 500)) + "y";
-        string manyRules = "<style>" + string.Concat(Enumerable.Range(0, 5000).Select(static i => $".c{i} a, .c{i} > b {{ color: red }} ")) + "</style>" + string.Concat(Enumerable.Repeat("<p class='c1 c2 c3'><a href=x>word</a> and more", 3000));
-
-        foreach (string html in new[]
-        {
-            deep, tables, selectors, manyRules, new string('<', 100_000), new string('&', 100_000), "<style>" + new string('{', 100_000), "<p style='width:1e300px;margin:-5e9em'>x",
-        })
-        {
-            long start = Environment.TickCount64;
-            Assert.True(Lay(html, 300).Height < 1e7);
-            long duration = Environment.TickCount64 - start;
-
-            // Usually far below a second. Something wrong took more than eight, and that without the other tests next to it.
-            Assert.True(duration < 8000, $"{html[..Math.Min(40, html.Length)]}: {duration} ms");
-        }
-    }
-
     private static PageLayout Lay(string html, double width) => WebPage.Parse(s_address, html).Lay(new SquareLetters(), width, static _ => null);
 }

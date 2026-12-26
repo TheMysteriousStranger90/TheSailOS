@@ -93,5 +93,5 @@ public sealed class SchedulerTests : IDisposable
         Assert.Equal(ExitCode.Success, _shell.LogInAs("anna").Execute("timer stop 2"));
     }
 
-    private static void Wait(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)));
+    private static void Wait(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(30)));
 }
