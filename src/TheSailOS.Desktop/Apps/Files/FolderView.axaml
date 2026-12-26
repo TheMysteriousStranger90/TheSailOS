@@ -67,6 +67,7 @@
             <MenuItem Header="{Binding L.Current.Apps.Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding HasOneSelected}" />
             <MenuItem Header="{Binding L.Current.Apps.MoveToTrash}" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}" />
             <MenuItem Header="{Binding L.Current.Apps.RestoreFile}" Command="{Binding RestoreCommand}" IsVisible="{Binding IsTrash}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{Binding L.Current.Apps.EarlierVersions}" Command="{Binding ShowVersionsCommand}" IsVisible="{Binding !IsTrash}" />
             <MenuItem Header="{Binding L.Current.Apps.TerminalHere}" Command="{Binding OpenTerminalCommand}" IsVisible="{Binding !IsTrash}" />
           </ContextMenu>
         </ListBox.ContextMenu>

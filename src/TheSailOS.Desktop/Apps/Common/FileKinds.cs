@@ -9,15 +9,18 @@ public static class FileKinds
     public static FileKind Get(FileEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return entry.IsDirectory ? FileKind.Folder : Path.GetExtension(entry.Name).ToUpperInvariant() switch
-        {
-            ".PNG" => FileKind.Picture,
-            ".WAV" => FileKind.Sound,
-            ".SAIL" or ".SH" => FileKind.Script,
-            ".TXT" or ".LOG" or ".CSV" => FileKind.Text,
-            _ => Highlighter.ForFile(entry.Name) is null ? FileKind.Other : FileKind.Text,
-        };
+        return entry.IsDirectory ? FileKind.Folder : Get(entry.Name);
     }
+
+    /// <param name="name">The name of a file, not of a directory.</param>
+    public static FileKind Get(string name) => Path.GetExtension(name).ToUpperInvariant() switch
+    {
+        ".PNG" => FileKind.Picture,
+        ".WAV" => FileKind.Sound,
+        ".SAIL" or ".SH" => FileKind.Script,
+        ".TXT" or ".LOG" or ".CSV" => FileKind.Text,
+        _ => Highlighter.ForFile(name) is null ? FileKind.Other : FileKind.Text,
+    };
 
     public static string GetIcon(FileKind kind) => kind switch
     {

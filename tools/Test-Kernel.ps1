@@ -16,6 +16,8 @@
        that passwords stay hidden and that nobody gets around the permissions.
     7. In a sixth one it uses the network against small servers in this script, records the sound card
        into a file and measures it, and works on two consoles.
+    8. In a seventh one it goes back in time: undo, versions and the timeline of the desktop, and the
+       history after the power failed while files were written.
     The first part runs alone, the others at the same time, each in its own process and machine.
     Build the ISO first: cosmos build -p src/TheSailOS.Kernel -a x64
 .EXAMPLE
@@ -25,7 +27,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -45,7 +47,8 @@ $artifacts = Join-Path $root 'artifacts'
 $qemuHome = Join-Path $env:LOCALAPPDATA 'Cosmos/Tools/qemu'
 $readyPattern = '\[TheSailOS\] TheSailOS \S+ ready'
 # The messages Cosmos itself prints, compared case-sensitively.
-$faultPattern = 'KERNEL PANIC|\*\*\* UNHANDLED EXCEPTION|CPU EXCEPTION: |System halted\.'
+# The last one is about methods the collector cannot read completely; the crash comes later.
+$faultPattern = 'slot table overflow|KERNEL PANIC|\*\*\* UNHANDLED EXCEPTION|CPU EXCEPTION: |System halted\.'
 
 if (-not (Test-Path $iso)) { throw "No ISO at $iso. Run: cosmos build -p src/TheSailOS.Kernel -a x64" }
 New-Item -ItemType Directory -Force $artifacts | Out-Null
@@ -74,6 +77,9 @@ function Test-Boot {
         $check = [regex]::Match((Get-Content $log -Raw), 'heap check: (\d+) unclean objects')
         if ($check.Groups[1].Value -ne '0') { throw "The repair of the collector does not work: '$($check.Value)'. See src/TheSailOS.Kernel.Plugs" }
         'PASS  the memory of dead objects is given out clean'
+        $text = Get-Content $log -Raw
+        if ($text -notmatch 'heap check: many references kept') { throw 'The collector loses references of a large method. See src/TheSailOS.Kernel.Plugs' }
+        'PASS  the collector sees all references of a large method'
     }
     finally {
         # Ends QEMU too: it is a child of this "cosmos run".
@@ -814,6 +820,8 @@ function Test-Security {
             'ls /Home/annabella', 'read ../annabella/diary.txt', 'copy ../annabella mine', 'move ../annabella mine'
             'delete ../annabella/diary.txt', 'write ../annabella/diary.txt gone', 'write /shared/admin.txt gone'
             'setpermissions /shared/admin.txt 777', 'read /Home/ANNABE~1/diary.txt', 'ls /Home/ANNABE~1'
+            'versions ../annabella/diary.txt', 'versions -p 1 ../annabella/diary.txt', 'restore -b 1 ../annabella/diary.txt'
+            'restore -b 1 /Home/annabella', 'read /System/History/changes.log', 'restore -s -b 1'
             'cat < /System/users.db', 'echo x > ../annabella/x', 'echo x | tee -a /shared/admin.txt'
             'setupdisk sata0', 'useradmin grant boris', 'createuser mallory', 'settings login.max-failures 20')
         foreach ($attack in $attacks) { Invoke-Line $machine $attack 126 }
@@ -883,6 +891,96 @@ function Test-Security {
         }
     }
     'PASS  no password on the disk or in the serial log'
+}
+
+function Test-History {
+    $admin = 'Harbour-Lantern-7'
+    $disk = Join-Path $artifacts 'history.img'
+    Remove-Item $disk -ErrorAction SilentlyContinue
+    & (Join-Path $qemuHome 'bin/qemu-img.exe') create -q -f raw $disk 80M
+    if ($LASTEXITCODE) { throw 'qemu-img could not create the disk image' }
+
+    # In memory, where the disk is small: old versions have to make room for new ones.
+    $machine = Start-Machine 'history-1-live' $disk
+    try {
+        Invoke-Line $machine 'seq 60000 > big.txt; cp big.txt big2.txt; rm big2.txt' 0 'a large file'
+        Invoke-Line $machine 'for i in $(seq 12); do echo $i >> big.txt; cp big.txt b$i.txt; rm b$i.txt; done' 0 'more versions than the disk has room for'
+        Invoke-Line $machine 'undo; test "$(tail -n 1 b12.txt)" = 12' 0 'undo of the last delete'
+        Invoke-Line $machine 'setupdisk sata0', 'sata0' 0 'setupdisk sata0'
+        Send-Text $machine.Qmp "reboot`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'reboot did not restart the machine' }
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'history-2-disk' $disk
+    try {
+        Invoke-Line $machine 'captain', $admin, $admin started 'first administrator'
+        Invoke-Line $machine 'mkdir log; seq 5 > log/a.txt; echo six >> log/a.txt; echo other > log/a.txt' 0 'three versions'
+        Invoke-Line $machine 'test "$(versions log/a.txt | wc -l)" = 2' 0 'versions'
+        Invoke-Line $machine 'versions -d 1 log/a.txt | grep -F "+ other"' 0 'versions -d'
+        Invoke-Line $machine 'undo; grep six log/a.txt' 0 'undo'
+        Invoke-Line $machine 'redo; grep other log/a.txt' 0 'redo'
+        Invoke-Line $machine 'restore -n 4 log/a.txt; grep 5 log/a.txt && test -z "$(grep six log/a.txt)"' 0 'restore of a version'
+        Invoke-Line $machine 'snapshot harbour; rm -f log; undo -l | grep "deleted /Home/captain/log"' 0 'a deleted directory in the list'
+        Invoke-Line $machine 'undo; grep 5 log/a.txt' 0 'undo of a deleted directory'
+        Invoke-Line $machine 'settings log.files 9; undo; test "$(settings log.files)" = 4' 0 'undo of a setting'
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'history-shell.png')
+
+        # The power fails in the middle of the work.
+        Send-Text $machine.Qmp 'while true; do n=$((n+1)); echo $n > w.txt; cp w.txt w$((n%9)).txt; rm w$((n%7)).txt; done'
+        Send-Key $machine.Qmp 'ret'
+        Start-Sleep -Milliseconds 4300
+        $machine.Process.Kill()
+        $machine.Process.WaitForExit()
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'history-3-after' $disk
+    try {
+        if ((Get-Content $machine.Log -Raw) -notmatch "$readyPattern, installed") { throw 'The volume did not survive the power failure' }
+        Invoke-Line $machine 'captain', $admin started 'login after the power failure'
+        Invoke-Line $machine 'grep 5 log/a.txt && test "$(versions log/a.txt | wc -l)" -gt 2' 0 'files and versions after the power failure'
+        Invoke-Line $machine 'test -n "$(read w.txt)" && test "$(undo -l -n 500 | wc -l)" -gt 20' 0 'the history after the power failure'
+        Invoke-Line $machine 'echo now > w.txt; undo; test "$(read w.txt)" != now' 0 'undo after the power failure'
+        Invoke-Line $machine 'for word in $(snapshot -l | grep harbour); do restore -b $word log && break; done; echo end >> log/a.txt' 0 'restore to a snapshot'
+
+        # The same history on the desktop: the timeline, a step back with the key, and the comparison.
+        Show-Console $machine 1
+        Wait-Line $machine 'desktop login'
+        Start-Sleep -Milliseconds 500
+        Send-Text $machine.Qmp "captain`t$admin`n"
+        Wait-Line $machine 'desktop session started'
+        Start-Sleep -Seconds 1
+        $machine.X = 640; $machine.Y = 400
+        Open-FromMenu $machine 'time machine'
+        Wait-Line $machine 'timemachine mode=Files moments=\d\d' 'the timeline'
+        Start-Sleep -Milliseconds 900
+        Send-Key $machine.Qmp 'left'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'history-timeline.png')
+        Send-Key $machine.Qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        Send-Click $machine 492 738
+        Wait-Line $machine 'active=files' 'the files from the dock'
+        Start-Sleep -Milliseconds 1200
+        1..3 | ForEach-Object { Send-Key $machine.Qmp 'down' } # Documents, Downloads, log
+        Send-Key $machine.Qmp 'delete'
+        Start-Sleep -Milliseconds 1500
+        Send-Key $machine.Qmp 'ctrl', 'z'
+        Wait-Line $machine 'files went back in time' 'undo in the files'
+        Start-Sleep -Milliseconds 900
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'history-files.png')
+        Show-Console $machine 2
+        Invoke-Line $machine 'grep end log/a.txt' 0 'Ctrl+Z brings back what was put into the trash'
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|desktop \w+ failed: \w+|timemachine failed') { throw "The desktop reported '$($Matches[0])'" }
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    catch {
+        if (-not $machine.Process.HasExited) { Save-Screenshot $machine.Qmp (Join-Path $artifacts 'history-failed.png') }
+        throw
+    }
+    finally { Stop-Machine $machine }
 }
 
 function Get-FreePort {
@@ -1053,11 +1151,19 @@ function Test-Soak {
                 Send-Key $qmp 'alt', 'q'
             }
 
+            if ($round % 4 -eq 0) {
+                # The history grows all the time; the timeline looks at all of it.
+                Open-FromMenu $machine 'time machine'; $menus++
+                Start-Sleep -Milliseconds 800
+                1..4 | ForEach-Object { Send-Key $qmp 'left' }
+                Send-Key $qmp 'alt', 'q'
+            }
+
             if ($round % 2 -eq 0) {
                 # A terminal starts a process and writes much, the files read the disk.
                 Send-Click $machine 566 738
                 Start-Sleep -Milliseconds 800
-                Send-Text $qmp "seq 300`n"
+                Send-Text $qmp "seq 300; seq $round > soak.txt; cp soak.txt copy.txt; rm copy.txt; undo`n"
                 Start-Sleep -Milliseconds 500
                 Send-Text $qmp "exit`n"
                 Start-Sleep -Milliseconds 500
@@ -1116,10 +1222,12 @@ else {
     # Alone, because "cosmos run" lets QEMU reserve 1 GB more than the other machines need.
     '--- Boot'
     Test-Boot
-    # Five machines at a time; the sixth part begins when the first one is done. The shell is the shortest.
+    # Five machines at a time; the others begin when one is done. The shell is the shortest.
     $jobs = @(foreach ($name in 'Shell', 'Desktop', 'Settings', 'Security', 'Services') { Start-Part $name })
     $jobs[0].Process.WaitForExit()
     $jobs += Start-Part 'Apps'
+    $jobs[1].Process.WaitForExit()
+    $jobs += Start-Part 'History'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

@@ -118,10 +118,20 @@ public class DiskStore(string rootDirectory)
         }
     }
 
+    /// <summary>Writes a file without the journal. Only for files that nothing refers to before they are complete.</summary>
+    public void WriteDirectly(SailPath path, ReadOnlySpan<byte> contents)
+    {
+        lock (SyncRoot)
+        {
+            WriteInPlace(Map(path), contents);
+        }
+    }
+
     public void Append(SailPath path, ReadOnlySpan<byte> contents)
     {
         lock (SyncRoot)
         {
+            BeforeChange(Map(path), contents, isAppend: true);
             using var stream = new FileStream(Map(path), FileMode.Append, FileAccess.Write);
             stream.Write(contents);
             stream.Flush(flushToDisk: true);
@@ -150,6 +160,7 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
+            BeforeChange(Map(source), []);
             if (DirectoryExists(source))
             {
                 Directory.Move(Map(source), Map(destination));
@@ -165,6 +176,7 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
+            BeforeChange(Map(path), []);
             File.Delete(Map(path));
         }
     }
@@ -174,12 +186,19 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
+            BeforeChange(Map(path), []);
             Directory.Delete(Map(path), recursive: true);
         }
     }
 
-    private static void WriteInPlace(string file, ReadOnlySpan<byte> contents)
+    /// <summary>Called right before the disk changes, so that tests can let it be full or cut the power.</summary>
+    internal virtual void BeforeChange(string file, ReadOnlySpan<byte> contents, bool isAppend = false)
     {
+    }
+
+    private void WriteInPlace(string file, ReadOnlySpan<byte> contents)
+    {
+        BeforeChange(file, contents);
         using var stream = new FileStream(file, FileMode.Create, FileAccess.Write);
         stream.Write(contents);
         stream.Flush(flushToDisk: true);

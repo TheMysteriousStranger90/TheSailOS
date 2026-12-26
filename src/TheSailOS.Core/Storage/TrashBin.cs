@@ -7,12 +7,17 @@ namespace TheSailOS.Core.Storage;
 
 /// <summary>
 /// Deleted files of a user, kept in <c>~/.trash</c> until it is emptied. The files have numbers for names there; the
-/// file <c>index</c> says where they were. All of it happens with the rights of the user.
+/// file <c>index</c> says where they were. Its lines stay when a file leaves the trash, because the time machine may put
+/// the file back. All of it happens with the rights of the user.
 /// </summary>
 public sealed class TrashBin(FileService files, TimeProvider clock)
 {
-    private const string Directory = "~/.trash";
-    private const string Index = "index";
+    internal const string DirectoryName = ".trash";
+    internal const string Index = "index";
+    private const string Directory = "~/" + DirectoryName;
+
+    /// <summary>So many lines without a file are kept.</summary>
+    private const int MaximumStaleLines = 500;
     private const string TimeFormat = "yyyy-MM-dd HH:mm";
 
     private readonly Lock _lock = new();
@@ -69,18 +74,26 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
                 throw new ArgumentException($"{entry.Path} contains the trash itself.");
             }
 
-            if (!Exists(session, directory))
+            files.InOneStep(session.Identity, () =>
             {
-                files.CreateDirectory(session.Identity, directory);
-            }
+                if (!Exists(session, directory))
+                {
+                    files.CreateDirectory(session.Identity, directory);
+                }
 
-            IReadOnlyList<TrashItem> items = List(session);
-            int id = files.List(session.Identity, directory).Select(existing => int.TryParse(existing.Name, out int number) ? number : 0).DefaultIfEmpty().Max() + 1;
+                Dictionary<string, FileEntry> entries = files.List(session.Identity, directory).ToDictionary(existing => existing.Name);
+                string[] lines = ReadIndex(session, entries);
 
-            // The line first: if the power fails in between, it stands for nothing and is left out.
-            var added = new TrashItem(id, entry.Path, clock.GetLocalNow().DateTime, entry);
-            Save(session, [.. items, added]);
-            files.Move(session.Identity, entry.Path, directory.Combine(Name(id)));
+                // A number is never used again, otherwise a line would stand for two files.
+                int id = entries.Keys.Concat(lines.Select(NumberOf)).Select(name => int.TryParse(name, out int number) ? number : 0).DefaultIfEmpty().Max() + 1;
+
+                // The line first: if the power fails in between, it stands for nothing and is left out.
+                string added = $"{Name(id)}\t{clock.GetLocalNow().ToString(TimeFormat, CultureInfo.InvariantCulture)}\t{entry.Path}";
+                IEnumerable<string> kept = lines.Where((line, position) => position >= lines.Length - MaximumStaleLines || entries.ContainsKey(NumberOf(line)));
+                files.WriteAllBytes(
+                    session.Identity, directory.Combine(Index), Encoding.UTF8.GetBytes(string.Concat(kept.Append(added).Select(line => line + "\n"))));
+                files.Move(session.Identity, entry.Path, directory.Combine(Name(id)));
+            });
         }
     }
 
@@ -95,12 +108,11 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
         {
             SailPath target = files.FindFreeName(session.Identity, item.Origin);
             files.Move(session.Identity, item.Entry.Path, target);
-            Save(session, List(session));
             return target;
         }
     }
 
-    /// <summary>Deletes something for good.</summary>
+    /// <summary>Takes something out of the trash. Only the time machine still has it.</summary>
     public void Delete(ShellSession session, TrashItem item)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -108,7 +120,6 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
         lock (_lock)
         {
             files.Delete(session.Identity, item.Entry.Path);
-            Save(session, List(session));
         }
     }
 
@@ -120,12 +131,20 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
             SailPath directory = session.Resolve(Directory);
             if (Exists(session, directory))
             {
-                files.Delete(session.Identity, directory);
+                files.InOneStep(session.Identity, () =>
+                {
+                    foreach (FileEntry entry in files.List(session.Identity, directory).Where(entry => entry.Name != Index))
+                    {
+                        files.Delete(session.Identity, entry.Path);
+                    }
+                });
             }
         }
     }
 
     private static string Name(int id) => id.ToString(CultureInfo.InvariantCulture);
+
+    private static string NumberOf(string line) => line.Split('\t')[0];
 
     private static SailPath? TryParsePath(string text)
     {
@@ -155,10 +174,4 @@ public sealed class TrashBin(FileService files, TimeProvider clock)
         entries.TryGetValue(Index, out FileEntry? index)
             ? Encoding.UTF8.GetString(files.ReadAllBytes(session.Identity, index.Path)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             : [];
-
-    private void Save(ShellSession session, IEnumerable<TrashItem> items) => files.WriteAllBytes(
-        session.Identity,
-        session.Resolve(Directory).Combine(Index),
-        Encoding.UTF8.GetBytes(string.Concat(items.OrderBy(item => item.Id).Select(item =>
-            $"{Name(item.Id)}\t{item.Deleted.ToString(TimeFormat, CultureInfo.InvariantCulture)}\t{item.Origin}\n"))));
 }

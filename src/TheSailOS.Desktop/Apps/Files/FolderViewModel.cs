@@ -1,8 +1,10 @@
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TheSailOS.Core.History;
 using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Apps.Common;
+using TheSailOS.Desktop.Apps.TimeTravel;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Shell;
 
@@ -330,7 +332,7 @@ public sealed partial class FolderViewModel : ObservableObject
 
         if (IsTrash)
         {
-            if (await _desktop.Root.AskAsync(TextSet.Format(Texts.DeleteForGood, items.Length), Texts.CannotBeUndone, L.Current.Settings.Delete))
+            if (await _desktop.Root.AskAsync(TextSet.Format(Texts.DeleteForGood, items.Length), Texts.KeptInTimeMachine, L.Current.Settings.Delete))
             {
                 await ChangeAsync(() => Array.ForEach(items, item => Trash.Delete(_desktop.Session, item.Trash!)));
             }
@@ -357,7 +359,7 @@ public sealed partial class FolderViewModel : ObservableObject
     [RelayCommand]
     public async Task EmptyTrashAsync()
     {
-        if (await _desktop.Root.AskAsync(Texts.EmptyTrashQuestion, Texts.CannotBeUndone, Texts.EmptyTrash))
+        if (await _desktop.Root.AskAsync(Texts.EmptyTrashQuestion, Texts.KeptInTimeMachine, Texts.EmptyTrash))
         {
             await ChangeAsync(() => Trash.Empty(_desktop.Session));
         }
@@ -371,6 +373,27 @@ public sealed partial class FolderViewModel : ObservableObject
             _desktop.OpenWith("editor", Selection[0].Entry.Path);
         }
     }
+
+    /// <summary>What the chosen file or directory was before, or the directory that is shown.</summary>
+    [RelayCommand]
+    public void ShowVersions()
+    {
+        if (HasOneSelected)
+        {
+            _desktop.OpenWith("timemachine", Selection[0].Entry.Path);
+        }
+        else if (Location is { } location)
+        {
+            _desktop.OpenWith("timemachine", location);
+        }
+    }
+
+    /// <summary>Takes back the last thing that was done with files, here or anywhere else.</summary>
+    [RelayCommand]
+    public Task UndoAsync() => TravelAsync(UndoFiles, Texts.TakenBack);
+
+    [RelayCommand]
+    public Task RedoAsync() => TravelAsync(machine => machine.Redo(_desktop.Session.Identity), Texts.DoneAgain);
 
     [RelayCommand]
     public void OpenTerminal()
@@ -469,6 +492,36 @@ public sealed partial class FolderViewModel : ObservableObject
 
         await ReloadAsync();
         Message = problem ?? Message;
+    }
+
+    /// <summary>
+    /// Nobody in this window thinks of a text that was saved or of a setting. And a new file into which somebody has
+    /// written since must not disappear.
+    /// </summary>
+    private HistoryStep? UndoFiles(TimeMachine machine)
+    {
+        HashSet<string> written =
+        [
+            .. machine.GetSteps(_desktop.Session.Identity).SelectMany(step => step.Changes)
+                .Where(change => change.Kind is ChangeKind.Write or ChangeKind.Append).Select(change => change.Subject),
+        ];
+        return machine.Undo(_desktop.Session.Identity, step => StepSummary.Create(step) switch
+        {
+            { Action: StepAction.Write or StepAction.Setting or StepAction.Preferences } => false,
+            { Action: StepAction.Create, Subject: var subject } => !written.Contains(subject),
+            _ => true,
+        });
+    }
+
+    private async Task TravelAsync(Func<TimeMachine, HistoryStep?> travel, string done)
+    {
+        HistoryStep? step = null;
+        await ChangeAsync(() => step = travel(_desktop.Context.Runtime.System.TimeMachine));
+        if (Message is null)
+        {
+            _desktop.Context.Host.Log("files went back in time");
+            _desktop.Notifications.Add(step is null ? Texts.NothingToUndo : TextSet.Format(done, StepDescription.Create(step, Texts, static path => path)));
+        }
     }
 
     private static bool IsExpected(Exception exception) =>

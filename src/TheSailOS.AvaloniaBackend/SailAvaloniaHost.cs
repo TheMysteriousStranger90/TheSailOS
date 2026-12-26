@@ -151,6 +151,13 @@ public sealed class SailAvaloniaHost
         var root = new EmbeddableControlRoot(topLevel);
         var host = new SailAvaloniaHost(loop, surface, sink, root, topLevel, new InputRouter(topLevel, keyboard, new MouseDevice()));
 
+        host.Input.Settle = () =>
+        {
+            root.UpdateLayout();
+            Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
+        };
+        host.Input.Draw = loop.DrawFrame;
+        loop.FrameDrawn = host.Input.NoteFrame;
         root.Content = createView();
         root.Prepare();
         root.StartRendering();

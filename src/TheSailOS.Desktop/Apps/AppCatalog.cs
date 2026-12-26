@@ -6,6 +6,7 @@ using TheSailOS.Desktop.Apps.Images;
 using TheSailOS.Desktop.Apps.Events;
 using TheSailOS.Desktop.Apps.Monitor;
 using TheSailOS.Desktop.Apps.Terminal;
+using TheSailOS.Desktop.Apps.TimeTravel;
 using TheSailOS.Desktop.Settings;
 
 namespace TheSailOS.Desktop.Apps;
@@ -29,6 +30,8 @@ public static class AppCatalog
             static desktop => new CalculatorViewModel(desktop.Context), 580, 440),
         new(SettingsId, "Settings", static texts => texts.Settings.Title, static texts => texts.Settings.Hint,
             static desktop => new SettingsViewModel(desktop), 960, 600),
+        new("timemachine", "History", static texts => texts.Apps.TimeMachine, static texts => texts.Apps.TimeMachineHint,
+            static desktop => new TimeMachineViewModel(desktop), 960, 620, IsPinned: false),
         new("images", "Picture", static texts => texts.Apps.Images, static texts => texts.Apps.ImagesHint,
             static desktop => new ImagesViewModel(desktop), 820, 580, IsPinned: false),
         new("disks", "Disk", static texts => texts.Apps.DisksApp, static texts => texts.Apps.DisksHint,

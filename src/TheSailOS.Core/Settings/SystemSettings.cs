@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using TheSailOS.Core.Input;
+using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Settings;
@@ -19,6 +20,9 @@ public sealed class SystemSettings
     private readonly DiskStore _store;
     private readonly RecordFile _file;
     private volatile ImmutableDictionary<string, int> _values = ImmutableDictionary.Create<string, int>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Raised with the user, the name and the old value right before a setting changes.</summary>
+    internal event Action<string, string, int>? Changing;
 
     /// <summary>Raised with the name of a setting after it was saved, on the thread that has changed it.</summary>
     public event Action<string>? Changed;
@@ -54,6 +58,11 @@ public sealed class SystemSettings
         new("desktop.start", 1, 0, 1, "1 starts the desktop on the first console, 0 the shell; takes effect at the next start"),
         new("desktop.language", 0, 0, 2, "Language of the login screen and of new users: 0 English, 1 Russian, 2 Italian"),
         new("desktop.lock-minutes", 10, 0, 240, "Minutes without input after which the desktop locks itself, 0 for never"),
+        new("history.enabled", 1, 0, 1, "1 keeps earlier versions of files and settings"),
+        new("history.max-mebibytes", 64, 1, 4096, "Room for earlier versions; the oldest go first"),
+        new("history.max-days", 30, 1, 3650, "Days to keep earlier versions; the last 50 changes always stay"),
+        new("history.max-file-mebibytes", 8, 1, 64, "Larger files have no earlier versions"),
+        new("history.snapshot-hours", 24, 0, 720, "Hours between snapshots by themselves, 0 for never"),
         new("time.zone-minutes", 0, -12 * 60, 14 * 60, "Difference of the time zone to UTC in minutes, without summer time"),
         new("time.summer", 0, 0, 1, "1 adds the hour of summer time"),
         new("time.correction-seconds", 0, -MaximumClockCorrection, MaximumClockCorrection, "What the hardware clock is wrong by"),
@@ -85,7 +94,10 @@ public sealed class SystemSettings
         }
     }
 
-    public void Set(string name, int value)
+    /// <param name="name">The setting.</param>
+    /// <param name="value">Its new value.</param>
+    /// <param name="user">Who has decided it, for the history.</param>
+    public void Set(string name, int value, string user = Identity.SystemName)
     {
         SettingDefinition definition = Find(name) ?? throw new ArgumentException($"There is no setting '{name}'.");
         if (value < definition.Minimum || value > definition.Maximum)
@@ -95,6 +107,11 @@ public sealed class SystemSettings
 
         lock (_store.SyncRoot)
         {
+            if (this[definition.Name] != value)
+            {
+                Changing?.Invoke(user, definition.Name, this[definition.Name]);
+            }
+
             ImmutableDictionary<string, int> changed = _values.SetItem(definition.Name, value);
             _file.Save(changed
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)

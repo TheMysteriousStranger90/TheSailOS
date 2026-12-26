@@ -94,6 +94,8 @@ public sealed partial class SettingsTextSet
 
     public required string Startup { get; init; }
 
+    public required string TimeMachine { get; init; }
+
     public required string Tasks { get; init; }
 
     public required string About { get; init; }
@@ -259,6 +261,36 @@ public sealed partial class SettingsTextSet
     public required SettingText DesktopLock { get; init; }
 
     public required SettingText LogSize { get; init; }
+
+    public required SettingText KeepHistory { get; init; }
+
+    public required SettingText HistoryRoom { get; init; }
+
+    public required SettingText HistoryDays { get; init; }
+
+    public required SettingText HistoryFileSize { get; init; }
+
+    public required SettingText SnapshotInterval { get; init; }
+
+    public required string Hours { get; init; }
+
+    public required SettingText HistoryNow { get; init; }
+
+    public required string HistoryNowText { get; init; }
+
+    public required SettingText HistoryExclude { get; init; }
+
+    public required string Patterns { get; init; }
+
+    public required SettingText OpenTimeMachine { get; init; }
+
+    public required string OpenButton { get; init; }
+
+    public required SettingText ForgetHistory { get; init; }
+
+    public required string ForgetQuestion { get; init; }
+
+    public required string ForgetWarning { get; init; }
 
     public required SettingText LogFiles { get; init; }
 

@@ -8,6 +8,7 @@ using TheSailOS.Core.Shell.Commands.Scripting;
 using TheSailOS.Core.Shell.Commands.Sound;
 using TheSailOS.Core.Shell.Commands.System;
 using TheSailOS.Core.Shell.Commands.Text;
+using TheSailOS.Core.Shell.Commands.TimeTravel;
 using TheSailOS.Core.Shell.Commands.Users;
 
 namespace TheSailOS.Core.Shell;
@@ -53,6 +54,12 @@ public static class CoreCommands
         registry.Register(new CompareCommand(system.Files));
         registry.Register(new ChangeModeCommand(system));
         registry.Register(new ChangeOwnerCommand(system));
+
+        registry.Register(new UndoCommand(system));
+        registry.Register(new RedoCommand(system.TimeMachine));
+        registry.Register(new VersionsCommand(system));
+        registry.Register(new RestoreCommand(system));
+        registry.Register(new SnapshotCommand(system));
 
         registry.Register(new SearchCommand(system.Files));
         registry.Register(new SortCommand(system.Files));

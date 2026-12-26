@@ -109,7 +109,7 @@ public sealed partial class EditorViewModel : ObservableObject, IFileApp, ITitle
         byte[] contents = Encoding.UTF8.GetBytes(document.Text);
         bool isOther = path != _path;
         bool isTaken = isOther && await RunAsync(() => Files.FindFreeName(_desktop.Session.Identity, path) != path) == true;
-        if (isTaken && !await _desktop.Root.AskAsync(TextSet.Format(Texts.ReplaceFile, path.Name), Texts.CannotBeUndone, Texts.Replace))
+        if (isTaken && !await _desktop.Root.AskAsync(TextSet.Format(Texts.ReplaceFile, path.Name), Texts.KeptInTimeMachine, Texts.Replace))
         {
             return;
         }

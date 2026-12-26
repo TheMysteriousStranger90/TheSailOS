@@ -33,7 +33,7 @@ public sealed class SettingsCommand(SailSystem system) : IShellCommand
                 return ExitCode.Success;
 
             case [var name, var text] when int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value):
-                system.Settings.Set(name, value);
+                system.Settings.Set(name, value, context.Session.UserName);
                 system.Log.Write(EventLevel.Info, context.Session.UserName, $"Setting {name} = {value}");
                 return ExitCode.Success;
 

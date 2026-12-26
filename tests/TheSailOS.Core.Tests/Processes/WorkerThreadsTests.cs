@@ -6,6 +6,9 @@ namespace TheSailOS.Core.Tests.Processes;
 
 public sealed class WorkerThreadsTests
 {
+    /// <summary>A busy computer may need seconds to start a few threads.</summary>
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
+
     private readonly FakeProbe _probe = new();
 
     [Fact]
@@ -30,7 +33,7 @@ public sealed class WorkerThreadsTests
         var table = new ProcessTable(_probe, TimeProvider.System);
         using var barrier = new Barrier(20);
 
-        SailProcess[] processes = [.. Enumerable.Range(0, 20).Select(_ => table.Start("job", "anna", ProcessKind.Job, _ => barrier.SignalAndWait(TimeSpan.FromSeconds(10))))];
+        SailProcess[] processes = [.. Enumerable.Range(0, 20).Select(_ => table.Start("job", "anna", ProcessKind.Job, _ => barrier.SignalAndWait(s_timeout)))];
 
         WaitUntil(() => processes.All(process => process.IsFinished));
         Assert.All(processes, process => Assert.Null(process.Failure));
@@ -51,5 +54,5 @@ public sealed class WorkerThreadsTests
     }
 
     private static void WaitUntil(Func<bool> condition) =>
-        Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10)), "It did not happen in time.");
+        Assert.True(SpinWait.SpinUntil(condition, s_timeout), "It did not happen in time.");
 }

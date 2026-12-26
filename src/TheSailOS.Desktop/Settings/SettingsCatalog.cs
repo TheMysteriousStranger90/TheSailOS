@@ -18,6 +18,7 @@ public static class SettingsCatalog
         new("notifications", "Bell", static texts => texts.Notifications, IsPersonal: true, static owner => new NotificationsSection(owner)),
         new("accessibility", "Person", static texts => texts.Accessibility, IsPersonal: true, static owner => new AccessibilitySection(owner)),
         new("profiles", "Folder", static texts => texts.Profiles, IsPersonal: true, static owner => new ProfilesSection(owner)),
+        new("timemachine", "History", static texts => texts.TimeMachine, IsPersonal: false, static owner => new TimeMachineSection(owner)),
         new("clock", "Clock", static texts => texts.Clock, IsPersonal: false, static owner => new ClockSection(owner)),
         new("network", "Network", static texts => texts.Network, IsPersonal: false, static owner => new NetworkSection(owner)),
         new("users", "User", static texts => texts.Users, IsPersonal: false, static owner => new UsersSection(owner)),

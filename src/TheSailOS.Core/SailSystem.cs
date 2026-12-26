@@ -1,3 +1,5 @@
+using System.Globalization;
+using TheSailOS.Core.History;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Settings;
@@ -30,9 +32,18 @@ public sealed class SailSystem
         Clock = new SystemClock(clock, Settings);
         Log = new EventLog(store, Settings, Clock);
         Permissions = new PermissionCatalog(store);
-        Files = new FileService(store, Permissions);
+        History = new FileHistory(store, Settings, Clock);
+        Settings.Changing += (user, name, oldValue) =>
+        {
+            if (!TimeMachine.SettingsWithoutHistory.Contains(name))
+            {
+                History.NoteSetting(user, name, oldValue.ToString(CultureInfo.InvariantCulture));
+            }
+        };
+        Files = new FileService(store, Permissions, History);
+        TimeMachine = new TimeMachine(store, Permissions, Files, History, Settings);
         PasswordPolicy = new PasswordPolicy(Settings);
-        Users = new UserDirectory(store, Permissions, hasher, PasswordPolicy, Clock);
+        Users = new UserDirectory(store, Permissions, hasher, PasswordPolicy, Clock, History);
         Authenticator = new Authenticator(Users, hasher, Settings, Log, Clock);
 
         int imported = LegacyImport.Run(store, Users, Permissions);
@@ -56,6 +67,10 @@ public sealed class SailSystem
     public PermissionCatalog Permissions { get; }
 
     public FileService Files { get; }
+
+    public FileHistory History { get; }
+
+    public TimeMachine TimeMachine { get; }
 
     public PasswordPolicy PasswordPolicy { get; }
 

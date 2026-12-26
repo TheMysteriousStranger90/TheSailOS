@@ -1,4 +1,5 @@
 using System.Globalization;
+using TheSailOS.Core.History;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
 
@@ -19,17 +20,19 @@ public sealed class UserDirectory
     private readonly PasswordHasher _hasher;
     private readonly PasswordPolicy _policy;
     private readonly TimeProvider _clock;
+    private readonly FileHistory? _history;
     private readonly RecordFile _file;
     private readonly SortedDictionary<string, UserAccount> _accounts = new(StringComparer.OrdinalIgnoreCase);
 
     /// <exception cref="InvalidDataException">The database is damaged. It is never treated as empty: that would let anyone create the first administrator.</exception>
-    public UserDirectory(DiskStore store, PermissionCatalog catalog, PasswordHasher hasher, PasswordPolicy policy, TimeProvider clock)
+    public UserDirectory(DiskStore store, PermissionCatalog catalog, PasswordHasher hasher, PasswordPolicy policy, TimeProvider clock, FileHistory? history = null)
     {
         _store = store;
         _catalog = catalog;
         _hasher = hasher;
         _policy = policy;
         _clock = clock;
+        _history = history;
         _file = new RecordFile(store, DatabasePath, "users 1");
 
         foreach (string[] fields in _file.Load() ?? [])
@@ -120,6 +123,7 @@ public sealed class UserDirectory
 
             _catalog.Remove(account.HomeDirectory);
             _catalog.ReplaceOwner(account.Name, heir);
+            _history?.DeleteUser(account.Name, heir, account.HomeDirectory);
         }
     }
 
@@ -144,6 +148,7 @@ public sealed class UserDirectory
             _accounts.Remove(account.Name);
             _accounts.Add(newName, account with { Name = newName });
             Save();
+            _history?.RenameUser(account.Name, newName, account.HomeDirectory, HomeOf(newName));
         }
     }
 

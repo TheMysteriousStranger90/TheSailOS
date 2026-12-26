@@ -15,8 +15,22 @@ public sealed class InputBufferTests
         buffer.SetPointer(10, 10, PointerButtons.None, KeyModifiers.None);
         buffer.PressKey(Key.A, KeyModifiers.Shift, "A");
 
-        Assert.Equal(["10,10 None", "10,10 Left", "10,10 None", "A 'A'"], Take(buffer));
+        Assert.Equal(["10,10 None", "10,10 Left", "10,10 None", "Shift", "A 'A'"], Take(buffer));
         Assert.Empty(Take(buffer));
+    }
+
+    /// <summary>Alt+Tab ends when Alt is released, however short it was. Nobody has looked at the keyboard meanwhile.</summary>
+    [Fact]
+    public void PressKey_AltWasDownBetweenTwoLooks_ReportsItsRelease()
+    {
+        var buffer = new InputBuffer();
+        buffer.SetModifiers(KeyModifiers.None);
+        buffer.PressKey(Key.Tab, KeyModifiers.Alt, null);
+        buffer.PressKey(Key.LWin, KeyModifiers.None, null);
+        buffer.PressKey(Key.W, KeyModifiers.Alt, null);
+        buffer.SetModifiers(KeyModifiers.None);
+
+        Assert.Equal(["Alt", "Tab ''", "None", "LWin ''", "Alt", "W ''", "None"], Take(buffer));
     }
 
     [Fact]
@@ -80,6 +94,7 @@ public sealed class InputBufferTests
     {
         InputEventKind.Pointer => $"{item.X},{item.Y} {item.Buttons}",
         InputEventKind.Scroll => $"wheel {item.Lines}",
+        InputEventKind.Modifiers => $"{item.Modifiers}",
         _ => $"{item.Key} '{item.Text}'",
     })];
 }

@@ -49,6 +49,18 @@ public static class PreferencesText
         return ReadLines(text).Aggregate(defaults, static (preferences, line) => Apply(preferences, line.Name, line.Value));
     }
 
+    /// <summary>The values by their names, without a look at what they mean.</summary>
+    public static Dictionary<string, string> ReadValues(string text)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string name, string value) in ReadLines(text))
+        {
+            values[name] = value;
+        }
+
+        return values;
+    }
+
     internal static IEnumerable<(string Name, string Value)> ReadLines(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

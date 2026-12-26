@@ -58,6 +58,7 @@ public sealed class SystemRuntime
         Services.Register(Network);
         Services.Register(Keyboard);
         Services.Register(Memory);
+        Services.Register(new HistoryService(system, disks));
         CoreCommands.Register(this);
     }
 

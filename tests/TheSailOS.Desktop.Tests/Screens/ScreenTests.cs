@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -21,6 +22,8 @@ using TheSailOS.Desktop.Apps.Images;
 using TheSailOS.Desktop.Apps.Events;
 using TheSailOS.Desktop.Apps.Monitor;
 using TheSailOS.Desktop.Apps.Terminal;
+using TheSailOS.Desktop.Apps.TimeTravel;
+using TheSailOS.Desktop.Controls;
 using TheSailOS.Desktop.Settings;
 using TheSailOS.Desktop.Shell;
 
@@ -64,6 +67,7 @@ public sealed class ScreenTests : IDisposable
         UseFilesAndEditor();
         UseTerminal();
         UseSmallApplications();
+        UseTimeMachine();
         UseGallery();
         AskAnAdministrator();
         LockAndLeave();
@@ -426,6 +430,20 @@ public sealed class ScreenTests : IDisposable
         Press(Key.S, KeyModifiers.Control);
         WaitUntil(() => _test.Volume.ReadFile("/Home/anna/tide.sail").EndsWith("echo done\nж", StringComparison.Ordinal));
 
+        // After a slow frame many keys come at once. What follows the key of the menu belongs into its search.
+        int length = Content<EditorViewModel>().Document.Text.Length;
+        Host.Input.PressKey(Key.LWin);
+        foreach (char character in "calcul")
+        {
+            Host.Input.PressKey(Key.None, text: character.ToString());
+        }
+
+        Host.Input.PressKey(Key.Enter);
+        Run();
+        Assert.Equal("calculator", Desktop.Manager.Active?.AppId);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Equal(length, Content<EditorViewModel>().Document.Text.Length);
+
         // Closing asks only when there is something to lose.
         Type("x");
         Press(Key.Q, KeyModifiers.Alt);
@@ -563,6 +581,109 @@ public sealed class ScreenTests : IDisposable
         AssertScreenIsUpToDate();
         Press(Key.Q, KeyModifiers.Alt);
         Assert.Empty(Desktop.Windows);
+    }
+
+    private void UseTimeMachine()
+    {
+        // Hours go by here, and the desktop must not lock itself meanwhile.
+        int lockMinutes = _test.Volume.System.Settings["desktop.lock-minutes"];
+        _test.Volume.System.Settings.Set("desktop.lock-minutes", 0);
+
+        // A day of work with a text, a directory and the settings of the desktop.
+        var anna = Desktop.Session.Identity;
+        FileService files = _test.Volume.System.Files;
+        SailPath log = SailPath.Parse("/Home/anna/Documents/ship log.txt");
+        string[] lines = [.. Enumerable.Range(1, 30).Select(number => $"Day {number}: wind from the west, {number % 7} knots")];
+        files.WriteAllBytes(anna, log, Encoding.UTF8.GetBytes(string.Join('\n', lines)));
+        _test.Volume.Clock.Advance(TimeSpan.FromHours(9));
+        lines[11] = "Day 12: storm, all sails down";
+        files.WriteAllBytes(anna, log, Encoding.UTF8.GetBytes(string.Join('\n', lines.Append("Day 31: land in sight"))));
+        _test.Volume.System.TimeMachine.Snapshot(anna, "before the harbour");
+        _test.Volume.Clock.Advance(TimeSpan.FromHours(20));
+        files.WriteAllBytes(anna, log, "Nothing happened."u8);
+        files.Delete(anna, SailPath.Parse("/Home/anna/notes.txt"));
+
+        // The needle is at the end; Left goes back, the mouse goes anywhere.
+        OpenFromMenu("time machine");
+        ManagedWindow window = Desktop.Manager.Active!;
+        WaitUntil(() => Time.Entries.Count > 0);
+        int now = Time.SelectedIndex;
+        Assert.Equal("Now", Time.MomentText);
+        Assert.DoesNotContain(Time.Entries, entry => entry.Name == "notes.txt");
+        Press(Key.Left);
+        WaitUntil(() => Time.Entries.Any(entry => entry.Name == "notes.txt"));
+        Assert.Equal(now - 1, Time.SelectedIndex);
+        Click("past-notes.txt", window);
+        WaitUntil(() => Time.Differences.Count == 2);
+        Click("RestorePastButton", window);
+        WaitUntil(() => Time.IsIdle && File.Exists(_test.Volume.Directory + "/Home/anna/notes.txt"));
+        Assert.Equal("one\ntwo\n", _test.Volume.ReadFile("/Home/anna/notes.txt"));
+        Click("UndoButton", window);
+        WaitUntil(() => Time.IsIdle && !File.Exists(_test.Volume.Directory + "/Home/anna/notes.txt"));
+
+        // The comparison of a longer text.
+        ClickMark(window, Time.Marks.ToList().FindLastIndex(mark => mark.IsSnapshot));
+        WaitUntil(() => Time.StepText.Contains("before the harbour", StringComparison.Ordinal));
+        Click("past-Documents", window);
+        ClickAgain();
+        WaitUntil(() => Time.Entries.Any(entry => entry.Name == "ship log.txt"));
+        Click("past-ship log.txt", window);
+        WaitUntil(() => Time.Differences.Count == 32);
+        Save("timemachine");
+        AssertScreenIsUpToDate();
+        ClickAgain();
+        WaitUntil(() => Time is { ShowsVersions: true, Versions.Count: 3 });
+        WaitUntil(() => Time.CanRestore);
+
+        // The needle is at the version of the snapshot, and the keys go to the timeline.
+        Assert.Equal(1, Time.SelectedIndex);
+        Press(Key.Left);
+        Press(Key.Right);
+        WaitUntil(() => Time is { CanRestore: true, SelectedIndex: 1 });
+        Save("timemachine-versions");
+        Assert.Equal("ship log.txt", Time.WindowTitle);
+        Click("RestorePastButton", window);
+        WaitUntil(() => Time.IsIdle && _test.Volume.ReadFile("/Home/anna/Documents/ship log.txt").EndsWith("land in sight", StringComparison.Ordinal));
+
+        // The settings: the theme goes back with the desktop around it.
+        DesktopTheme theme = Desktop.Preferences.Theme;
+        DesktopTheme other = theme == DesktopTheme.Day ? DesktopTheme.Night : DesktopTheme.Day;
+        _test.Volume.Clock.Advance(TimeSpan.FromHours(1));
+        Desktop.Change(Desktop.Preferences with { Theme = other });
+        WaitUntil(() => _test.Volume.ReadFile("/Home/anna/.desktop").Contains($"theme={other}", StringComparison.OrdinalIgnoreCase));
+        Click("SettingsTab", window);
+        WaitUntil(() => Time.StepText.Contains("desktop settings", StringComparison.Ordinal));
+        Click("TimeBand", window);
+        ClickMark(window, Time.Marks.Count - 2);
+        WaitUntil(() => Time.HasOwnSettings);
+        Save("timemachine-settings");
+        AssertScreenIsUpToDate();
+        Click("RestoreOwnButton", window);
+        WaitUntil(() => Desktop.Preferences.Theme == theme);
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+        Desktop.Notifications.Clear();
+        Desktop.Toasts.Clear();
+        _test.Volume.System.Settings.Set("desktop.lock-minutes", lockMinutes);
+    }
+
+    private TimeMachineViewModel Time => Content<TimeMachineViewModel>();
+
+    private void ClickMark(ManagedWindow window, int index)
+    {
+        PixelRect band = BoundsOf("TimeBand", window);
+        Avalonia.Point place = Host.View.GetVisualDescendants().OfType<Timeline>().Single().PointOf(index);
+        ClickAt(band.X + (int)(place.X * Host.Scaling), band.Y + (int)(place.Y * Host.Scaling));
+        Assert.Equal(index, Time.SelectedIndex);
+    }
+
+    /// <summary>The second half of a double click.</summary>
+    private void ClickAgain()
+    {
+        Host.Input.SetLeftButton(true);
+        Host.Input.SetLeftButton(false);
+        Run();
     }
 
     private MonitorViewModel Monitor => Content<MonitorViewModel>();

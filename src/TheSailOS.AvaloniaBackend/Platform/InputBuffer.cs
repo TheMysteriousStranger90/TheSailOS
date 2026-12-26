@@ -97,10 +97,15 @@ public sealed class InputBuffer
         }
     }
 
+    /// <summary>
+    /// Reports a key. Shift, Control and Alt may have been pressed and released again since the last look at them; the key
+    /// still knows them. Without that nobody would see that Alt was released after Alt+Tab.
+    /// </summary>
     public void PressKey(Key key, KeyModifiers modifiers, string? text)
     {
         lock (_lock)
         {
+            SetModifiers(modifiers);
             _events.Add(new InputEvent(InputEventKind.Key, Environment.TickCount64, modifiers, Key: key, Text: text));
         }
     }

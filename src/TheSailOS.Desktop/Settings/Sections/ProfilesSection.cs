@@ -118,10 +118,14 @@ public sealed class ProfilesSection : SettingsSection
 
         return await Owner.RunAsync(() =>
         {
-            foreach ((string name, int value) in system)
+            // One step, so that one undo takes back all of it.
+            Runtime.System.Files.InOneStep(Runtime.System.Users.Get(administrator).Identity, () =>
             {
-                Runtime.System.Settings.Set(name, value);
-            }
+                foreach ((string name, int value) in system)
+                {
+                    Runtime.System.Settings.Set(name, value, administrator);
+                }
+            });
 
             Runtime.System.Log.Write(EventLevel.Info, administrator, $"{system.Count} settings imported");
         })

@@ -189,6 +189,83 @@ public sealed partial class AppTextSet
 
     public required string History { get; init; }
 
+    public required string TimeMachine { get; init; }
+
+    public required string TimeMachineHint { get; init; }
+
+    public required string Now { get; init; }
+
+    public required string Beginning { get; init; }
+
+    public required string AndMore { get; init; }
+
+    public required string TakeStepBack { get; init; }
+
+    public required string StepTakenBack { get; init; }
+
+    public required string Snapshot { get; init; }
+
+    public required string SnapshotName { get; init; }
+
+    public required string PastFiles { get; init; }
+
+    public required string PastSettings { get; init; }
+
+    public required string VersionsOf { get; init; }
+
+    public required string PastChanged { get; init; }
+
+    public required string PastGone { get; init; }
+
+    public required string NotKept { get; init; }
+
+    public required string RestoreVersion { get; init; }
+
+    public required string RestoreFolder { get; init; }
+
+    public required string RestoredCount { get; init; }
+
+    public required string NothingToRestore { get; init; }
+
+    public required string RestoreOwnSettings { get; init; }
+
+    public required string RestoreSystemSettings { get; init; }
+
+    public required string RestoreSystemAction { get; init; }
+
+    public required string TakeBackSettingAction { get; init; }
+
+    public required string SettingThen { get; init; }
+
+    public required string SettingsAreSame { get; init; }
+
+    public required string ChooseFile { get; init; }
+
+    public required string SameAsNow { get; init; }
+
+    public required string NoTextToCompare { get; init; }
+
+    public required string LinesSkipped { get; init; }
+
+    public required string NothingToUndo { get; init; }
+
+    public required string TakenBack { get; init; }
+
+    public required string DoneAgain { get; init; }
+
+    public required string EarlierVersions { get; init; }
+
+    public required string DeleteVersions { get; init; }
+
+    public required string DeleteVersionsQuestion { get; init; }
+
+    public required string HistoryUse { get; init; }
+
+    public required string KeptInTimeMachine { get; init; }
+
+    /// <summary>The names of <see cref="Core.History.StepAction"/> in its order. {0} is the subject, {1} the target.</summary>
+    public required IReadOnlyList<string> StepActions { get; init; }
+
     /// <summary>The names of <see cref="Apps.Common.FileKind"/> in its order.</summary>
     public required IReadOnlyList<string> KindNames { get; init; }
 

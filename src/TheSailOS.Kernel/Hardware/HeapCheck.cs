@@ -30,6 +30,38 @@ internal static class HeapCheck
         return unclean;
     }
 
+    /// <summary>
+    /// Collects while a method with very many references is running. Cosmos 3.0.105 says "slot table overflow" on the
+    /// serial port if it does not see all of them, and tools/Test-Kernel.ps1 looks for that.
+    /// </summary>
+    /// <returns>Whether all objects are still there.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static bool KeepsManyReferences()
+    {
+        var kept = new ManyReferences();
+        for (int i = 0; i < ManyReferences.Count; i++)
+        {
+            kept[i] = new byte[] { (byte)i };
+        }
+
+        GC.Collect();
+        for (int i = 0; i < Objects; i++)
+        {
+            // Takes the place of what was freed by mistake.
+            _ = new byte[] { 255 };
+        }
+
+        for (int i = 0; i < ManyReferences.Count; i++)
+        {
+            if (kept[i] is not byte[] { Length: 1 } value || value[0] != (byte)i)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The four bytes before an object, where .NET keeps its lock and its hash code.</summary>
     private static unsafe int GetHeader(object value)
     {
@@ -45,5 +77,13 @@ internal static class HeapCheck
         {
             RuntimeHelpers.GetHashCode(new byte[40 + (i % 7 * 100)]);
         }
+    }
+
+    [InlineArray(Count)]
+    private struct ManyReferences
+    {
+        public const int Count = 600;
+
+        private object? _first;
     }
 }

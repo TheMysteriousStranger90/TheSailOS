@@ -7,7 +7,7 @@ namespace TheSailOS.Core.Preferences;
 /// <summary>Keeps the preferences in <c>~/.desktop</c> with the rights of the user.</summary>
 public sealed class PreferencesFile(FileService files)
 {
-    private const string Path = "~/.desktop";
+    public const string Path = "~/.desktop";
 
     /// <param name="session">The user.</param>
     /// <param name="defaults">Used for everything the file does not say.</param>

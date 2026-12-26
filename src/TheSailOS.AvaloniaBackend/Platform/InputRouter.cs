@@ -27,6 +27,24 @@ public sealed class InputRouter
     /// <summary>When the next events happened, in the time of <see cref="Environment.TickCount64"/>; now if not set.</summary>
     public long? Time { get; set; }
 
+    /// <summary>
+    /// Lets the UI finish its layout and jobs. After a slow frame many events come at once, and what is typed right after
+    /// a menu was opened belongs to the menu, which gets the focus only with its layout.
+    /// </summary>
+    internal Action? Settle { get; set; }
+
+    /// <summary>Draws a frame. Avalonia finds the control below the mouse in what was drawn last.</summary>
+    internal Action? Draw { get; set; }
+
+    /// <summary>Something has happened since the last <see cref="Settle"/> that may open, close or move something. Typed text does not.</summary>
+    private bool _isUnsettled;
+
+    /// <summary>The same since the last frame.</summary>
+    private bool _isUndrawn;
+
+    /// <summary>A frame was drawn.</summary>
+    internal void NoteFrame() => _isUndrawn = false;
+
     /// <param name="x">The column on the screen, in pixels.</param>
     /// <param name="y">The row on the screen, in pixels.</param>
     /// <param name="modifiers">The keys held down.</param>
@@ -89,6 +107,7 @@ public sealed class InputRouter
             return;
         }
 
+        SettleIfNeeded();
         var down = new RawKeyEventArgs(_keyboard, Timestamp, root, RawKeyEventType.KeyDown, key, Combine(modifiers), PhysicalKey.None, text);
         Send(down);
 
@@ -99,6 +118,21 @@ public sealed class InputRouter
         }
 
         Send(new RawKeyEventArgs(_keyboard, Timestamp, root, RawKeyEventType.KeyUp, key, Combine(modifiers), PhysicalKey.None, text));
+        if (isCommand || string.IsNullOrEmpty(text) || char.IsControl(text[0]))
+        {
+            NoteChange();
+        }
+    }
+
+    private void NoteChange() => _isUnsettled = _isUndrawn = true;
+
+    private void SettleIfNeeded()
+    {
+        if (_isUnsettled)
+        {
+            _isUnsettled = false;
+            Settle?.Invoke();
+        }
     }
 
     private ulong Timestamp => (ulong)(Time ?? Environment.TickCount64);
@@ -111,8 +145,16 @@ public sealed class InputRouter
             return;
         }
 
+        if (isPressed && _isUndrawn)
+        {
+            SettleIfNeeded();
+            Draw?.Invoke();
+            _isUndrawn = false;
+        }
+
         _buttons ^= button;
         SendPointer(isPressed ? down : up, modifiers);
+        NoteChange();
     }
 
     private void SendPointer(RawPointerEventType type, KeyModifiers modifiers)

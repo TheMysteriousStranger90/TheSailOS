@@ -49,4 +49,5 @@
   <StreamGeometry x:Key="Icon.Redo">M15 7l5 5-5 5M20 12H10a5 5 0 0 0 0 10h2</StreamGeometry>
   <StreamGeometry x:Key="Icon.Previous">M14 6l-6 6 6 6</StreamGeometry>
   <StreamGeometry x:Key="Icon.Trash">M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13</StreamGeometry>
+  <StreamGeometry x:Key="Icon.History">M4.5 9a8.5 8.5 0 1 1-.5 5M4 4v5h5M12.5 8v5l3.5 2</StreamGeometry>
 </ResourceDictionary>

@@ -33,6 +33,9 @@ internal sealed class EventLoop : IControlledDispatcherImpl, IRenderTimer
 
     public Action<TimeSpan>? Tick { get; set; }
 
+    /// <summary>Called after each turn of the render timer.</summary>
+    public Action? FrameDrawn { get; set; }
+
     public bool RunsInBackground => false;
 
     public bool CurrentThreadIsLoopThread => Thread.CurrentThread == _thread;
@@ -83,13 +86,20 @@ internal sealed class EventLoop : IControlledDispatcherImpl, IRenderTimer
             LastWork = Now;
         }
 
-        if (Tick is { } tick && Now >= _nextFrame)
+        if (Tick is not null && Now >= _nextFrame)
         {
-            _nextFrame = Now + FrameIntervalMilliseconds;
-            tick(_clock.Elapsed);
+            DrawFrame();
             worked = true;
         }
 
         return worked;
+    }
+
+    /// <summary>Draws what has changed now, without waiting for the next turn.</summary>
+    public void DrawFrame()
+    {
+        _nextFrame = Now + FrameIntervalMilliseconds;
+        Tick?.Invoke(_clock.Elapsed);
+        FrameDrawn?.Invoke();
     }
 }

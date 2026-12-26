@@ -11,6 +11,7 @@
              xmlns:log="using:TheSailOS.Desktop.Apps.Events"
              xmlns:disks="using:TheSailOS.Desktop.Apps.Disks"
              xmlns:calculator="using:TheSailOS.Desktop.Apps.Calculator"
+             xmlns:time="using:TheSailOS.Desktop.Apps.TimeTravel"
              xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
@@ -22,6 +23,7 @@
     <DataTemplate x:DataType="monitor:MonitorViewModel"><monitor:MonitorView /></DataTemplate>
     <DataTemplate x:DataType="log:LogViewModel"><log:LogView /></DataTemplate>
     <DataTemplate x:DataType="disks:DisksViewModel"><disks:DisksView /></DataTemplate>
+    <DataTemplate x:DataType="time:TimeMachineViewModel"><time:TimeMachineView /></DataTemplate>
     <DataTemplate x:DataType="calculator:CalculatorViewModel"><calculator:CalculatorView /></DataTemplate>
     <DataTemplate x:DataType="a:AboutViewModel"><a:AboutView /></DataTemplate>
     <DataTemplate x:DataType="a:ShortcutsViewModel"><a:ShortcutsView /></DataTemplate>

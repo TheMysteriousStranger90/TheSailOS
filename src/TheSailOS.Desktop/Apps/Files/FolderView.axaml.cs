@@ -74,6 +74,8 @@ public sealed partial class FolderView : UserControl
             (Key.C, KeyModifiers.Control) => folder.CopyCommand,
             (Key.X, KeyModifiers.Control) => folder.CutCommand,
             (Key.V, KeyModifiers.Control) => folder.PasteCommand,
+            (Key.Z, KeyModifiers.Control) => folder.UndoCommand,
+            (Key.Y, KeyModifiers.Control) => folder.RedoCommand,
             (Key.H, KeyModifiers.Control) => folder.ToggleHiddenCommand,
             _ => null,
         };

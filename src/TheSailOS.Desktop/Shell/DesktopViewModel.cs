@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TheSailOS.Core.History;
 using TheSailOS.Core.Notifications;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Shell;
@@ -34,6 +35,10 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private bool _isSaving;
     private string _loggedState = "";
 
+    /// <summary>What of the time machine the desktop has seen.</summary>
+    private int _historyRevision;
+    private int _lastStep;
+
     public DesktopViewModel(DesktopContext context, ShellSession session, RootViewModel root)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -41,6 +46,8 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         _context = context;
         _root = root;
         Session = session;
+        _historyRevision = TimeMachine.Revision;
+        _lastStep = TimeMachine.GetSteps(session.Identity) is [.., var last] ? last.Id : 0;
         _preferencesFile = new PreferencesFile(context.Runtime.System.Files);
         Preferences = _preferencesFile.Load(session, context.DefaultPreferences);
         context.Apply(Preferences);
@@ -77,6 +84,8 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     public RootViewModel Root => _root;
 
     public Localizer L => _context.Localizer;
+
+    private TimeMachine TimeMachine => _context.Runtime.System.TimeMachine;
 
     public ShellSession Session { get; }
 
@@ -179,6 +188,12 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (_historyRevision != TimeMachine.Revision)
+        {
+            _historyRevision = TimeMachine.Revision;
+            FollowHistory();
+        }
+
         Panel?.Refresh();
         foreach (WindowViewModel window in Windows.Where(window => Manager.IsVisible(window.Window)))
         {
@@ -191,14 +206,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
-        Preferences = preferences;
-        Notifications.IsQuiet = preferences.IsQuiet;
-        _context.Apply(preferences);
-        ShowPicture();
-        UpdateDock();
-        Refresh();
-        _context.Host.Log(
-            $"desktop language={preferences.Language} theme={preferences.Theme} accent={preferences.Accent} scale={preferences.Scale} wallpaper={preferences.Wallpaper}");
+        Use(preferences);
 
         // Only the last state matters, so changes made during a save are written together after it.
         _unsaved = preferences;
@@ -227,6 +235,47 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         finally
         {
             _isSaving = false;
+        }
+    }
+
+    private void Use(DesktopPreferences preferences)
+    {
+        Preferences = preferences;
+        Notifications.IsQuiet = preferences.IsQuiet;
+        _context.Apply(preferences);
+        ShowPicture();
+        UpdateDock();
+        Refresh();
+        _context.Host.Log(
+            $"desktop language={preferences.Language} theme={preferences.Theme} accent={preferences.Accent} scale={preferences.Scale} wallpaper={preferences.Wallpaper}");
+    }
+
+    /// <summary>Somebody went back in time, here or in a terminal: the preferences and the lists of files may be others now.</summary>
+    private async void FollowHistory()
+    {
+        DesktopPreferences before = Preferences;
+        (bool hasTravelled, DesktopPreferences? loaded) = await _context.RunAsync("history", () =>
+        {
+            int last = _lastStep;
+            HistoryStep[] steps = [.. TimeMachine.GetSteps(Session.Identity).Where(step => step.Id > last)];
+            _lastStep = steps is [.., var newest] ? newest.Id : last;
+            HistoryChange[] changes = [.. steps.Where(step => step.Kind != StepKind.Normal).SelectMany(step => step.Changes)];
+            string file = Session.Resolve(PreferencesFile.Path).Value;
+            return (changes.Length > 0, changes.Any(change => change.Subject == file) ? _preferencesFile.Load(Session, _context.DefaultPreferences) : null);
+        });
+
+        // What the user has chosen meanwhile is newer.
+        if (loaded is not null && Preferences == before && _unsaved is null && !_isSaving)
+        {
+            Use(loaded);
+        }
+
+        if (hasTravelled)
+        {
+            foreach (FilesViewModel files in Windows.Select(window => window.Content).OfType<FilesViewModel>())
+            {
+                files.Folder?.ReloadCommand.Execute(null);
+            }
         }
     }
 

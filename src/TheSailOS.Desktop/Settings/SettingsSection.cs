@@ -143,7 +143,7 @@ public abstract partial class SettingsSection(SettingsViewModel owner) : Observa
 
     protected Task ChangeSetting(string setting, int value) => Owner.RunSystemAsync(administrator =>
     {
-        Runtime.System.Settings.Set(setting, value);
+        Runtime.System.Settings.Set(setting, value, administrator);
         Runtime.System.Log.Write(EventLevel.Info, administrator, $"Setting {setting} = {value}");
     });
 

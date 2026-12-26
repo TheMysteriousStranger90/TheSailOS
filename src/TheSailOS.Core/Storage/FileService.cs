@@ -1,3 +1,4 @@
+using TheSailOS.Core.History;
 using TheSailOS.Core.Security;
 
 namespace TheSailOS.Core.Storage;
@@ -11,7 +12,10 @@ namespace TheSailOS.Core.Storage;
 /// short names (<c>ALEXAN~1</c>), and a check by the typed text alone would miss the permissions recorded
 /// under the real name.
 /// </remarks>
-public sealed class FileService(DiskStore store, PermissionCatalog catalog)
+/// <param name="store">The disk.</param>
+/// <param name="catalog">Owners and permissions.</param>
+/// <param name="history">Remembers how files were before, or <see langword="null"/> if nobody does.</param>
+public sealed class FileService(DiskStore store, PermissionCatalog catalog, FileHistory? history = null)
 {
     private static readonly SailPath s_system = SailPath.Parse("/System");
     private static readonly SailPath s_home = SailPath.Parse("/Home");
@@ -76,12 +80,14 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
             {
                 RequireFile(file);
                 Require(identity, file, Access.Write);
-                store.WriteAllBytes(file, contents);
+                history?.NoteWrite(identity, file, contents, catalog.Get(file, isDirectory: false));
+                Write(file, contents);
             }
             else
             {
                 RequireChange(identity, file.Parent);
-                store.WriteAllBytes(file, contents);
+                history?.NoteCreate(identity, file);
+                Write(file, contents);
                 catalog.SetCreator(file, identity, isDirectory: false);
             }
         }
@@ -101,6 +107,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
 
             RequireFile(file);
             Require(identity, file, Access.Write);
+            history?.NoteAppend(identity, file, catalog.Get(file, isDirectory: false));
             store.Append(file, contents);
         }
     }
@@ -140,6 +147,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
         {
             SailPath directory = ResolveNew(identity, path);
             RequireChange(identity, directory.Parent);
+            history?.NoteCreate(identity, directory, isEmptyDirectory: true);
             store.CreateDirectory(directory);
             catalog.SetCreator(directory, identity, isDirectory: true);
         }
@@ -168,6 +176,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
         lock (store.SyncRoot)
         {
             SailPath target = GetDeletable(identity, path).Path;
+            history?.NoteDelete(identity, target, catalog);
             if (store.DirectoryExists(target))
             {
                 store.DeleteDirectory(target);
@@ -192,6 +201,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
             SailPath from = ResolveExisting(identity, source);
             SailPath to = ResolveTarget(identity, from, destination);
             RequireChange(identity, to.Parent);
+            history?.NoteCreate(identity, to);
             CopyTree(identity, from, to);
             return to;
         }
@@ -236,6 +246,7 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
             RequireChange(identity, to.Parent);
 
             bool isDirectory = store.DirectoryExists(from);
+            history?.NoteMove(identity, from, to);
             store.Move(from, to);
             catalog.Move(from, to, isDirectory);
             return to;
@@ -265,6 +276,49 @@ public sealed class FileService(DiskStore store, PermissionCatalog catalog)
                 new Ownership(owner ?? current.Owner, group ?? current.Group, permissions ?? current.Permissions),
                 isDirectory);
             return Describe(target);
+        }
+    }
+
+    /// <summary>Does several things as one step, which is taken back at once.</summary>
+    public void InOneStep(Identity identity, Action change) => InOneStep(identity, StepKind.Normal, reference: 0, change);
+
+    internal void InOneStep(Identity identity, StepKind kind, int reference, Action change)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(change);
+
+        lock (store.SyncRoot)
+        {
+            using (history?.Begin(identity.Name, kind, reference))
+            {
+                change();
+                history?.CompleteStep();
+            }
+        }
+    }
+
+    /// <summary>Gives a file that comes back the owner and the permissions it had.</summary>
+    internal void GiveBack(SailPath path, Ownership? ownership)
+    {
+        if (ownership is not null)
+        {
+            lock (store.SyncRoot)
+            {
+                catalog.Set(path, ownership, store.DirectoryExists(path));
+            }
+        }
+    }
+
+    /// <summary>If the disk is full, the history gives room back: what the user writes now is more important.</summary>
+    private void Write(SailPath file, ReadOnlySpan<byte> contents)
+    {
+        try
+        {
+            store.WriteAllBytes(file, contents);
+        }
+        catch (IOException) when (history?.MakeRoom() == true)
+        {
+            store.WriteAllBytes(file, contents);
         }
     }
 
