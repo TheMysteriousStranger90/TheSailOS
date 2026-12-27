@@ -15,12 +15,14 @@ internal sealed class WebBody : Stream
     private bool _isClosed;
 
     /// <exception cref="InvalidDataException">The server makes no sense.</exception>
-    public WebBody(WebConnection connection, WebHead head)
+    public WebBody(WebConnection connection, WebHead head, bool hasContents = true)
     {
+        // These say how long something is that does not come.
+        bool isEmpty = !hasContents || head.Status is 204 or 304;
         _connection = connection;
-        _isInPieces = head["Transfer-Encoding"].Contains("chunked", StringComparison.OrdinalIgnoreCase);
-        _left = _isInPieces ? 0 : -1;
-        if (!_isInPieces && head["Content-Length"] is { Length: > 0 } text)
+        _isInPieces = !isEmpty && head["Transfer-Encoding"].Contains("chunked", StringComparison.OrdinalIgnoreCase);
+        _left = _isInPieces || isEmpty ? 0 : -1;
+        if (!_isInPieces && !isEmpty && head["Content-Length"] is { Length: > 0 } text)
         {
             // The same length may be there twice.
             _left = long.TryParse(text.Split(',')[0], NumberStyles.None, CultureInfo.InvariantCulture, out long length)

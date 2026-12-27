@@ -11,7 +11,7 @@ using TheSailOS.Desktop.Shell;
 
 namespace TheSailOS.Desktop.Apps.Browser;
 
-/// <summary>A browser for reading: pages with their styles and pictures, without JavaScript, cookies and forms.</summary>
+/// <summary>A browser: pages with their styles, pictures, forms and scripts.</summary>
 public sealed partial class BrowserViewModel : TabbedViewModel, ITitled, IDisposable
 {
     private const int ShownVisits = 12;
@@ -47,6 +47,28 @@ public sealed partial class BrowserViewModel : TabbedViewModel, ITitled, IDispos
         set
         {
             Desktop.Change(Desktop.Preferences with { KeepsVisits = value });
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether cookies are there again after the next login.</summary>
+    public bool KeepsCookies
+    {
+        get => Desktop.Preferences.KeepsCookies;
+        set
+        {
+            Desktop.Change(Desktop.Preferences with { KeepsCookies = value });
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether pages may run scripts. A page that is open already stays as it is.</summary>
+    public bool RunsScripts
+    {
+        get => Desktop.Preferences.RunsScripts;
+        set
+        {
+            Desktop.Change(Desktop.Preferences with { RunsScripts = value });
             OnPropertyChanged();
         }
     }
@@ -87,8 +109,46 @@ public sealed partial class BrowserViewModel : TabbedViewModel, ITitled, IDispos
     [RelayCommand]
     public Task ClearVisitsAsync() => ChangeListsAsync(() => Desktop.Context.Runtime.Visits.Clear(Desktop.Session));
 
+    [RelayCommand]
+    public async Task ClearCookiesAsync()
+    {
+        try
+        {
+            await Desktop.Context.RunAsync("browser", () =>
+            {
+                Desktop.Web.Load();
+                Desktop.Web.Clear();
+                return true;
+            });
+            Desktop.Notifications.Add(L.Current.Apps.CookiesCleared);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Desktop.Notifications.Add(TextSet.Format(L.Current.Apps.NotSavedYet, exception.Message), isImportant: true);
+        }
+    }
+
+    /// <summary>Writes new cookies to the disk. If that fails, they are kept in memory and tried again with the next page.</summary>
+    internal async Task SaveCookiesAsync()
+    {
+        try
+        {
+            bool keeps = KeepsCookies;
+            await Desktop.Context.RunAsync("browser", () =>
+            {
+                Desktop.Web.Save(keeps);
+                return true;
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Desktop.Context.Host.Log($"browser cookies not saved {exception.GetType().Name}");
+        }
+    }
+
     public void Dispose()
     {
+        _ = SaveCookiesAsync();
         foreach (TabHeader tab in Tabs)
         {
             (tab.Content as IDisposable)?.Dispose();

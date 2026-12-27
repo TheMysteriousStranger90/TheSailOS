@@ -56,6 +56,12 @@ public sealed record DesktopPreferences
     /// <summary>The browser remembers which pages were seen.</summary>
     public bool KeepsVisits { get; init; } = true;
 
+    /// <summary>Whether cookies are kept after the session. Without that every site forgets the user with the log out.</summary>
+    public bool KeepsCookies { get; init; } = true;
+
+    /// <summary>Whether the browser runs the scripts of pages.</summary>
+    public bool RunsScripts { get; init; } = true;
+
     /// <summary>The applications in the dock in their order, or <see langword="null"/> for the usual ones.</summary>
     public IReadOnlyList<string>? Dock { get; init; }
 

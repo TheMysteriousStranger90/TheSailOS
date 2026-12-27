@@ -98,6 +98,8 @@ function Test-Boot {
         'PASS  objects keep their hash code and their lock'
         if ($text -notmatch 'heap check: many references kept') { throw 'The collector loses references of a large method. See src/TheSailOS.Kernel.Plugs' }
         'PASS  the collector sees all references of a large method'
+        if ($text -notmatch 'heap check: too much is refused in \d{1,3} ms') { throw 'Too much memory or too many calls do not end in an exception, or only after a long time. See src/TheSailOS.Kernel.Plugs' }
+        'PASS  too much memory and too many calls end in an exception at once'
     }
     finally {
         # Ends QEMU too: it is a child of this "cosmos run".
@@ -296,7 +298,7 @@ function Test-Arm {
     $qmp = $machine.Qmp
     try {
         $text = Get-Content $machine.Log -Raw
-        foreach ($line in '0 unclean objects', '0 lost hash codes', 'many references kept') {
+        foreach ($line in '0 unclean objects', '0 lost hash codes', 'many references kept', 'too much is refused') {
             if ($text -notmatch "heap check: $line") { throw "The repair of the collector does not work on ARM64: '$line' is missing" }
         }
         'PASS  the repairs of the collector work on ARM64'
@@ -1202,6 +1204,11 @@ function Start-WebServers([byte[]] $File) {
                 $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::ASCII)
                 $lines = @(while ($line = $reader.ReadLine()) { $line })
                 if (-not $lines) { continue }
+                # A form stands behind an empty line.
+                if (($lines -match '^Content-Length: (\d+)').Count) {
+                    $sent = [char[]]::new([int] ([regex]::Match(($lines -match '^Content-Length: ')[0], '\d+').Value)); [void] $reader.ReadBlock($sent, 0, $sent.Length)
+                    $lines += '', [string]::new($sent)
+                }
                 $shared.Requests.Enqueue($lines -join "`n")
                 $path = $lines[0].Split(' ')[1]; $status = '200 OK'; $start = 0; $end = [int]::MaxValue; $extra = ''
                 $type = 'application/octet-stream'
@@ -1259,6 +1266,84 @@ function New-Photo([int] $Width, [int] $Height) {
     , $stream.ToArray()
 }
 
+# Waits until the kernel has asked for something. Pages tell the server so what their scripts have seen.
+function Wait-Request($Servers, [string] $Pattern, [string] $What, [int] $Seconds = 60) {
+    $end = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while ([DateTime]::UtcNow -lt $end) {
+        foreach ($request in $Servers.Requests) { if ($request -match $Pattern) { return $request } }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "The kernel did not ask for $What within $Seconds s"
+}
+
+# Scripts, forms and cookies, and pages that want to do harm.
+function Test-LivingPages($Machine, $Servers, [string] $Web) {
+    $qmp = $Machine.Qmp
+    $order = @'
+<!DOCTYPE html><html><head><title>Order</title><style>body { background: #F4F6FB } form { max-width: 560px; margin: 16px auto; background: white; border: 1px solid #D0D4E0; padding: 16px 24px } #send { background: #68217A; color: white }</style></head><body>
+<form method=post action=/sent><h1>Order a boat</h1><p>Name <input name=name autofocus required placeholder="Your name"> <select name=kind><option value=s>Sloop<option value=k selected>Ketch</select></p>
+<p><label><input type=checkbox name=crew checked> With a crew</label></p><ul id=list></ul><button id=send name=go value=1>Send</button></form><script>
+const list = document.getElementById('list');
+for (const boat of ['Sloop', 'Ketch', 'Yawl'].map(x => x.toUpperCase())) { const item = document.createElement('li'); item.textContent = boat; list.append(item) }
+document.querySelector('input').addEventListener('input', e => { document.querySelector('h1').textContent = 'A boat for ' + e.target.value; if (e.target.value == 'anna') fetch('/note?typed-' + list.children.length + '-' + Math.round(list.getBoundingClientRect().height)) });
+let n = 0; const timer = setInterval(() => { if (++n == 3) { clearInterval(timer); fetch('/note?timer').then(r => r.text()).then(t => fetch('/note?answer-' + t.trim())) } }, 50);
+</script></body></html>
+'@
+    $utf8 = [Text.Encoding]::UTF8
+    $pages = @{
+        '/order.html' = $order
+        '/sent' = "<title>Sent</title><h1>Thank you</h1><script>fetch('/note?cookies-' + encodeURIComponent(document.cookie))</script>"
+        '/loop.html' = "<title>Loop</title><p>Still here<script>for (;;);</script>"
+        '/deep.html' = "<title>Deep</title><p>Still here<script>let n = 0; function f() { n++; return f() + 1 } try { f() } catch (e) { fetch('/note?deep-' + e.name + '-' + n) }</script><script>$(('1+' * 4000))1</script><script>fetch('/note?after')</script>"
+        '/greedy.html' = "<title>Greedy</title><p>Still here<script>const all = []; for (;;) all.push(new Array(100000).fill(all.length))</script>"
+        '/after.html' = "<title>After</title><p>All is well<script>fetch('/note?room-' + new Array(200000).fill(1).length)</script>"
+    }
+    foreach ($path in $pages.Keys) { $Servers.Pages[$path] = @{ Type = 'text/html; charset=utf-8'; Body = $utf8.GetBytes($pages[$path]) } }
+    $Servers.Pages['/sent'].Extra = "Set-Cookie: order=7; Max-Age=9999`r`nSet-Cookie: secret=1; HttpOnly`r`n"
+    foreach ($note in 'timer', 'answer-hello', 'typed-3-\d+', 'cookies-order%3D7') { if ($note -notmatch '\\') { $Servers.Pages["/note?$note"] = @{ Type = 'text/plain'; Body = $utf8.GetBytes('hello') } } }
+
+    $open = { param($path) Send-Key $qmp 'ctrl', 'l'; Start-Sleep -Milliseconds 400; Send-Text $qmp "$Web/$path`n"; Wait-Line $Machine 'browser shows a page' $path }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    & $open 'order.html'
+    $shown = $clock.Elapsed.TotalSeconds
+    Wait-Line $Machine 'browser scripts have run' 'the scripts'
+    '      {0:N1} s until the page, {1:N1} s until its scripts have run' -f $shown, $clock.Elapsed.TotalSeconds
+    [void] (Wait-Request $Servers '^GET /note\?answer-hello' 'what a timer and fetch have found')
+    'PASS  a script changes the page, waits and talks to its server'
+
+    Send-Text $qmp 'anna'
+    [void] (Wait-Request $Servers '^GET /note\?typed-3-[1-9]\d+ ' 'what the script knows about the page')
+    Start-Sleep -Milliseconds 1500
+    Save-Screenshot $qmp (Join-Path $artifacts 'web-form.png')
+    Send-Key $qmp 'ret'
+    $sent = Wait-Request $Servers '^POST /sent ' 'the form'
+    if ($sent -notmatch "`nname=anna&kind=k&crew=on&go=1$") { throw "The form says '$(($sent -split "`n")[-1])'" }
+    'PASS  a form is filled in and sent'
+    # Its lines have to be read too, or each wait below would be answered by the page before.
+    Wait-Line $Machine 'browser shows a page' 'the answer to the form'
+    Wait-Line $Machine 'browser scripts have run' 'the script of the answer'
+    $told = Wait-Request $Servers '^GET /note\?cookies-' 'the cookies'
+    if ($told -notmatch '^GET /note\?cookies-order%3D7 ' -or $told -notmatch "`nCookie: order=7; secret=1") { throw 'A script sees a cookie it must not see, or the server does not get them' }
+    'PASS  cookies are kept, and scripts do not see hidden ones'
+
+    $clock.Restart()
+    & $open 'deep.html'
+    $deep = [regex]::Match((Wait-Request $Servers '^GET /note\?deep-RangeError' 'the end of a recursion'), '\d+').Value
+    [void] (Wait-Request $Servers '^GET /note\?after' 'the script after it')
+    '      {0:N1} s for a page that calls itself without end, it came {1} calls deep' -f $clock.Elapsed.TotalSeconds, $deep
+    # Keys get lost while the greedy script works, because the collector stops everything. So its end has to be waited for.
+    Wait-Line $Machine 'browser scripts have run' 'the end of that page'
+    & $open 'greedy.html'
+    Wait-Line $Machine 'browser scripts (were stopped|have run)' 'the end of the greedy script'
+    & $open 'after.html'
+    [void] (Wait-Request $Servers '^GET /note\?room-200000' 'a script on the page after the greedy one')
+    '      {0:N1} s with one that takes all memory' -f $clock.Elapsed.TotalSeconds
+    & $open 'loop.html'
+    # The page loops for ever, but the desktop goes on.
+    & $open 'harbours.html'
+    'PASS  pages that want to do harm do none'
+}
+
 function Test-Browser($Machine, $Servers, [string] $Web, [bool] $IsOnline) {
     $qmp = $Machine.Qmp
     $words = 'The wind blows over the <i>wide sea</i>, and the boat goes on towards the <b>white cliffs</b>. ' * 14
@@ -1304,6 +1389,8 @@ function Test-Browser($Machine, $Servers, [string] $Web, [bool] $IsOnline) {
     Wait-Line $Machine 'browser shows a page' 'the page before'
     'PASS  a link leads to a page, and there is a way back'
 
+    Test-LivingPages $Machine $Servers $Web
+
     if ($IsOnline) {
         Send-Key $qmp 'ctrl', 'l'
         Start-Sleep -Milliseconds 400
@@ -1311,7 +1398,9 @@ function Test-Browser($Machine, $Servers, [string] $Web, [bool] $IsOnline) {
         Send-Text $qmp "https://en.wikipedia.org/wiki/Sail`n"
         Wait-Line $Machine 'browser shows a page' 'Wikipedia'
         '      {0:N1} s for a long article of Wikipedia' -f $clock.Elapsed.TotalSeconds
-        Start-Sleep -Seconds 6
+        Wait-Line $Machine 'browser scripts have run' 'the scripts of Wikipedia'
+        '      {0:N1} s until its scripts have run' -f $clock.Elapsed.TotalSeconds
+        Start-Sleep -Seconds 2
         Save-Screenshot $qmp (Join-Path $artifacts 'web-wikipedia.png')
         'PASS  the browser shows a page of Wikipedia'
     }

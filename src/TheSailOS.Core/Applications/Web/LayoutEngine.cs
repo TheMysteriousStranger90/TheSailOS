@@ -14,18 +14,19 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
     private const int MaximumTableDepth = 6;
 
     private readonly List<PageFragment> _fragments = [];
+    private readonly List<PageBox> _boxes = [];
     private readonly List<string> _links = [];
     private readonly Dictionary<string, double> _places = [];
     private readonly Dictionary<HtmlNode, (double Least, double Most)> _widths = [];
     private int _tableDepth;
 
-    public PageLayout Run(HtmlNode root, double width)
+    public PageLayout Run(HtmlNode root, double width, int version = 0)
     {
         var flow = new PageFlow(measurer, _fragments, 0, 0, width);
         LayBlock(root, flow, -1);
         flow.FinishLine();
         flow.Settle();
-        return new PageLayout(width, Math.Ceiling(flow.Y), _fragments, _links, _places);
+        return new PageLayout(width, Math.Ceiling(flow.Y), _fragments, _boxes, _links, _places) { Version = version };
     }
 
     private static bool IsShown(HtmlNode node) => node.Style is { Display: not PageDisplay.None };
@@ -36,6 +37,7 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
         bool isRow = parent.Style!.Display == PageDisplay.Row;
         foreach (HtmlNode child in parent.Children)
         {
+            flow.Source = parent;
             PageStyle style = child.Style!;
             if (child.IsText)
             {
@@ -63,6 +65,9 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                     LayPicture(child, flow, childLink);
                     continue;
                 case "wbr":
+                    continue;
+                case "input" or "select" or "textarea" or "button":
+                    LayControl(child, flow);
                     continue;
             }
 
@@ -181,6 +186,78 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
         return string.IsNullOrWhiteSpace(source) ? null : source.Trim();
     }
 
+    /// <summary>A field stands in the line like a word. If the page wants it as a block, it gets a line of its own.</summary>
+    private void LayControl(HtmlNode node, PageFlow flow)
+    {
+        PageStyle style = node.Style!;
+        if (style.IsHidden || (style.IsClear && PageForm.GetKind(node) is PageControlKind.Box or PageControlKind.Choice))
+        {
+            return;
+        }
+
+        if (style.Display != PageDisplay.Inline)
+        {
+            flow.FinishLine();
+            flow.PendingMargin = Math.Max(flow.PendingMargin, style.Margin.Top);
+        }
+
+        (string label, double width, double height) = MeasureControl(node, flow.Width);
+        flow.AddSpace(style.Margin.Left, style);
+        flow.AddControl(PageControl.Create(node), label, width, height, style);
+        flow.AddSpace(style.Margin.Right, style);
+        if (style.Display != PageDisplay.Inline)
+        {
+            flow.FinishLine();
+            flow.PendingMargin = Math.Max(flow.PendingMargin, style.Margin.Bottom);
+        }
+    }
+
+    private (string Label, double Width, double Height) MeasureControl(HtmlNode node, double available)
+    {
+        const double Side = 9;
+        const double BoxSize = 18;
+        const double Arrow = 26;
+        PageStyle style = node.Style!;
+        double size = style.Text.Size;
+        double line = Math.Round(size * 1.35);
+        double height = line + 12;
+        double width;
+        string label = "";
+        switch (PageForm.GetKind(node))
+        {
+            case PageControlKind.Box or PageControlKind.Choice:
+                return ("", BoxSize, BoxSize);
+            case PageControlKind.Button:
+                label = PageForm.GetLabel(node);
+                height = Math.Max(line + 8, line + style.Padding.Height + style.Border.Height);
+                width = measurer.Measure(style.IsUpperCase ? label.ToUpperInvariant() : label, style.Text) + Math.Max(16, style.Padding.Width + style.Border.Width);
+                break;
+            case PageControlKind.List:
+                width = PageForm.GetOptions(node).Select(option => measurer.Measure(PageForm.GetLabel(option), style.Text)).DefaultIfEmpty(60).Max() + (2 * Side) + Arrow;
+                break;
+            case PageControlKind.Text:
+                width = (ReadCount(node["cols"], 30) * size * 0.55) + (2 * Side);
+                height = (ReadCount(node["rows"], 2) * line) + 14;
+                break;
+            default:
+                width = (ReadCount(node["size"], 22) * size * 0.55) + (2 * Side);
+                break;
+        }
+
+        // Narrow columns that stand below each other here would leave a field of the width of a letter.
+        double least = Math.Min(available, PageForm.GetKind(node) == PageControlKind.Button ? 24 : 60);
+        width = Math.Clamp(style.Width is { Unit: not CssUnit.None } wanted ? Math.Max(wanted.ToPixels(size, available), wanted.Unit == CssUnit.Percent ? width : 0) : width, least, available);
+        if (style.Height is { Unit: not CssUnit.Percent } tall)
+        {
+            height = Math.Clamp(tall.ToPixels(size, 0), height - 6, 600);
+        }
+
+        return (style.IsUpperCase ? label.ToUpperInvariant() : label, Math.Ceiling(width), Math.Ceiling(height));
+
+        static int ReadCount(string? text, int usual) =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int count) && count > 0 ? Math.Min(count, 200) : usual;
+    }
+
     private static double? ReadLength(string? text, double whole) =>
         text is not null && CssLength.Parse(text) is { Value: > 0 } length && (length.Unit != CssUnit.Percent || whole > 0) ? length.ToPixels(16, whole) : null;
 
@@ -202,7 +279,9 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
 
         double top = flow.Y;
         int first = _fragments.Count;
-        PageFragment[] boxes = isBox ? AddBoxes(style, x, top, width) : [];
+        var room = new PageBox(node, x, top, width);
+        _boxes.Add(room);
+        PageFragment[] boxes = isBox ? AddBoxes(node, x, top, width) : [];
         double inset = border.Left + padding.Left;
         var inner = new PageFlow(measurer, _fragments, x + inset, top + border.Top + padding.Top, Math.Max(20, width - inset - border.Right - padding.Right))
         {
@@ -233,6 +312,7 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
             SetHeight(boxes, style, top, bottom - top);
         }
 
+        room.Height = bottom - top;
         flow.Y = bottom;
         flow.PendingMargin = Math.Max(inner.PendingMargin, style.Margin.Bottom);
     }
@@ -258,8 +338,9 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
     }
 
     /// <summary>The background and the four lines around it. Their heights come later.</summary>
-    private PageFragment[] AddBoxes(PageStyle style, double x, double y, double width)
+    private PageFragment[] AddBoxes(HtmlNode node, double x, double y, double width)
     {
+        PageStyle style = node.Style!;
         PageFragment[] boxes =
         [
             new() { X = x, Y = y, Width = width, Color = style.Background },
@@ -314,8 +395,11 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
         double x = flow.X + style.Margin.Left + (style.IsCentered || style.Alignment == PageAlignment.Center ? Math.Max(0, (available - width) / 2) : 0);
         double top = flow.Y;
         bool isBox = style.Background >> 24 > 0 || !style.Border.IsEmpty;
-        PageFragment[] boxes = isBox ? AddBoxes(style, x, top, width) : [];
+        var room = new PageBox(table, x, top, width);
+        _boxes.Add(room);
+        PageFragment[] boxes = isBox ? AddBoxes(table, x, top, width) : [];
         double y = LayRows(grid, columns, x, top, link);
+        room.Height = y - top;
         if (isBox)
         {
             SetHeight(boxes, style, top, y - top);
@@ -329,7 +413,7 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
     private double LayRows(TableGrid grid, double[] columns, double x, double y, int link)
     {
         // Cells over several rows end with a later one.
-        var open = new List<(TableCell Cell, PageFragment[] Boxes, int First, int Last, double Top, double Bottom)>();
+        var open = new List<(TableCell Cell, PageFragment[] Boxes, int First, int Last, int FirstRoom, int LastRoom, double Top, double Bottom)>();
         for (int row = 0; row < grid.Rows.Count; row++)
         {
             double top = y;
@@ -337,6 +421,8 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
             HtmlNode element = grid.Rows[row].Element;
             NotePlace(element, new PageFlow(measurer, _fragments, x, top, 1));
             PageFragment? band = null;
+            var line = new PageBox(element, x, top, columns.Sum());
+            _boxes.Add(line);
             if (element.Style is { Background: var color } && color >> 24 > 0)
             {
                 band = new PageFragment { X = x, Y = top, Width = columns.Sum(), Color = color };
@@ -349,7 +435,9 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                 double left = x + columns[..cell.Column].Sum();
                 double width = columns[cell.Column..(cell.Column + cell.ColumnSpan)].Sum();
                 int first = _fragments.Count;
-                PageFragment[] boxes = style.Background >> 24 > 0 || !style.Border.IsEmpty ? AddBoxes(style, left, top, width) : [];
+                int firstRoom = _boxes.Count;
+                _boxes.Add(new PageBox(cell.Element, left, top, width));
+                PageFragment[] boxes = style.Background >> 24 > 0 || !style.Border.IsEmpty ? AddBoxes(cell.Element, left, top, width) : [];
                 double inset = style.Border.Left + style.Padding.Left;
                 var flow = new PageFlow(measurer, _fragments, left + inset, top + style.Border.Top + style.Padding.Top, Math.Max(10, width - inset - style.Border.Right - style.Padding.Right));
                 NotePlace(cell.Element, flow);
@@ -357,7 +445,7 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                 flow.FinishLine();
                 flow.Settle();
                 double end = flow.Y + style.Border.Bottom + style.Padding.Bottom;
-                open.Add((cell, boxes, first, _fragments.Count, top, end));
+                open.Add((cell, boxes, first, _fragments.Count, firstRoom, _boxes.Count, top, end));
             }
 
             foreach (var item in open.Where(item => item.Cell.LastRow == row))
@@ -379,6 +467,12 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                 {
                     _fragments[i].Y += shift;
                 }
+
+                _boxes[item.FirstRoom].Height = bottom - item.Top;
+                for (int i = item.FirstRoom + 1; shift > 0 && i < item.LastRoom; i++)
+                {
+                    _boxes[i].Y += shift;
+                }
             }
 
             open.RemoveAll(item => item.Cell.LastRow == row);
@@ -387,6 +481,7 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                 band.Height = bottom - top;
             }
 
+            line.Height = bottom - top;
             y = bottom;
         }
 
@@ -489,6 +584,14 @@ internal sealed class LayoutEngine(ITextMeasurer measurer, Func<string, (int Wid
                 double picture = real is null ? 0 : ReadLength(child["width"], 0) ?? real.Value.Width;
                 least = Math.Max(least, Math.Min(picture, 120));
                 line += picture;
+                continue;
+            }
+
+            if (child.Name is "input" or "select" or "textarea" or "button")
+            {
+                double control = MeasureControl(child, 400).Width;
+                least = Math.Max(least, Math.Min(control, 90));
+                line += control + style.Margin.Width;
                 continue;
             }
 

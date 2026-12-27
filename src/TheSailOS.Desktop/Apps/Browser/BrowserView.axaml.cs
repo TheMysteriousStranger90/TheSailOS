@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using TheSailOS.Desktop.Apps.Common;
 
 namespace TheSailOS.Desktop.Apps.Browser;
@@ -40,7 +41,24 @@ public sealed partial class BrowserView : TabbedView
     }
 
     /// <summary>The page is as wide as the window.</summary>
-    private void Tell() => Tab?.SetWidth(PageArea.Bounds.Width);
+    private void Tell()
+    {
+        // A short page is a sheet of paper too, not a strip with darkness below.
+        Page.MinHeight = Math.Floor(PageArea.Bounds.Height);
+        Tab?.SetWidth(PageArea.Bounds.Width);
+    }
+
+    /// <summary>The keys belong to the question now, and not to the page below.</summary>
+    private void OnQuestionShown(object? sender, VisualTreeAttachmentEventArgs args) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            if (sender is TextBox { IsVisible: true } box)
+            {
+                box.Focus();
+                box.SelectAll();
+            }
+        },
+        DispatcherPriority.Input);
 
     protected override Size ArrangeOverride(Size finalSize)
     {
@@ -53,6 +71,13 @@ public sealed partial class BrowserView : TabbedView
     {
         if (Tab is not { } tab)
         {
+            return;
+        }
+
+        if (tab.Question is { } question && (args.Key is Key.Enter or Key.Escape))
+        {
+            (args.Key == Key.Enter ? question.AcceptCommand : question.RefuseCommand).Execute(null);
+            args.Handled = true;
             return;
         }
 

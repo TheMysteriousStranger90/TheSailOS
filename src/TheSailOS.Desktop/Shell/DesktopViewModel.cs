@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.History;
 using TheSailOS.Core.Notifications;
 using TheSailOS.Core.Preferences;
@@ -59,6 +60,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         _preferencesFile = new PreferencesFile(context.Runtime.System.Files);
         Preferences = _preferencesFile.Load(session, context.DefaultPreferences);
         context.Apply(Preferences);
+        Web = new WebProfile(context.Runtime.Cookies, session, context.Runtime.Clock);
 
         Notifications = new NotificationCenter(context.Runtime.Clock) { IsQuiet = Preferences.IsQuiet };
         Notifications.Changed += (_, _) => OnPropertyChanged(nameof(UnreadText));
@@ -103,6 +105,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private TimeMachine TimeMachine => _context.Runtime.System.TimeMachine;
 
     public ShellSession Session { get; }
+
+    /// <summary>What web sites remember about the user.</summary>
+    internal WebProfile Web { get; }
 
     public DesktopPreferences Preferences { get; private set; }
 

@@ -105,7 +105,10 @@ internal sealed class WebServer : IDisposable
         {
             if (line.Length == 0)
             {
-                return request.ToString();
+                // What was sent stands behind the headers.
+                char[] body = new char[int.TryParse(Header(request.ToString().Split('\n'), "Content-Length"), out int length) ? length : 0];
+                reader.ReadBlock(body);
+                return body.Length > 0 ? request.Append('\n').Append(body).ToString() : request.ToString();
             }
 
             request.Append(line).Append('\n');

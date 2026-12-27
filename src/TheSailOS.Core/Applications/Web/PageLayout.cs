@@ -8,15 +8,17 @@ public sealed class PageLayout
 
     private readonly PageFragment[] _fragments;
     private readonly List<int>[] _strips;
+    private readonly PageBox[] _boxes;
     private readonly IReadOnlyDictionary<string, double> _places;
 
-    internal PageLayout(double width, double height, IReadOnlyList<PageFragment> fragments, IReadOnlyList<string> links, IReadOnlyDictionary<string, double> places)
+    internal PageLayout(double width, double height, IReadOnlyList<PageFragment> fragments, IReadOnlyList<PageBox> boxes, IReadOnlyList<string> links, IReadOnlyDictionary<string, double> places)
     {
         Width = width;
         Height = height;
         Links = links;
         _places = places;
         _fragments = [.. fragments];
+        _boxes = [.. boxes];
         _strips = [.. Enumerable.Range(0, (int)(height / StripHeight) + 1).Select(static _ => new List<int>())];
         for (int i = 0; i < _fragments.Length; i++)
         {
@@ -50,6 +52,43 @@ public sealed class PageLayout
 
     /// <summary>The link at a place, or -1.</summary>
     public int FindLink(double x, double y) => GetVisible(y, y + 1).LastOrDefault(fragment => fragment.Link >= 0 && fragment.Contains(x, y))?.Link ?? -1;
+
+    /// <summary>The innermost element at a place, or <see langword="null"/> beside the page.</summary>
+    public HtmlNode? FindNode(double x, double y) =>
+        GetVisible(y, y + 1).LastOrDefault(fragment => fragment.Source is not null && fragment.Contains(x, y))?.Source
+        ?? Array.FindLast(_boxes, box => box.Contains(x, y))?.Node;
+
+    /// <summary>The field or button at a place, or <see langword="null"/>.</summary>
+    public PageControl? FindControl(double x, double y) => GetVisible(y, y + 1).FirstOrDefault(fragment => fragment.Control is not null && fragment.Contains(x, y))?.Control;
+
+    /// <summary>The state of the page it was made from, see <see cref="WebPage.Version"/>.</summary>
+    internal int Version { get; init; }
+
+    /// <summary>The fields and buttons, in the order of the page.</summary>
+    public IEnumerable<PageFragment> Controls => _fragments.Where(static fragment => fragment.Control is not null);
+
+    /// <summary>The room of an element with everything in it, or <see langword="null"/> if it cannot be seen.</summary>
+    public (double X, double Y, double Width, double Height)? FindRoom(HtmlNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (Array.Find(_boxes, box => box.Node == node) is { } room)
+        {
+            return (room.X, room.Y, room.Width, room.Height);
+        }
+
+        // Something in a line has no box of its own, only pieces.
+        double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+        foreach (PageFragment fragment in _fragments)
+        {
+            if (fragment.Source is { } source && node.Contains(source))
+            {
+                (left, top) = (Math.Min(left, fragment.X), Math.Min(top, fragment.Y));
+                (right, bottom) = (Math.Max(right, fragment.X + fragment.Width), Math.Max(bottom, fragment.Y + fragment.Height));
+            }
+        }
+
+        return right > left ? (left, top, right - left, bottom - top) : null;
+    }
 
     /// <summary>Where something with a name is, for addresses such as <c>page.html#chapter</c>.</summary>
     public double? FindPlace(string name) => _places.TryGetValue(name, out double place) ? place : null;

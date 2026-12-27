@@ -42,6 +42,25 @@
       <ScrollViewer x:Name="PageScroller" IsVisible="{Binding Tab.HasPage}" HorizontalScrollBarVisibility="Disabled">
         <b:PageView x:Name="Page" Tab="{Binding Tab}" HorizontalAlignment="Left" VerticalAlignment="Top" />
       </ScrollViewer>
+      <Border x:Name="PageShade" Background="#80000000" IsVisible="{Binding Tab.Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Content="{Binding Tab.Question}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="b:PageQuestionViewModel">
+              <Border Classes="panel" MaxWidth="460" MinWidth="320" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,48">
+                <StackPanel Spacing="14">
+                  <TextBlock Classes="muted" Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                  <ScrollViewer MaxHeight="220"><TextBlock x:Name="PageQuestionText" Text="{Binding Text}" TextWrapping="Wrap" /></ScrollViewer>
+                  <TextBox x:Name="PageQuestionBox" Classes="small" Text="{Binding Value}" IsVisible="{Binding HasField}" AttachedToVisualTree="OnQuestionShown" />
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                    <Button x:Name="PageQuestionNo" Classes="sail text" Content="{Binding L.Current.Cancel}" Command="{Binding RefuseCommand}" IsVisible="{Binding HasChoice}" />
+                    <Button x:Name="PageQuestionYes" Classes="sail primary text" Content="OK" Command="{Binding AcceptCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </Border>
       <StackPanel Spacing="16" MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Tab.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock x:Name="PageError" Text="{Binding Tab.Error}" FontSize="17" TextWrapping="Wrap" TextAlignment="Center" />
         <Button x:Name="TryAgainButton" Classes="sail primary text" HorizontalAlignment="Center" Content="{Binding L.Current.Apps.TryAgain}" Command="{Binding Tab.ReloadCommand}" />
@@ -84,6 +103,11 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <WrapPanel Margin="0,18,0,0">
+            <CheckBox x:Name="RunScriptsBox" Focusable="False" IsChecked="{Binding RunsScripts}" Content="{Binding L.Current.Apps.RunScripts}" FontSize="13" Margin="0,0,20,0" />
+            <CheckBox x:Name="KeepCookiesBox" Focusable="False" IsChecked="{Binding KeepsCookies}" Content="{Binding L.Current.Apps.KeepCookies}" FontSize="13" Margin="0,0,20,0" />
+            <Button x:Name="ClearCookiesButton" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.ClearCookies}" FontSize="13" Command="{Binding ClearCookiesCommand}" />
+          </WrapPanel>
         </StackPanel>
       </ScrollViewer>
       <Border x:Name="StatusLine" Background="{DynamicResource Sail.Panel}" CornerRadius="0,4,0,0" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" MaxWidth="700"

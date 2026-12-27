@@ -117,6 +117,53 @@
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource Sail.Muted}" />
   </Style>
+  <!-- Fields in web pages. Pages are bright whatever the theme is, so the colours are fixed. -->
+  <Style Selector="TextBox.page">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="#202023" />
+    <Setter Property="CaretBrush" Value="#202023" />
+    <Setter Property="SelectionBrush" Value="#68217A" />
+    <Setter Property="SelectionForegroundBrush" Value="White" />
+    <Setter Property="PlaceholderForeground" Value="#6E6E7A" />
+  </Style>
+  <Style Selector="TextBox.page /template/ Border#PART_BorderElement, TextBox.page:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#8F8F9D" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox.page:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#68217A" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="TextBox.page:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#ECECF0" />
+  </Style>
+  <Style Selector="TextBox.wrong /template/ Border#PART_BorderElement, TextBox.wrong:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="#C62828" />
+  </Style>
+  <Style Selector="ComboBox.page">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="#202023" />
+  </Style>
+  <Style Selector="ComboBox.page /template/ Border#Background, ComboBox.page:pointerover /template/ Border#Background, ComboBox.page:pressed /template/ Border#Background">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#8F8F9D" />
+  </Style>
+  <Style Selector="ComboBox.page /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Foreground" Value="#202023" />
+  </Style>
+
   <Style Selector="ListBox.plain">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />

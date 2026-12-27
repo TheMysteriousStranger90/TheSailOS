@@ -10,6 +10,9 @@ internal static unsafe class GarbageCollectorPlug
 {
     private const string Collector = "Cosmos.Kernel.Core.Memory.GarbageCollector.GarbageCollector, Cosmos.Kernel.Core";
 
+    /// <summary>What is larger gets a piece of its own.</summary>
+    private const uint LargestShared = 8192;
+
     /// <summary>The last bytes of a piece. The second half belongs to the object behind it, as its header.</summary>
     private const uint SlotSize = 8;
 
@@ -21,12 +24,23 @@ internal static unsafe class GarbageCollectorPlug
     /// the four bytes before it. For the first object of a piece they lie outside of what was cleared, so it got
     /// those of the object that died there: two objects shared a lock, and in the end Monitor.Enter failed for good.
     /// </summary>
+    /// <remarks>
+    /// Large objects also have to leave something for the small ones, whose place nobody checks: without it a text that
+    /// grows until the memory is full would stop the kernel. For a large one the caller gets an exception.
+    /// </remarks>
     [PlugMember]
     private static bool SetupTlab(ref AllocContext ac, void* buffer, uint bufferSize)
     {
         ((uint*)buffer)[-1] = 0;
         ac.AllocPtr = (byte*)buffer;
         ac.AllocLimit = (byte*)buffer + bufferSize;
+        if (bufferSize > LargestShared && MemoryReserve.IsTouched)
+        {
+            // Cosmos has taken it already. Without giving it back, each refusal would make the memory smaller for good.
+            StampUnusedTlab(ref ac);
+            return false;
+        }
+
         return true;
     }
 

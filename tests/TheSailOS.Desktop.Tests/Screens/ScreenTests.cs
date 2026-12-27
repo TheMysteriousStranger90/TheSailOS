@@ -92,6 +92,7 @@ public sealed class ScreenTests : IDisposable
         UsePlanners();
         UsePlayer();
         UseBrowser();
+        UseForms();
         PlugInSticks();
         LetOthersIn();
         PlayGames();
@@ -1071,6 +1072,85 @@ public sealed class ScreenTests : IDisposable
         Save("downloads-done");
         Press(Key.Q, KeyModifiers.Alt);
         Assert.Empty(Desktop.Windows);
+    }
+
+    /// <summary>A page with fields and a script, used as somebody would use it.</summary>
+    private void UseForms()
+    {
+        using var server = new WebServer();
+        server.Add("/order", """
+            <!DOCTYPE html><html><head><title>Order</title><style>body { font-family: sans-serif; background: #F4F6FB } form { max-width: 560px; margin: 0 auto; background: white; border: 1px solid #D0D4E0; padding: 16px 24px }
+            #send { background: #68217A; color: white; border: 1px solid #68217A } .done { color: #1B7F3B; font-weight: bold }</style></head><body>
+            <form action=/sent method=post><h1>Order a boat</h1><p><label for=name>Name</label> <input id=name name=name placeholder="Your name" required> <input type=password name=secret size=10>
+            <p><select id=kind name=kind><option value=s>Sloop<option value=k>Ketch<option value=y>Yawl</select> <label><input type=checkbox id=crew name=crew> With a crew</label>
+            <label><input type=radio name=sail value=w checked> White</label> <label><input type=radio id=red name=sail value=r> Red</label>
+            <p><textarea id=note name=note rows=3 cols=40>Please hurry</textarea><p id=price>Price: 100</p><p><button id=send>Send</button> <button type=button disabled>Later</button> <button type=button id=ask>Help</button></form>
+            <script>
+            const $ = id => document.getElementById(id), show = () => { $('price').textContent = 'Price: ' + (100 + $('kind').selectedIndex * 50 + ($('crew').checked ? 25 : 0)) + ' for ' + $('name').value; $('price').className = 'done' };
+            for (const id of ['name', 'kind', 'crew']) $(id).addEventListener('input', show);
+            $('ask').onclick = () => { $('ask').textContent = confirm('Do you need help?') ? 'Help is coming' : 'Alone' };
+            </script></body></html>
+            """, "Content-Type: text/html; charset=utf-8");
+        server.Add("/sent", "<title>Sent</title><h1>Thank you", "Content-Type: text/html", "Set-Cookie: order=1");
+
+        OpenFromMenu("browser");
+        Click("AddressBox");
+        Type(server["/order"].AbsoluteUri);
+        Press(Key.Enter);
+        BrowserTabViewModel tab = Content<BrowserViewModel>().Tab!;
+        WaitUntil(() => tab is { Title: "Order", IsLoading: false, Runtime.IsIdle: true });
+        Save("form-page");
+
+        // Without a name nothing is sent, and the field gets the keys.
+        ClickOn("send");
+        WaitUntil(() => Fields().Any(static box => box.IsFocused));
+        Save("form-wrong");
+        Assert.Single(server.Requests);
+        Type("Anna");
+        WaitUntil(() => tab.Layout!.GetText().Contains("Price: 100 for Anna", StringComparison.Ordinal));
+        ClickOn("crew");
+        ClickOn("red");
+        WaitUntil(() => tab.Layout!.GetText().Contains("Price: 125 for Anna", StringComparison.Ordinal));
+
+        ComboBox kinds = Host.View.GetVisualDescendants().OfType<ComboBox>().Single(static box => box.Classes.Contains("page"));
+        ClickOn("kind");
+        WaitUntil(() => kinds.IsDropDownOpen);
+        Save("form-list");
+        Press(Key.Down);
+        Press(Key.Enter);
+        WaitUntil(() => tab.Layout!.GetText().Contains("Price: 175 for Anna", StringComparison.Ordinal));
+        AssertScreenIsUpToDate();
+
+        ClickOn("ask");
+        WaitUntil(() => tab.Question is not null);
+        Save("form-question");
+        Click("PageQuestionYes");
+        WaitUntil(() => tab.Layout!.Controls.Any(static button => button.Text == "Help is coming"));
+        ClickOn("note");
+        WaitUntil(() => Fields().Any(static box => box is { IsFocused: true, AcceptsReturn: true }));
+        Press(Key.End);
+        Type("!");
+        Save("form-filled");
+
+        // Enter in a line sends the form too.
+        ClickOn("name");
+        WaitUntil(() => Fields().Any(static box => box is { IsFocused: true, AcceptsReturn: false }));
+        Press(Key.Enter);
+        WaitUntil(() => tab is { Title: "Sent", IsLoading: false });
+        Assert.EndsWith("name=Anna&secret=&kind=k&crew=on&sail=r&note=Please+hurry%21", server.Requests.Last(), StringComparison.Ordinal);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+
+        IEnumerable<TextBox> Fields() => Host.View.GetVisualDescendants().OfType<TextBox>().Where(static box => box.Classes.Contains("page"));
+
+        void ClickOn(string id)
+        {
+            WaitUntil(() => tab.Runtime!.IsIdle);
+            PageFragment fragment = tab.Layout!.Controls.Single(button => button.Control!.Node["id"] == id);
+            PixelRect page = BoundsOf("Page", Desktop.Manager.Active);
+            ScrollViewer scroller = Host.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static viewer => viewer.Name == "PageScroller");
+            ClickAt(page.X + (int)(fragment.X + (fragment.Width / 2)), page.Y + (int)(fragment.Y - scroller.Offset.Y + (fragment.Height / 2)));
+        }
     }
 
     private void PlugInSticks()

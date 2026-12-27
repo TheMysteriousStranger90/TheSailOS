@@ -23,6 +23,12 @@ public sealed class WebAnswer : IDisposable
 
     public int Status => _head.Status;
 
+    /// <summary>The words behind the number, such as <c>Not Found</c>. Often empty.</summary>
+    public string Reason => _head.Reason;
+
+    /// <summary>Whether the server is in the local network.</summary>
+    public bool IsLocal { get; internal init; }
+
     /// <summary>Such as <c>text/html; charset=utf-8</c>, or empty.</summary>
     public string ContentType => GetHeader("Content-Type");
 
@@ -40,6 +46,9 @@ public sealed class WebAnswer : IDisposable
         Status == 206 && GetHeader("Content-Range").StartsWith(string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $"bytes {position}-"), StringComparison.OrdinalIgnoreCase);
 
     public string GetHeader(string name) => _head[name];
+
+    /// <summary>All lines before the contents, but for cookies: no script may see those.</summary>
+    public IReadOnlyDictionary<string, string> Headers => _head.Headers;
 
     /// <returns>0 at the end.</returns>
     /// <exception cref="WebFailedException">The connection broke before the end.</exception>

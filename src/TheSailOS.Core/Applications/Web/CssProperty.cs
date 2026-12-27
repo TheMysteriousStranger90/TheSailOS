@@ -19,6 +19,7 @@ internal enum CssProperty
     ListStyle,
     VerticalAlign,
     Visibility,
+    Opacity,
     Display,
     FlexDirection,
     Position,

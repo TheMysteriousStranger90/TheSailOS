@@ -8,8 +8,11 @@ internal sealed class StyleResolver(StyleSheet sheet, double width)
     private const double MinimumFontSize = 9;
     private const double MaximumFontSize = 72;
 
-    /// <summary>Pages leave a lot of room for things that are not there without JavaScript.</summary>
+    /// <summary>Pages leave a lot of room for things that are not there.</summary>
     private const double MaximumSpace = 80;
+
+    /// <summary>For notes in the page.</summary>
+    private static readonly PageStyle s_nothing = new(new TextStyle(16, CssColor.Black)) { Display = PageDisplay.None };
 
     private static readonly string[] s_fontSizes = ["", "10px", "13px", "16px", "18px", "24px", "32px", "48px"];
 
@@ -17,8 +20,11 @@ internal sealed class StyleResolver(StyleSheet sheet, double width)
     internal const string Defaults = """
         html, body, address, article, aside, blockquote, center, dd, details, dialog, dir, div, dl, dt, fieldset, figcaption, figure, footer, form,
         h1, h2, h3, h4, h5, h6, header, hgroup, hr, legend, main, menu, nav, ol, p, pre, search, section, summary, ul, xmp, optgroup { display: block }
-        head, script, style, title, meta, link, template, svg, math, iframe, object, embed, video, audio, canvas, map, area, select, input, textarea, datalist,
-        button, progress, meter, param, source, track, noembed, noframes, colgroup, col, rp, [hidden], dialog { display: none }
+        head, script, style, title, meta, link, template, svg, math, iframe, object, embed, video, audio, canvas, map, area, datalist,
+        progress, meter, param, source, track, noembed, noframes, colgroup, col, rp, [hidden], dialog, input[type=hidden], details:not([open]) > * { display: none }
+        dialog[open], details > summary { display: block }
+        input, textarea, select, button { font-size: 14px; color: #202023; text-transform: none; font-weight: normal; font-style: normal }
+        button, input[type=submit], input[type=button], input[type=reset] { background: #ECECF0; border: 1px solid #8F8F9D; padding: 4px 12px }
         li { display: list-item }
         table { display: table }
         thead, tbody, tfoot { display: table-row-group }
@@ -67,9 +73,9 @@ internal sealed class StyleResolver(StyleSheet sheet, double width)
         while (waiting.TryPop(out var next))
         {
             (HtmlNode node, PageStyle parent) = next;
-            if (node.IsText)
+            if (!node.IsElement)
             {
-                node.Style = parent;
+                node.Style = node.IsText ? parent : s_nothing;
                 continue;
             }
 
@@ -78,6 +84,7 @@ internal sealed class StyleResolver(StyleSheet sheet, double width)
             {
                 foreach (HtmlNode child in node.Children)
                 {
+                    child.Surroundings = node.Surroundings | node.Bits;
                     waiting.Push((child, node.Style));
                 }
             }
@@ -311,6 +318,8 @@ internal sealed class StyleResolver(StyleSheet sheet, double width)
                 };
             case CssProperty.Visibility:
                 return style with { IsHidden = value is "hidden" or "collapse" };
+            case CssProperty.Opacity:
+                return style with { IsClear = value.TrimEnd('%') is "0" or "0.0" or ".0" };
             case CssProperty.Display:
                 return ParseDisplay(value) is { } display ? style with { Display = display } : style;
             case CssProperty.Width:

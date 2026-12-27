@@ -69,6 +69,7 @@ public sealed class SystemRuntime
         Downloads = new DownloadManager(system, disks, Processes, Sessions);
         Bookmarks = new BookmarkList(system.Files);
         Visits = new VisitList(system.Files, clock);
+        Cookies = new CookieList(system.Files);
 
         Certificate = new ServerCertificate(system.Store, clock);
         Remote = new RemoteAccess(system, Sessions, network);
@@ -131,6 +132,9 @@ public sealed class SystemRuntime
 
     /// <summary>The pages the users have seen.</summary>
     public VisitList Visits { get; }
+
+    /// <summary>What web sites want to be told again.</summary>
+    public CookieList Cookies { get; }
 
     public SoundPlayer Sound { get; }
 

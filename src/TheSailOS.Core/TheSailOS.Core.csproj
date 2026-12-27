@@ -10,11 +10,17 @@
     <PackageReference Include="BouncyCastle.Cryptography" />
     <!-- HTTP and HTTPS on the sockets of .NET, in spite of its name without a reference to Cosmos. -->
     <PackageReference Include="Cosmos.Network.Http" />
+    <!-- JavaScript for web pages: an interpreter in managed code, which needs no code made at run time (BSD-2-Clause). -->
+    <PackageReference Include="Jint" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- That package has classes with the same names. -->
     <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Applications/Web/Scripts/Page.js" LogicalName="Page.js" />
   </ItemGroup>
 
   <ItemGroup>

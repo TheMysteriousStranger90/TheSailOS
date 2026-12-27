@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TheSailOS.Core.Applications.Web;
 
 /// <summary>Says which elements a rule is for, such as <c>ul.menu > li a[href]</c>.</summary>
@@ -5,6 +7,8 @@ internal sealed class CssSelector
 {
     /// <summary>The search for a match is recursive.</summary>
     private const int MaximumParts = 12;
+    private const int MaximumSteps = 2000;
+    private const int MaximumBrackets = 5;
 
     private readonly Part[] _parts;
 
@@ -50,6 +54,9 @@ internal sealed class CssSelector
 
     /// <summary>What every element it is for has: <c>#name</c>, <c>.class</c>, <c>element</c>, or empty.</summary>
     public string Key { get; }
+
+    /// <summary>Whether it can never be true, such as what is under the mouse.</summary>
+    public bool IsDead => Array.Exists(_parts, static part => Array.Exists(part.Conditions, static condition => condition.Kind == ConditionKind.Never));
 
     /// <returns><see langword="null"/> if it asks for something that is not known here, or that never happens without a mouse.</returns>
     public static CssSelector? Parse(string text)
@@ -106,7 +113,12 @@ internal sealed class CssSelector
         return new CssSelector([.. parts]);
     }
 
-    public bool Matches(HtmlNode node) => (_surroundings & ~node.Surroundings) == 0 && Matches(node, _parts.Length - 1);
+    public bool Matches(HtmlNode node)
+    {
+        // "a b c d" may be looked for in very many ways in a deep page that was made for that.
+        int steps = MaximumSteps;
+        return (_surroundings & ~node.Surroundings) == 0 && Matches(node, _parts.Length - 1, ref steps);
+    }
 
     private static Condition? ReadCondition(string text, ref int position)
     {
@@ -184,7 +196,7 @@ internal sealed class CssSelector
         string argument = "";
         if (position < text.Length && text[position] == '(')
         {
-            int end = text.IndexOf(')', position);
+            int end = FindEnd(text, position);
             if (end < 0)
             {
                 return null;
@@ -200,14 +212,87 @@ internal sealed class CssSelector
             "root" => new Condition(ConditionKind.Element, "html"),
             "first-child" => new Condition(ConditionKind.First, ""),
             "last-child" => new Condition(ConditionKind.Last, ""),
+            "only-child" => new Condition(ConditionKind.Only, ""),
+            "first-of-type" => new Condition(ConditionKind.FirstOfType, ""),
+            "last-of-type" => new Condition(ConditionKind.LastOfType, ""),
+            "nth-child" when ParseSteps(argument) is { } steps => new Condition(ConditionKind.Nth, "") { Steps = steps },
+            "empty" => new Condition(ConditionKind.Empty, ""),
+            "checked" => new Condition(ConditionKind.Checked, ""),
+            "disabled" => new Condition(ConditionKind.Attribute, "disabled"),
+            "enabled" => new Condition(ConditionKind.Not, "") { Inner = [new Condition(ConditionKind.Attribute, "disabled")] },
             "not" when Parse(argument) is { _parts: [var inner] } => new Condition(ConditionKind.Not, "") { Inner = inner.Conditions },
             "is" or "where" when Parse(argument) is { _parts: [{ Conditions: [var only] }] } => only,
+            "not" when ParseList(argument) is { } none => new Condition(ConditionKind.NoneOf, "") { Choices = none },
+            "is" or "where" or "matches" when ParseList(argument) is { } any => new Condition(ConditionKind.AnyOf, "") { Choices = any },
+            "defined" => new Condition(ConditionKind.Any, ""),
+
+            // Nothing here looks different because of the mouse or the keys.
+            "hover" or "focus" or "focus-visible" or "focus-within" or "active" or "visited" or "target" or "fullscreen" or "modal" or "indeterminate" or "autofill" or "popover-open" or "host" =>
+                new Condition(ConditionKind.Never, ""),
             _ => null,
         };
     }
 
-    private bool Matches(HtmlNode node, int index)
+    private static CssSelector[]? ParseList(string text)
     {
+        CssSelector?[] all = [.. StyleSheet.SplitOutside(text, ',').Select(static part => Parse(part.Trim()))];
+        return all.Length > 0 && Array.TrueForAll(all, static each => each is not null) ? [.. all.OfType<CssSelector>()] : null;
+    }
+
+    /// <summary>The bracket that closes the one at a place.</summary>
+    private static int FindEnd(string text, int start)
+    {
+        int depth = 0;
+        for (int i = start; i < text.Length; i++)
+        {
+            depth += text[i] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (depth == 0)
+            {
+                return i;
+            }
+
+            if (depth > MaximumBrackets)
+            {
+                break;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Such as <c>2n+1</c>, <c>odd</c> or <c>3</c>.</summary>
+    private static (int Step, int Start)? ParseSteps(string text)
+    {
+        text = text.Replace(" ", "", StringComparison.Ordinal);
+        switch (text)
+        {
+            case "odd":
+                return (2, 1);
+            case "even":
+                return (2, 0);
+        }
+
+        int mark = text.IndexOf('n', StringComparison.OrdinalIgnoreCase);
+        if (mark < 0)
+        {
+            return ReadNumber(text) is { } only ? (0, only) : null;
+        }
+
+        int? step = text[..mark] switch { "" or "+" => 1, "-" => -1, var number => ReadNumber(number) };
+        int? start = mark + 1 == text.Length ? 0 : ReadNumber(text[(mark + 1)..]);
+        return step is { } a && start is { } b ? (a, b) : null;
+
+        static int? ReadNumber(string number) =>
+            int.TryParse(number, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value) && Math.Abs(value) < 1_000_000 ? value : null;
+    }
+
+    private bool Matches(HtmlNode node, int index, ref int steps)
+    {
+        if (--steps < 0)
+        {
+            return false;
+        }
+
         Part part = _parts[index];
         foreach (Condition condition in part.Conditions)
         {
@@ -225,13 +310,13 @@ internal sealed class CssSelector
         switch (part.Relation)
         {
             case '>':
-                return node.Parent is { } parent && Matches(parent, index - 1);
+                return node.Parent is { } parent && Matches(parent, index - 1, ref steps);
             case '+':
-                return GetPrevious(node) is { } previous && Matches(previous, index - 1);
+                return GetPrevious(node) is { } previous && Matches(previous, index - 1, ref steps);
             case '~':
                 for (HtmlNode? before = GetPrevious(node); before is not null; before = GetPrevious(before))
                 {
-                    if (Matches(before, index - 1))
+                    if (Matches(before, index - 1, ref steps))
                     {
                         return true;
                     }
@@ -241,7 +326,7 @@ internal sealed class CssSelector
             default:
                 for (HtmlNode? above = node.Parent; above is not null; above = above.Parent)
                 {
-                    if (Matches(above, index - 1))
+                    if (Matches(above, index - 1, ref steps))
                     {
                         return true;
                     }
@@ -255,7 +340,7 @@ internal sealed class CssSelector
     {
         for (int i = node.Index - 1; i >= 0 && node.Parent is { } parent; i--)
         {
-            if (!parent.Children[i].IsText)
+            if (parent.Children[i].IsElement)
             {
                 return parent.Children[i];
             }
@@ -273,7 +358,16 @@ internal sealed class CssSelector
         Attribute,
         First,
         Last,
+        Only,
+        FirstOfType,
+        LastOfType,
+        Nth,
+        Empty,
+        Checked,
         Not,
+        AnyOf,
+        NoneOf,
+        Never,
     }
 
     /// <param name="Relation">How the part before stands to this one: a space for anywhere above.</param>
@@ -289,6 +383,10 @@ internal sealed class CssSelector
 
         public Condition[] Inner { get; init; } = [];
 
+        public CssSelector[] Choices { get; init; } = [];
+
+        public (int Step, int Start) Steps { get; init; }
+
         public bool Matches(HtmlNode node) => Kind switch
         {
             ConditionKind.Any => true,
@@ -297,9 +395,22 @@ internal sealed class CssSelector
             ConditionKind.Class => Array.IndexOf(node.ClassNames, Name) >= 0,
             ConditionKind.Attribute => node[Name] is { } value && Compare(value),
             ConditionKind.First => GetPrevious(node) is null,
-            ConditionKind.Last => node.Parent is { } parent && !parent.Children.Skip(node.Index + 1).Any(static other => !other.IsText),
+            ConditionKind.Last => IsLast(node),
+            ConditionKind.Only => IsLast(node) && GetPrevious(node) is null,
+            ConditionKind.FirstOfType => node.Parent is { } parent && !parent.Children.Take(node.Index).Any(other => other.Name == node.Name),
+            ConditionKind.LastOfType => node.Parent is { } parent && !parent.Children.Skip(node.Index + 1).Any(other => other.Name == node.Name),
+            ConditionKind.Nth => node.Parent is { } parent && IsInSteps(1 + parent.Children.Take(node.Index).Count(static other => other.IsElement)),
+            ConditionKind.Empty => !node.Children.Any(static child => child.IsElement || child.IsText),
+            ConditionKind.Checked => PageForm.IsChosen(node),
+            ConditionKind.AnyOf => Array.Exists(Choices, choice => choice.Matches(node)),
+            ConditionKind.NoneOf => !Array.Exists(Choices, choice => choice.Matches(node)),
+            ConditionKind.Never => false,
             _ => !Array.TrueForAll(Inner, condition => condition.Matches(node)),
         };
+
+        private static bool IsLast(HtmlNode node) => node.Parent is { } parent && !parent.Children.Skip(node.Index + 1).Any(static other => other.IsElement);
+
+        private bool IsInSteps(int place) => Steps.Step == 0 ? place == Steps.Start : (place - Steps.Start) % Steps.Step == 0 && (place - Steps.Start) / Steps.Step >= 0;
 
         private bool Compare(string value) => Comparison switch
         {

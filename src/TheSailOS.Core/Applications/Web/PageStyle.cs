@@ -17,6 +17,12 @@ public sealed record PageStyle(TextStyle Text)
 
     public bool IsHidden { get; init; }
 
+    /// <summary>
+    /// Whether it is as clear as glass. Texts are shown all the same, because many pages let them appear only with a script, but
+    /// not the boxes that lie unseen behind a picture of themselves.
+    /// </summary>
+    public bool IsClear { get; init; }
+
     /// <summary>What stands before the items of a list: <c>disc</c>, <c>decimal</c>, <c>none</c>...</summary>
     public string Marker { get; init; } = "disc";
 

@@ -30,6 +30,7 @@ public sealed class StyleSheet
         ["list-style-type"] = CssProperty.ListStyle,
         ["vertical-align"] = CssProperty.VerticalAlign,
         ["visibility"] = CssProperty.Visibility,
+        ["opacity"] = CssProperty.Opacity,
         ["display"] = CssProperty.Display,
         ["flex-direction"] = CssProperty.FlexDirection,
         ["flex-flow"] = CssProperty.FlexDirection,
@@ -293,7 +294,7 @@ public sealed class StyleSheet
         return end;
     }
 
-    private bool IsWanted(string head)
+    internal bool IsWanted(string head)
     {
         if (!head.StartsWith("@media", StringComparison.OrdinalIgnoreCase))
         {
@@ -361,7 +362,7 @@ public sealed class StyleSheet
 
         foreach (string part in parts)
         {
-            if (CssSelector.Parse(part) is { } selector)
+            if (CssSelector.Parse(part) is { IsDead: false } selector)
             {
                 string key = selector.Key;
                 if (!_rules.TryGetValue(key, out List<CssRule>? rules))

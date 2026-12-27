@@ -27,6 +27,8 @@ public static class PreferencesText
         Add("quiet", Flag(preferences.IsQuiet));
         Add("notification-sound", Flag(preferences.HasNotificationSound));
         Add("keep-visits", Flag(preferences.KeepsVisits));
+        Add("keep-cookies", Flag(preferences.KeepsCookies));
+        Add("run-scripts", Flag(preferences.RunsScripts));
         Add("notification-seconds", Number(preferences.NotificationSeconds));
         Add("12-hours", Flag(preferences.Uses12Hours));
         Add("seconds", Flag(preferences.ShowsSeconds));
@@ -93,6 +95,8 @@ public static class PreferencesText
         "quiet" => old with { IsQuiet = Read(value, old.IsQuiet) },
         "notification-sound" => old with { HasNotificationSound = Read(value, old.HasNotificationSound) },
         "keep-visits" => old with { KeepsVisits = Read(value, old.KeepsVisits) },
+        "keep-cookies" => old with { KeepsCookies = Read(value, old.KeepsCookies) },
+        "run-scripts" => old with { RunsScripts = Read(value, old.RunsScripts) },
         "notification-seconds" => old with { NotificationSeconds = Read(value, DesktopPreferences.NotificationSecondsRange, old.NotificationSeconds) },
         "12-hours" => old with { Uses12Hours = Read(value, old.Uses12Hours) },
         "seconds" => old with { ShowsSeconds = Read(value, old.ShowsSeconds) },

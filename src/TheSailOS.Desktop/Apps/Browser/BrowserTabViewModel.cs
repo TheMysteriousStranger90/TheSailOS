@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Applications.Web;
+using TheSailOS.Core.Applications.Web.Scripts;
 using TheSailOS.Core.Network.Web;
 using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;
@@ -21,9 +22,20 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
     private const long PictureInterval = 1500;
     private const int KeptPages = 4;
 
+    /// <summary>A page may send its reader on, but not round and round.</summary>
+    private const int MaximumOwnMoves = 8;
+    private const long OwnMovesInterval = 30_000;
+
     private readonly List<Entry> _entries = [];
     private readonly Dictionary<string, Bitmap> _pictures = [];
-    private readonly Dictionary<string, (int Width, int Height)> _pictureSizes = [];
+    private readonly HashSet<string> _triedPictures = [];
+    private readonly Queue<long> _ownMoves = [];
+
+    /// <summary>Replaced and never changed, because scripts lay out the page on their threads.</summary>
+    private Dictionary<string, (int Width, int Height)> _pictureSizes = [];
+    private long _pixels;
+    private bool _isLoadingPictures;
+    private bool _wantsPictures;
     private int _index = -1;
     private WebPage? _page;
 
@@ -41,6 +53,9 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
 
     /// <summary>The page should be scrolled to a height.</summary>
     public event Action<double>? ScrollRequested;
+
+    /// <summary>A field should get the keys, or none. The flag says that something is wrong with what stands in it.</summary>
+    public event Action<HtmlNode?, bool>? FieldRequested;
 
     public Localizer L => owner.L;
 
@@ -92,6 +107,13 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
     [ObservableProperty]
     public partial bool IsBookmarked { get; private set; }
 
+    /// <summary>What a page wants to know before it goes on.</summary>
+    [ObservableProperty]
+    public partial PageQuestionViewModel? Question { get; private set; }
+
+    /// <summary>The page with its forms and scripts, or <see langword="null"/> while there is none.</summary>
+    public PageRuntime? Runtime { get; private set; }
+
     /// <summary>What was found, in the order of the page.</summary>
     public IReadOnlyList<IReadOnlyList<PageMatch>> Matches { get; private set; } = [];
 
@@ -119,11 +141,19 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
     public void Dispose()
     {
         _loading?.Cancel();
+        Runtime?.Dispose();
+        Question?.Refuse();
         ForgetPictures();
+        _page = null;
     }
 
     /// <summary>Opens a page.</summary>
-    public void Go(Uri address)
+    public void Go(Uri address) => Go(address, null, isInPlace: false);
+
+    /// <param name="address">Its address.</param>
+    /// <param name="from">The page that leads there, or <see langword="null"/> if the user has typed the address.</param>
+    /// <param name="isInPlace">Whether there is no way back to the page before.</param>
+    private void Go(Uri address, Uri? from, bool isInPlace)
     {
         ArgumentNullException.ThrowIfNull(address);
         address = WebSearch.Unwrap(address);
@@ -131,12 +161,13 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         // A place on the same page needs no server.
         if (_page is not null && Address is { } current && address.Fragment.Length > 1 && WebAddress.WithoutFragment(address) == WebAddress.WithoutFragment(current))
         {
-            Push(new Entry(address) { Page = _page });
+            Push(new Entry(address) { Page = _page }, isInPlace);
+            Runtime?.MoveTo(address, null, isMove: false);
             GoToFragment();
             return;
         }
 
-        Push(new Entry(address));
+        Push(new Entry(address) { From = from }, isInPlace);
         _ = LoadAsync(_entries[_index]);
     }
 
@@ -152,7 +183,88 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
     }
 
     /// <summary>The view tells what can be seen, for coming back later.</summary>
-    internal void NotePlace(double place) => _place = Math.Max(0, place);
+    internal void NotePlace(double place, double height)
+    {
+        _place = Math.Max(0, place);
+        Runtime?.SetWindow(new PageWindow(_place, _width, height));
+    }
+
+    /// <summary>Whether a page is the one in this tab.</summary>
+    internal bool IsShowing(WebPage page) => _page == page;
+
+    /// <summary>A script has changed the page.</summary>
+    internal void ShowNewState()
+    {
+        if (_page is { } page)
+        {
+            _ = LayAsync();
+            _ = LoadPicturesAsync(page, _loading?.Token ?? CancellationToken.None);
+        }
+    }
+
+    /// <summary>Makes a layout on the thread of a script that measures something.</summary>
+    internal PageLayout? LayForScript(WebPage page)
+    {
+        Dictionary<string, (int Width, int Height)> sizes = _pictureSizes;
+        return _width > 0 ? page.Lay(PageFonts.Instance, _width, source => sizes.TryGetValue(source, out var size) ? size : null) : null;
+    }
+
+    /// <summary>Asks the reader something for a page, or for the browser itself.</summary>
+    internal void Ask(PageQuestion question, Action<string?> answer, string? title = null)
+    {
+        // Only one at a time: the one before gets no for an answer.
+        Question?.Refuse();
+        Question = new PageQuestionViewModel(L, title ?? TextSet.Format(L.Current.Apps.PageSays, Address?.Host ?? ""), question, text =>
+        {
+            Question = null;
+            answer(text);
+            PageChanged?.Invoke();
+        });
+    }
+
+    /// <summary>Does what a page wants, after a click or because of a script.</summary>
+    internal void Handle(PageRequest request)
+    {
+        switch (request.Kind)
+        {
+            case PageRequestKind.Go when request.Address is not { } address:
+                owner.Shell.Notifications.Add(L.Current.Apps.LinkNotSupported);
+                break;
+            case PageRequestKind.Go when request.IsNewTab && request.Body is null:
+                owner.OpenInNewTab(WebSearch.Unwrap(request.Address!));
+                break;
+            case PageRequestKind.Go when MayMove():
+                // A page that sends its reader on at once would catch whoever goes back.
+                bool isInPlace = request.IsInPlace || Runtime?.HasGesture == false;
+                if (request.Body is null)
+                {
+                    Go(request.Address!, _page?.Address, isInPlace);
+                }
+                else
+                {
+                    Push(new Entry(request.Address!) { Body = request.Body, From = _page?.Address }, isInPlace);
+                    _ = LoadAsync(_entries[_index]);
+                }
+
+                break;
+            case PageRequestKind.Reload when MayMove() && _index >= 0:
+                _entries[_index].Page = null;
+                _ = LoadAsync(_entries[_index]);
+                break;
+            case PageRequestKind.Move when MayMove():
+                Move((int)request.Place);
+                break;
+            case PageRequestKind.Rename:
+                Push(new Entry(request.Address!) { Page = _page, State = request.State, From = _index >= 0 ? _entries[_index].From : null }, request.IsInPlace);
+                break;
+            case PageRequestKind.Scroll:
+                ScrollRequested?.Invoke(request.Place);
+                break;
+            case PageRequestKind.Focus:
+                FieldRequested?.Invoke(request.Node, request.IsWrong);
+                break;
+        }
+    }
 
     internal Bitmap? FindPicture(string source) => _pictures.GetValueOrDefault(source);
 
@@ -176,7 +288,7 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         }
         else
         {
-            Go(address);
+            Go(address, _page?.Address, isInPlace: false);
         }
     }
 
@@ -256,11 +368,38 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
             ? WebSearch.Unwrap(address)
             : null;
 
-    private void Push(Entry entry)
+    /// <summary>Whether a page that moves its reader without a click has not done so too often.</summary>
+    private bool MayMove()
+    {
+        if (Runtime?.HasGesture != false)
+        {
+            _ownMoves.Clear();
+            return true;
+        }
+
+        long now = Environment.TickCount64;
+        while (_ownMoves.TryPeek(out long first) && now - first > OwnMovesInterval)
+        {
+            _ownMoves.Dequeue();
+        }
+
+        _ownMoves.Enqueue(now);
+        return _ownMoves.Count <= MaximumOwnMoves;
+    }
+
+    /// <param name="entry">The new page.</param>
+    /// <param name="isInPlace">Whether it takes the place of the one before.</param>
+    private void Push(Entry entry, bool isInPlace = false)
     {
         if (_index >= 0)
         {
             _entries[_index].Place = _place;
+            if (isInPlace)
+            {
+                _entries[_index] = entry;
+                SetIndex(_index);
+                return;
+            }
         }
 
         _entries.RemoveRange(_index + 1, _entries.Count - _index - 1);
@@ -277,7 +416,24 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
 
         _entries[_index].Place = _place;
         SetIndex(_index + step);
-        _ = LoadAsync(_entries[_index]);
+        Entry entry = _entries[_index];
+        if (_page is not null && entry.Page == _page && Error is null)
+        {
+            // The same page under another address: its script knows what to show.
+            Runtime?.MoveTo(entry.Address, entry.State, isMove: true);
+            if (entry.Address.Fragment.Length > 1)
+            {
+                GoToFragment();
+            }
+            else
+            {
+                ScrollRequested?.Invoke(entry.Place);
+            }
+
+            return;
+        }
+
+        _ = LoadAsync(entry);
     }
 
     private void SetIndex(int index)
@@ -290,6 +446,11 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
             {
                 _entries[i].Page = null;
             }
+        }
+
+        if (Runtime is { } runtime)
+        {
+            runtime.HistoryLength = _entries.Count;
         }
 
         ShowAddress();
@@ -321,9 +482,35 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         {
             if (entry.Page is null)
             {
-                string languages = owner.Languages;
+                if (entry is { Body: not null, WasSent: true } && !await MaySendAgainAsync())
+                {
+                    // The page that can be seen stays, with its own address.
+                    if (!token.IsCancellationRequested && _page is { } shown)
+                    {
+                        int known = _entries.FindIndex(other => other.Page == shown);
+                        entry.Page = known < 0 ? shown : null;
+                        SetIndex(known < 0 ? _index : known);
+                    }
+
+                    return;
+                }
+
+                entry.WasSent = true;
+                WebProfile profile = owner.Shell.Web;
                 Uri address = entry.Address;
-                (WebPage? page, Uri? file) = await owner.Shell.Context.RunAsync("browser", () => WebPageLoader.Load(address, languages, token));
+                var query = new WebQuery(address)
+                {
+                    Languages = owner.Languages,
+                    Cookies = profile.Cookies,
+                    Site = entry.From,
+                    Body = entry.Body is null ? null : System.Text.Encoding.UTF8.GetBytes(entry.Body),
+                };
+                bool runsScripts = owner.RunsScripts;
+                (WebPage? page, Uri? file) = await owner.Shell.Context.RunAsync("browser", () =>
+                {
+                    profile.Load();
+                    return WebPageLoader.Load(query, runsScripts, token);
+                });
                 if (token.IsCancellationRequested)
                 {
                     return;
@@ -380,9 +567,36 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         owner.Shell.Context.Host.Log($"browser failed {failure?.ToString() ?? exception.GetType().Name}");
     }
 
+    private Task<bool> MaySendAgainAsync()
+    {
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Ask(new PageQuestion(PageQuestionKind.Choice, L.Current.Apps.SendAgain), answer => completion.TrySetResult(answer is not null), Address?.Host);
+        return completion.Task;
+    }
+
     private void SetPage(WebPage? page)
     {
+        Question?.Refuse();
+        Runtime?.Dispose();
+        Runtime = null;
+
+        // Scripts have changed the page that is left, and they cannot go on where they were. It is loaded again.
+        foreach (Entry entry in _entries.Where(entry => entry.Page is { HasScripts: true } old && old != page))
+        {
+            entry.Page = null;
+        }
+
         _page = page;
+        if (page is not null)
+        {
+            WebProfile profile = owner.Shell.Web;
+            Runtime = new PageRuntime(
+                page, new PageHost(this, page, owner.Shell.Context), new PageServices(profile.Cookies, profile.Storage, owner.Languages, owner.Shell.Context.Runtime.Clock.GetLocalNow().Offset), owner.RunsScripts)
+            {
+                HistoryLength = _entries.Count,
+            };
+        }
+
         ForgetPictures();
         Matches = [];
 
@@ -431,8 +645,10 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         }
 
         owner.Shell.Context.Host.Log("browser shows a page");
+        Runtime?.Start();
         _ = owner.NoteVisitAsync(Title, entry.Address);
         await LoadPicturesAsync(page, token);
+        await owner.SaveCookiesAsync();
     }
 
     private void GoToFragment()
@@ -455,15 +671,61 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         owner.Shell.ShowApplication(AppCatalog.Find("downloads")!);
     }
 
+    /// <summary>Loads the pictures that are not here yet. Scripts may add some at any time.</summary>
     private async Task LoadPicturesAsync(WebPage page, CancellationToken token)
     {
-        long pixels = 0;
+        if (_isLoadingPictures)
+        {
+            _wantsPictures = true;
+            return;
+        }
+
+        _isLoadingPictures = true;
+        try
+        {
+            do
+            {
+                _wantsPictures = false;
+                IReadOnlyList<string> all = await owner.Shell.Context.RunAsync("browser", () => page.Pictures);
+                if (token.IsCancellationRequested || _page != page)
+                {
+                    return;
+                }
+
+                string[] wanted = [.. all.Where(source => !_triedPictures.Contains(source)).Take(MaximumPictures - _triedPictures.Count)];
+                if (wanted.Length > 0)
+                {
+                    await LoadPicturesAsync(page, wanted, token);
+                }
+            }
+            while (_wantsPictures && _page == page && !token.IsCancellationRequested);
+        }
+        catch (InvalidOperationException)
+        {
+            // There is no memory for a process now. The words of the pictures stand in their places.
+        }
+        finally
+        {
+            _isLoadingPictures = false;
+        }
+
+        // Another page may have come meanwhile and was told to wait.
+        if (_wantsPictures && _page is { } next && next != page)
+        {
+            _ = LoadPicturesAsync(next, _loading?.Token ?? CancellationToken.None);
+        }
+    }
+
+    private async Task LoadPicturesAsync(WebPage page, string[] sources, CancellationToken token)
+    {
         int isNew = 0;
         long shown = Environment.TickCount64;
         int most = Math.Max(400, (int)_width);
-        foreach (string source in page.Pictures.Take(MaximumPictures))
+        CookieJar cookies = owner.Shell.Web.Cookies;
+        foreach (string source in sources)
         {
-            (Bitmap Picture, PixelSize Size)? loaded = await owner.Shell.Context.RunAsync("browser", () => LoadPicture(page, source, most, token));
+            _triedPictures.Add(source);
+            (Bitmap Picture, PixelSize Size)? loaded = await owner.Shell.Context.RunAsync("browser", () => LoadPicture(page, source, most, cookies, token));
             if (token.IsCancellationRequested || _page != page)
             {
                 loaded?.Picture.Dispose();
@@ -475,15 +737,15 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
                 continue;
             }
 
-            pixels += (long)picture.Picture.PixelSize.Width * picture.Picture.PixelSize.Height;
-            if (pixels > MaximumPixels)
+            _pixels += (long)picture.Picture.PixelSize.Width * picture.Picture.PixelSize.Height;
+            if (_pixels > MaximumPixels)
             {
                 picture.Picture.Dispose();
                 break;
             }
 
             _pictures[source] = picture.Picture;
-            _pictureSizes[source] = (picture.Size.Width, picture.Size.Height);
+            _pictureSizes = new Dictionary<string, (int Width, int Height)>(_pictureSizes) { [source] = (picture.Size.Width, picture.Size.Height) };
             isNew++;
             if (isNew >= PicturesAtOnce || Environment.TickCount64 - shown > PictureInterval)
             {
@@ -500,11 +762,11 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         owner.Shell.Context.Host.Log($"browser pictures={_pictures.Count}");
     }
 
-    private static (Bitmap Picture, PixelSize Size)? LoadPicture(WebPage page, string source, int mostWidth, CancellationToken token)
+    private static (Bitmap Picture, PixelSize Size)? LoadPicture(WebPage page, string source, int mostWidth, CookieJar cookies, CancellationToken token)
     {
         try
         {
-            if (WebPageLoader.LoadPicture(page, source, token) is not { } file || PictureLoader.Decode(file) is not { } picture)
+            if (WebPageLoader.LoadPicture(page, source, token, cookies) is not { } file || PictureLoader.Decode(file) is not { } picture)
             {
                 return null;
             }
@@ -536,7 +798,9 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         }
 
         _pictures.Clear();
-        _pictureSizes.Clear();
+        _pictureSizes = [];
+        _triedPictures.Clear();
+        _pixels = 0;
     }
 
     private async Task LayAsync()
@@ -560,7 +824,8 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
 
                 double width = _width;
                 ReaderColors? reader = IsReading ? GetReaderColors() : null;
-                var sizes = new Dictionary<string, (int Width, int Height)>(_pictureSizes);
+                Dictionary<string, (int Width, int Height)> sizes = _pictureSizes;
+                string title = Title;
                 PageFonts fonts = PageFonts.Instance;
                 (PageLayout layout, uint paper) = await owner.Shell.Context.RunAsync("browser", () =>
                     (page.Lay(fonts, width, source => sizes.TryGetValue(source, out var size) ? size : null, reader), page.Paper));
@@ -569,6 +834,17 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
                     Paper = paper;
                     _shownPage = page;
                     Layout = layout;
+                    if (Runtime is { } runtime && reader is null)
+                    {
+                        runtime.Layout = layout;
+                    }
+
+                    if (Title != title)
+                    {
+                        OnPropertyChanged(nameof(Title));
+                        owner.RefreshTitle();
+                    }
+
                     if (IsFinding)
                     {
                         Matches = layout.Find(FindText);
@@ -635,6 +911,17 @@ public sealed partial class BrowserTabViewModel(BrowserViewModel owner) : Observ
         public Uri Address { get; set; } = address;
 
         public WebPage? Page { get; set; }
+
+        /// <summary>The page that led here, or <see langword="null"/> if the address was typed.</summary>
+        public Uri? From { get; init; }
+
+        /// <summary>The form this page was the answer to.</summary>
+        public string? Body { get; init; }
+
+        public bool WasSent { get; set; }
+
+        /// <summary>What a script wants to find again here.</summary>
+        public string? State { get; init; }
 
         /// <summary>How far it was scrolled.</summary>
         public double Place { get; set; }

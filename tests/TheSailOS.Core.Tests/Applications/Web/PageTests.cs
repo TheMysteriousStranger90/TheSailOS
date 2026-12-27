@@ -168,7 +168,7 @@ public sealed class PageTests
     public void Lay_HiddenThings_AreNotThere()
     {
         string html = "a<div style='display:none'>1</div><script>2</script><span hidden>3</span><div style='position:absolute;left:-9999px'>4</div>"
-            + "<div style='position:absolute;width:1px;height:1px'>5</div><noscript>b</noscript><button>6</button>";
+            + "<div style='position:absolute;width:1px;height:1px'>5</div><noscript>b</noscript><input type=hidden value=6>";
 
         Assert.Equal("ab", Lay(html, 400).GetText());
     }

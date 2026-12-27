@@ -1,3 +1,4 @@
+using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Network.Web;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Fakes;
@@ -130,6 +131,101 @@ public sealed class BrowserTests : IDisposable
 
         Assert.Equal(2, browser.Tabs.Count);
         Assert.NotSame(first, browser.Tab);
+    }
+
+    [Fact]
+    public void Script_ChangesTheTitleAndTheAddress_BackDoesNotLoadAgain()
+    {
+        _server.Add("/app", "<title>App</title><button id=b onclick=\"history.pushState(1, '', '/app/2'); document.title = 'Second'\">x</button><script>onpopstate = e => { document.title = 'Back ' + e.state }</script>", "Content-Type: text/html");
+        BrowserTabViewModel tab = Open(out _);
+        tab.Go(_server["/app"]);
+        LoggedInDesktop.WaitUntil(() => tab.Title == "App" && !tab.IsLoading && tab.Runtime!.IsIdle);
+
+        tab.Runtime!.Click(tab.Runtime.Page.Root.Find("button")!, 1, 1, isNewTab: false);
+        LoggedInDesktop.WaitUntil(() => tab.Title == "Second" && tab.AddressText.EndsWith("/app/2", StringComparison.Ordinal));
+        tab.GoBack();
+        LoggedInDesktop.WaitUntil(() => tab.Runtime.Page.Title == "Back null");
+
+        Assert.EndsWith("/app", tab.AddressText, StringComparison.Ordinal);
+        Assert.Single(_server.Requests);
+    }
+
+    [Fact]
+    public void Script_SendsItsReaderOnForEver_ItEnds()
+    {
+        _server.Add("/loop", "<title>Loop</title><script>location.reload()</script>", "Content-Type: text/html");
+        BrowserTabViewModel tab = Open(out _);
+
+        tab.Go(_server["/loop"]);
+        LoggedInDesktop.WaitUntil(() => _server.Requests.Count >= 9);
+        Thread.Sleep(300);
+        LoggedInDesktop.WaitUntil(() => !tab.IsLoading && tab.Runtime!.IsIdle);
+
+        Assert.Equal(9, _server.Requests.Count);
+        Assert.False(tab.GoBackCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Cookies_AreThereAfterTheNextLogin_UntilTheyAreDeleted()
+    {
+        _server.Add("/one", "<title>One</title>", "Content-Type: text/html", "Set-Cookie: user=42; Max-Age=9999; HttpOnly", "Set-Cookie: short=1");
+        AddPage("/two", "Two");
+        BrowserTabViewModel tab = Open(out BrowserViewModel browser);
+        tab.Go(_server["/one"]);
+        CookieList kept = _desktop.Test.Context.Runtime.Cookies;
+        LoggedInDesktop.WaitUntil(() => kept.Load(_desktop.Desktop.Session).Count == 1);
+        Assert.Equal(("user", "42", true), kept.Load(_desktop.Desktop.Session)[0] is var cookie ? (cookie.Name, cookie.Value, cookie.IsHidden) : default);
+
+        tab.Go(_server["/two"]);
+        LoggedInDesktop.WaitUntil(() => tab.Title == "Two" && !tab.IsLoading);
+        Assert.Contains("Cookie: user=42; short=1\n", _server.Requests.Last(), StringComparison.Ordinal);
+
+        _ = browser.ClearCookiesAsync();
+        LoggedInDesktop.WaitUntil(() => kept.Load(_desktop.Desktop.Session).Count == 0);
+        tab.Reload();
+        LoggedInDesktop.WaitUntil(() => _server.Requests.Count == 3);
+        Assert.DoesNotContain("Cookie", _server.Requests.Last(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Form_IsSentAgain_OnlyIfTheUserWantsIt()
+    {
+        _server.Add("/form", "<title>Form</title><form method=post action=/done><input name=a value='1 ü'><button name=b value=2>Send</button></form>", "Content-Type: text/html");
+        AddPage("/done", "Done");
+        BrowserTabViewModel tab = Open(out _);
+        tab.Go(_server["/form"]);
+        LoggedInDesktop.WaitUntil(() => tab.Title == "Form" && !tab.IsLoading);
+
+        tab.Runtime!.Click(tab.Runtime.Page.Root.Find("button")!, 1, 1, isNewTab: false);
+        LoggedInDesktop.WaitUntil(() => tab.Title == "Done" && !tab.IsLoading);
+        Assert.EndsWith("\n\na=1+%C3%BC&b=2", _server.Requests.Last(), StringComparison.Ordinal);
+
+        tab.Reload();
+        LoggedInDesktop.WaitUntil(() => tab.Question is not null);
+        tab.Question!.Refuse();
+        LoggedInDesktop.WaitUntil(() => !tab.IsLoading);
+        Assert.Equal((2, "Done"), (_server.Requests.Count, tab.Title));
+        tab.Reload();
+        LoggedInDesktop.WaitUntil(() => tab.Question is not null);
+        tab.Question!.Accept();
+        LoggedInDesktop.WaitUntil(() => _server.Requests.Count == 3 && !tab.IsLoading);
+    }
+
+    [Fact]
+    public void Question_OfAScript_WaitsForTheAnswer()
+    {
+        _server.Add("/ask", "<title>Ask</title><script>document.title = prompt('Who?', 'me') + confirm('Sure?')</script>", "Content-Type: text/html");
+        BrowserTabViewModel tab = Open(out _);
+        tab.Go(_server["/ask"]);
+
+        LoggedInDesktop.WaitUntil(() => tab.Question is not null);
+        PageQuestionViewModel first = tab.Question!;
+        Assert.Equal(("127.0.0.1 says", "Who?", "me", true), (first.Title, first.Text, first.Value, first.HasField));
+        first.Value = "you";
+        first.Accept();
+        LoggedInDesktop.WaitUntil(() => tab.Question is not null && tab.Question != first);
+        tab.Question!.Refuse();
+        LoggedInDesktop.WaitUntil(() => tab.Runtime!.Page.Title == "youfalse");
     }
 
     [Theory]

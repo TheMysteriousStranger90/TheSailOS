@@ -4,6 +4,7 @@ using TheSailOS.Core.Processes;
 using TheSailOS.Kernel.Commands;
 using TheSailOS.Kernel.Graphics;
 using TheSailOS.Kernel.Hardware;
+using TheSailOS.Kernel.Plugs;
 using TheSailOS.Kernel.Storage;
 using Sys = Cosmos.Kernel.System;
 
@@ -27,10 +28,14 @@ public sealed class SailKernel : Sys.Kernel
         ProcessTable.Prepare(SpareThreads);
         runtime.Services.StartAll();
 
+        MethodIndex.Build();
+        SerialLog.WriteLine($"{MethodIndex.Count} methods in the index");
+
         // tools/Test-Kernel.ps1 looks for this line.
         SerialLog.WriteLine($"heap check: {HeapCheck.CountUncleanObjects()} unclean objects");
         SerialLog.WriteLine($"heap check: many references {(HeapCheck.KeepsManyReferences() ? "kept" : "lost")}");
         SerialLog.WriteLine($"heap check: {HeapCheck.CountLostHashCodes(runtime.Processes)} lost hash codes");
+        SerialLog.WriteLine($"heap check: too much is {(HeapCheck.RefusesTooMuch(runtime.Processes) is { } milliseconds ? $"refused in {milliseconds} ms" : "allowed")}");
 
         SailSystem system = runtime.System;
 

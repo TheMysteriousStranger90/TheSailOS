@@ -9,7 +9,7 @@ namespace TheSailOS.Core.Applications.Web;
 public sealed class HtmlParser
 {
     /// <summary>What is deeper stands next to each other instead of in each other. The layout is recursive.</summary>
-    private const int MaximumDepth = 120;
+    private const int MaximumDepth = HtmlNode.MaximumDepth;
     private const int MaximumOpen = 1000;
     private const int MaximumNodes = 60_000;
 
@@ -45,6 +45,7 @@ public sealed class HtmlParser
     }.ToFrozenDictionary();
 
     private readonly string _text;
+    private readonly bool _keepsScripts;
     private readonly HtmlNode _root = new("html", null);
     private readonly List<HtmlNode> _open;
     private HtmlNode? _head;
@@ -52,21 +53,40 @@ public sealed class HtmlParser
     private int _position;
     private int _nodes;
 
-    private HtmlParser(string text)
+    private HtmlParser(string text, bool keepsScripts)
     {
         _text = text;
+        _keepsScripts = keepsScripts;
         _open = [_root];
     }
 
+    /// <param name="text">The page.</param>
+    /// <param name="keepsScripts">Whether somebody will run them. They may be large.</param>
     /// <returns>The root of the page. Its children are the head and the body.</returns>
-    public static HtmlNode Parse(string text)
+    public static HtmlNode Parse(string text, bool keepsScripts = false)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var parser = new HtmlParser(text);
+        var parser = new HtmlParser(text, keepsScripts);
         parser.Run();
         parser.OpenBody(null);
         return parser._root;
+    }
+
+    /// <summary>Reads what a script puts into a page.</summary>
+    /// <param name="text">A piece of a page.</param>
+    /// <returns>A node of the kind <see cref="HtmlNode.FragmentName"/> with what is in it.</returns>
+    internal static HtmlNode ParsePiece(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        // Parts of tables and lists may stand alone here, so nothing is said about what is around them.
+        var parser = new HtmlParser(text, keepsScripts: true);
+        parser._body = parser.Open(HtmlNode.FragmentName, null);
+        parser.Run();
+        HtmlNode result = parser._body;
+        result.Detach();
+        return result;
     }
 
     private void Run()
@@ -111,6 +131,14 @@ public sealed class HtmlParser
     {
         bool isComment = string.CompareOrdinal(_text, _position, "<!--", 0, 4) == 0;
         int end = isComment ? _text.IndexOf("-->", _position + 4, StringComparison.Ordinal) : _text.IndexOf('>', _position);
+
+        // Frameworks mark with them where their parts begin and end.
+        if (isComment && _keepsScripts && _body is not null)
+        {
+            Current.Add(new HtmlNode(HtmlNode.CommentName, null) { Text = _text[(_position + 4)..(end < 0 ? _text.Length : end)] });
+            _nodes++;
+        }
+
         _position = end < 0 ? _text.Length : end + (isComment ? 3 : 1);
     }
 
@@ -174,7 +202,14 @@ public sealed class HtmlParser
         Dictionary<string, string>? attributes = ReadAttributes(out bool isClosed);
         switch (name)
         {
-            case "html" or "frameset":
+            case "html":
+                foreach ((string attribute, string value) in attributes ?? [])
+                {
+                    _root.SetAttribute(attribute, _root[attribute] ?? value);
+                }
+
+                return;
+            case "frameset":
                 return;
             case "head":
                 if (_head is null && _body is null)
@@ -199,7 +234,7 @@ public sealed class HtmlParser
 
         CloseImplied(name);
         HtmlNode node = Open(name, attributes);
-        if (s_void.Contains(name) || (isClosed && name is "svg" or "path" or "use" or "circle" or "rect"))
+        if (s_void.Contains(name) || (isClosed && node.FindAround("svg") is not null))
         {
             Close(node);
         }
@@ -299,11 +334,10 @@ public sealed class HtmlParser
         int end = _text.IndexOf(mark, _position, StringComparison.OrdinalIgnoreCase);
         end = end < 0 ? _text.Length : end;
 
-        // Nobody needs the others: there is no JavaScript here.
-        if (node.Name is "style" or "title" or "textarea" && end > _position)
+        if ((node.Name is "style" or "title" or "textarea" || (node.Name == "script" && _keepsScripts)) && end > _position)
         {
             string text = _text[_position..end];
-            node.Add(new HtmlNode(node.Name == "style" ? text : HtmlEntities.Decode(text)));
+            node.Add(new HtmlNode(node.Name is "style" or "script" ? text : HtmlEntities.Decode(text)));
             _nodes++;
         }
 
@@ -402,6 +436,13 @@ public sealed class HtmlParser
         // Spaces between the parts of a table mean nothing.
         if (!isSpace || Current.Name is not ("table" or "tr" or "tbody" or "thead" or "tfoot" or "ul" or "ol"))
         {
+            if (_keepsScripts && Current.Children is [.., { IsText: true } before])
+            {
+                // Scripts expect one text and not the pieces the parser has found.
+                before.Text += text;
+                return;
+            }
+
             Current.Add(new HtmlNode(text));
             _nodes++;
         }

@@ -12,7 +12,7 @@ internal sealed class IgnoreRules(DiskStore store)
     public const string FileName = ".timemachine";
     private const int HomeDepth = 2;
 
-    private static readonly string[] s_always = [".history", ".tasks", ".visits", ".downloads"];
+    private static readonly string[] s_always = [".history", ".tasks", ".visits", ".downloads", ".cookies"];
     private static readonly SailPath s_system = SailPath.Parse("/System");
     private static readonly SailPath s_home = SailPath.Parse("/Home");
 

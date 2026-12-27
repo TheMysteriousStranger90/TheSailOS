@@ -77,6 +77,55 @@ internal static class HeapCheck
         return halves.Sum(static half => half.Result);
     }
 
+    /// <summary>
+    /// Asks for more memory than there is and calls more deeply than the stack allows. The scripts of web pages do such
+    /// things, and Cosmos 3.0.105 halts or works for half a minute then, instead of throwing an exception.
+    /// </summary>
+    /// <returns>How long it took in milliseconds, or <see langword="null"/> if something was not refused.</returns>
+    public static long? RefusesTooMuch(ProcessTable processes)
+    {
+        var result = new TaskCompletionSource<bool>();
+        long start = Environment.TickCount64;
+        processes.Start("heap-check", Identity.SystemName, ProcessKind.Service, _ =>
+        {
+            bool isRefused = false;
+            try
+            {
+                GC.KeepAlive(new byte[2_000_000_000]);
+            }
+            catch (OutOfMemoryException)
+            {
+                isRefused = true;
+            }
+
+            try
+            {
+                GoDown(0);
+                isRefused = false;
+            }
+            catch (InsufficientExecutionStackException)
+            {
+                // As it should be.
+            }
+
+            result.SetResult(isRefused);
+        });
+        return result.Task.GetAwaiter().GetResult() ? Environment.TickCount64 - start : null;
+    }
+
+    /// <summary>
+    /// Takes about as much of the stack for each call as real code. Cosmos looks for a handler only behind 4096 calls, and
+    /// with less than 64 bytes for each there would be more of them before <c>StackLimitPlug</c> ends it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int GoDown(int depth)
+    {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        Span<byte> used = stackalloc byte[128];
+        used[depth & 127] = 1;
+        return GoDown(depth + 1) + used[0];
+    }
+
     private static Task<int> CreateObjects(ProcessTable processes)
     {
         // A piece has 8192 bytes. With 56 for each object 16 are left over, too few to be used again.

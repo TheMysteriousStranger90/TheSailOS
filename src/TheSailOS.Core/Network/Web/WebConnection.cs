@@ -37,18 +37,22 @@ internal sealed class WebConnection : IDisposable
         _stream = stream;
     }
 
+    /// <summary>Whether the server is in the local network.</summary>
+    public bool IsLocal { get; private init; }
+
     /// <summary>Whether it has answered a question before.</summary>
     public bool IsUsed { get; private set; }
 
     /// <param name="address">Whom to talk to.</param>
     /// <param name="mayBeUsed">Whether a connection that was kept is welcome.</param>
     /// <param name="timeoutMilliseconds">How long to wait for each piece.</param>
-    public static WebConnection Open(Uri address, bool mayBeUsed, int timeoutMilliseconds)
+    /// <param name="refusesLocal">Whether servers in the local network are refused.</param>
+    public static WebConnection Open(Uri address, bool mayBeUsed, int timeoutMilliseconds, bool refusesLocal = false)
     {
         string key = address.GetLeftPart(UriPartial.Authority);
         if (Take(key) is { } kept)
         {
-            if (mayBeUsed)
+            if (mayBeUsed && !(refusesLocal && kept.IsLocal))
             {
                 return kept;
             }
@@ -56,13 +60,13 @@ internal sealed class WebConnection : IDisposable
             kept.Dispose();
         }
 
-        Socket socket = Connect(address);
+        Socket socket = Connect(address, refusesLocal, out bool isLocal);
         try
         {
             Stream stream = WebAddress.IsSecure(address)
                 ? SecureChannel.Open(socket, address.Host, timeoutMilliseconds)
                 : new NetworkStream(socket, ownsSocket: false) { ReadTimeout = timeoutMilliseconds, WriteTimeout = timeoutMilliseconds };
-            return new WebConnection(key, socket, stream);
+            return new WebConnection(key, socket, stream) { IsLocal = isLocal };
         }
         catch
         {
@@ -71,9 +75,10 @@ internal sealed class WebConnection : IDisposable
         }
     }
 
-    public void Send(string text)
+    public void Send(string text, byte[]? body = null)
     {
-        byte[] bytes = Encoding.ASCII.GetBytes(text);
+        // Together in one piece, or some servers wait for the second one.
+        byte[] bytes = [.. Encoding.ASCII.GetBytes(text), .. body ?? []];
         _stream.Write(bytes, 0, bytes.Length);
         _stream.Flush();
     }
@@ -94,6 +99,7 @@ internal sealed class WebConnection : IDisposable
             }
 
             var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var cookies = new List<string>();
             while (ReadLine(ref length) is { Length: > 0 } header)
             {
                 int colon = header.IndexOf(':', StringComparison.Ordinal);
@@ -101,6 +107,12 @@ internal sealed class WebConnection : IDisposable
                 {
                     string name = header[..colon].Trim();
                     string value = header[(colon + 1)..].Trim();
+                    if (name.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase))
+                    {
+                        cookies.Add(value);
+                        continue;
+                    }
+
                     headers[name] = headers.TryGetValue(name, out string? before) ? $"{before}, {value}" : value;
                 }
             }
@@ -109,7 +121,7 @@ internal sealed class WebConnection : IDisposable
             if (status >= 200)
             {
                 IsUsed = true;
-                return new WebHead(status, parts.Length > 2 ? parts[2] : "", headers);
+                return new WebHead(status, parts.Length > 2 ? parts[2] : "", headers) { Cookies = cookies };
             }
         }
     }
@@ -221,11 +233,17 @@ internal sealed class WebConnection : IDisposable
         return found;
     }
 
-    private static Socket Connect(Uri address)
+    private static Socket Connect(Uri address, bool refusesLocal, out bool isLocal)
     {
         IPAddress[] all = AddressText.TryParse(address.Host, out IPAddress? own) ? [own] : HostName.ResolveAll(address.IdnHost);
         for (int i = 0; ; i++)
         {
+            isLocal = WebSite.IsLocal(all[i]);
+            if (isLocal && refusesLocal)
+            {
+                throw new WebFailedException(WebFailure.Refused, $"A page from the internet must not reach {address.Host}");
+            }
+
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
             {

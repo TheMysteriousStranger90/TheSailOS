@@ -339,6 +339,23 @@ public sealed partial class AppTextSet
 
     public required string KeepVisits { get; init; }
 
+    public required string KeepCookies { get; init; }
+
+    public required string RunScripts { get; init; }
+
+    public required string ClearCookies { get; init; }
+
+    public required string CookiesCleared { get; init; }
+
+    /// <summary>Above a question of a page. {0} is the server.</summary>
+    public required string PageSays { get; init; }
+
+    /// <summary>Before a form is sent a second time.</summary>
+    public required string SendAgain { get; init; }
+
+    /// <summary>Beside a field that a page wants to have filled in.</summary>
+    public required string FillField { get; init; }
+
     public required string ClearVisits { get; init; }
 
     public required string DownloadsApp { get; init; }

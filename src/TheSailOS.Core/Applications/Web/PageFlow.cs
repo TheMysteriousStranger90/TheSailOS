@@ -12,6 +12,9 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
 
     public double X => x;
 
+    /// <summary>The element whose contents are added now.</summary>
+    public HtmlNode? Source { get; set; }
+
     public double Width => width;
 
     /// <summary>Where the next line begins.</summary>
@@ -69,7 +72,23 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
         Add(new Piece(description, style, link, pictureWidth * scale, _hasSpace && !IsLineEmpty ? SpaceOf(style) : 0, CanBreak: true)
         {
             Picture = source,
+            Source = Source,
             Height = pictureHeight * scale,
+        });
+        _hasSpace = false;
+    }
+
+    /// <summary>A field or a button. The text in it stands on the line of the text around it.</summary>
+    public void AddControl(PageControl control, string label, double controlWidth, double controlHeight, PageStyle style)
+    {
+        double ascent = measurer.GetAscent(style.Text);
+        double drop = Math.Max(0, (controlHeight - ascent - measurer.GetDescent(style.Text)) / 2) + measurer.GetDescent(style.Text);
+        Add(new Piece(label, style, -1, Math.Min(controlWidth, width), _hasSpace && !IsLineEmpty ? SpaceOf(style) : 0, CanBreak: true)
+        {
+            Control = control,
+            Source = control.Node,
+            Height = controlHeight,
+            Drop = Math.Min(drop, controlHeight),
         });
         _hasSpace = false;
     }
@@ -107,9 +126,10 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
         double height = 0;
         foreach (Piece piece in _line)
         {
-            if (piece.Picture is not null)
+            if (piece.IsBox)
             {
-                ascent = Math.Max(ascent, piece.Height);
+                ascent = Math.Max(ascent, piece.Height - piece.Drop);
+                descent = Math.Max(descent, piece.Drop);
                 continue;
             }
 
@@ -168,17 +188,22 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
         {
             Piece first = _line[i];
             left += first.SpaceBefore;
-            if (first.Picture is not null || first.Text.Length == 0)
+            if (first.IsBox || first.Text.Length == 0)
             {
-                if (first.Picture is not null)
+                if (first.IsBox)
                 {
                     fragments.Add(new PageFragment
                     {
                         X = left,
-                        Y = Y + baseline - first.Height,
+                        Y = Y + baseline - first.Height + first.Drop,
                         Width = first.Width,
                         Height = first.Height,
                         Picture = first.Picture,
+                        Control = first.Control,
+                        Color = first.Control is null ? 0 : first.Style.Background,
+                        BorderColor = first.Style.Border.IsEmpty ? 0 : first.Style.BorderColor,
+                        Style = first.Control is null ? null : first.Style.Text,
+                        Source = first.Source,
                         Text = first.Text,
                         Link = first.Link,
                     });
@@ -191,7 +216,7 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
 
             var text = new global::System.Text.StringBuilder(first.Text);
             double length = first.Width;
-            for (i++; i < _line.Count && _line[i] is { Picture: null, Text.Length: > 0 } next && next.Link == first.Link && next.Style.Text == first.Style.Text; i++)
+            for (i++; i < _line.Count && _line[i] is { IsBox: false, Text.Length: > 0 } next && next.Link == first.Link && next.Source == first.Source && next.Style.Text == first.Style.Text; i++)
             {
                 text.Append(next.SpaceBefore > 0 ? " " : "").Append(next.Text);
                 length += next.SpaceBefore + next.Width;
@@ -210,6 +235,7 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
                 Text = hasSpaceAfter ? text.Append(' ').ToString() : text.ToString(),
                 Style = first.Style.Text,
                 Link = first.Link,
+                Source = first.Source,
                 BeginsLine = beginsLine,
             });
             beginsLine = false;
@@ -254,7 +280,7 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
         double length = measurer.Measure(word, style.Text);
         if (length <= width)
         {
-            Add(new Piece(word, style, link, length, hasSpace ? SpaceOf(style) : 0, hasSpace));
+            Add(new Piece(word, style, link, length, hasSpace ? SpaceOf(style) : 0, hasSpace) { Source = Source });
             return;
         }
 
@@ -263,7 +289,7 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
         while (word.Length > 0)
         {
             int count = CountFitting(word, style.Text);
-            Add(new Piece(word[..count], style, link, measurer.Measure(word.AsSpan(0, count), style.Text), 0, CanBreak: true));
+            Add(new Piece(word[..count], style, link, measurer.Measure(word.AsSpan(0, count), style.Text), 0, CanBreak: true) { Source = Source });
             word = word[count..];
             if (word.Length > 0)
             {
@@ -322,7 +348,7 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
     {
         if (IsLineEmpty)
         {
-            if (piece is { Text.Length: 0, Picture: null })
+            if (piece is { Text.Length: 0, IsBox: false })
             {
                 return;
             }
@@ -344,6 +370,16 @@ internal sealed class PageFlow(ITextMeasurer measurer, List<PageFragment> fragme
     {
         public string? Picture { get; init; }
 
+        public PageControl? Control { get; init; }
+
+        public HtmlNode? Source { get; init; }
+
+        /// <summary>Whether it is no text.</summary>
+        public bool IsBox => Picture is not null || Control is not null;
+
         public double Height { get; init; }
+
+        /// <summary>How much of a box hangs below the line.</summary>
+        public double Drop { get; init; }
     }
 }
