@@ -1,0 +1,76 @@
+name: Release
+
+# Builds the ISOs of a release that was just published, and attaches them to it.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_CLI_UI_LANGUAGE: en
+
+jobs:
+  kernel:
+    name: Kernel (${{ matrix.architecture }})
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      # The commit of the tag.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Compare the tag with the version of the system
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('//Version').InnerText
+          if ($env:TAG -ne "v$version") { throw "The tag is $env:TAG, but the system calls itself $version (Directory.Build.props)" }
+
+      - uses: ./.github/actions/setup-cosmos
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Build the ISO
+        run: cosmos build -p src/TheSailOS.Kernel -a ${{ matrix.architecture }}
+
+      - name: Keep the ISO
+        uses: actions/upload-artifact@v7
+        with:
+          name: TheSailOS-${{ matrix.architecture }}
+          path: src/TheSailOS.Kernel/output-${{ matrix.architecture }}/TheSailOS.Kernel.iso
+          if-no-files-found: error
+          retention-days: 14
+
+  # Apart from the build, because only this job may change the release.
+  attach:
+    name: Attach the ISOs
+    needs: kernel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Get the ISOs
+        uses: actions/download-artifact@v8
+        with:
+          path: isos
+
+      - name: Attach them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          for architecture in x64 arm64; do
+            mv "isos/TheSailOS-$architecture/TheSailOS.Kernel.iso" "TheSailOS-${TAG#v}-$architecture.iso"
+          done
+          sha256sum TheSailOS-*.iso
+          gh release upload "$TAG" TheSailOS-*.iso --clobber
