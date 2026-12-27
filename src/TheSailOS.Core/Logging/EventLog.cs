@@ -17,12 +17,16 @@ public sealed class EventLog(DiskStore store, SystemSettings settings, TimeProvi
     /// <summary>Events that could not be written, for example because the disk is full. Logging never stops the system.</summary>
     public int LostEvents { get; private set; }
 
+    /// <summary>Raised for each event, whether it could be written or not. The handler must not wait.</summary>
+    public event Action<EventLevel, string>? Written;
+
     /// <param name="level">How serious it is.</param>
     /// <param name="user">Who caused it, or <c>system</c>.</param>
     /// <param name="message">What happened. Never put a password or a command line here.</param>
     public void Write(EventLevel level, string user, string message)
     {
         string time = clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        Written?.Invoke(level, OneLine(message));
         byte[] line = Encoding.UTF8.GetBytes($"{time}\t{level}\t{OneLine(user)}\t{OneLine(message)}\n");
 
         try

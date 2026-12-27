@@ -23,7 +23,7 @@
         <TextBox x:Name="FileBox" Grid.Column="1" Classes="small" Margin="8,0" Text="{Binding PathText}" PlaceholderText="{Binding L.Current.Apps.FilePath}">
           <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding OpenPathCommand}" /></TextBox.KeyBindings>
         </TextBox>
-        <Button x:Name="OpenButton" Grid.Column="2" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.Open}" Command="{Binding OpenPathCommand}" />
+        <Button x:Name="OpenButton" Grid.Column="2" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.Open}" Command="{Binding OpenFileCommand}" />
       </Grid>
     </Border>
 

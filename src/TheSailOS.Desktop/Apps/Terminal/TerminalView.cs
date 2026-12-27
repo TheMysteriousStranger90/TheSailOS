@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -12,7 +11,10 @@ using TheSailOS.Desktop.Controls;
 
 namespace TheSailOS.Desktop.Apps.Terminal;
 
-/// <summary>Shows a <see cref="TerminalScreen"/> and gives it the keys. It is dark in every theme, as programs expect of a console.</summary>
+/// <summary>
+/// Shows a <see cref="TerminalScreen"/> and gives it the keys. It is dark in every theme, as programs expect of a console.
+/// Each line is a <see cref="TerminalRow"/>, so that a letter does not draw the whole window again.
+/// </summary>
 public sealed class TerminalView : Control
 {
     public static readonly StyledProperty<TerminalScreen?> ScreenProperty = AvaloniaProperty.Register<TerminalView, TerminalScreen?>(nameof(Screen));
@@ -27,23 +29,10 @@ public sealed class TerminalView : Control
     private const int WheelLines = 3;
 
     private static readonly ImmutableSolidColorBrush s_background = new(Color.Parse("#141417"));
-    private static readonly ImmutableSolidColorBrush s_selection = new(Color.Parse("#4B3A66"));
-    private static readonly ImmutableSolidColorBrush s_cursor = new(Color.Parse("#C084FC"));
-
-    /// <summary>In the order of <see cref="ConsoleColor"/>, bright enough for the dark background.</summary>
-    private static readonly ImmutableSolidColorBrush[] s_colors =
-    [
-        .. new[]
-        {
-            "#6B7280", "#60A5FA", "#4ADE80", "#2DD4BF", "#F87171", "#C084FC", "#FBBF24", "#CBD0D8",
-            "#8B93A1", "#93C5FD", "#86EFAC", "#67E8F9", "#FCA5A5", "#D8B4FE", "#FDE68A", "#F7FAFC",
-        }.Select(color => new ImmutableSolidColorBrush(Color.Parse(color))),
-    ];
-
-    private readonly StringBuilder _run = new();
+    private readonly List<TerminalRow> _rows = [];
     private TerminalCell[] _cells = [];
 
-    /// <summary>1 while a redraw is on its way, so that a program that writes much does not ask for more.</summary>
+    /// <summary>1 while <see cref="Follow"/> is on its way, so that a program that writes much does not ask for more.</summary>
     private int _isRequested;
 
     /// <summary>How many lines the user has scrolled up.</summary>
@@ -53,7 +42,6 @@ public sealed class TerminalView : Control
 
     static TerminalView()
     {
-        AffectsRender<TerminalView>(IsFocusedProperty);
         FocusableProperty.OverrideDefaultValue<TerminalView>(true);
     }
 
@@ -98,7 +86,7 @@ public sealed class TerminalView : Control
         {
             await clipboard.SetTextAsync(screen.GetText(selection.Start, selection.End));
             _selectionStart = null;
-            InvalidateVisual();
+            Follow();
         }
     }
 
@@ -114,54 +102,21 @@ public sealed class TerminalView : Control
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Volatile.Write(ref _isRequested, 0);
         context.FillRectangle(s_background, new Rect(Bounds.Size));
-        if (Screen is not { } screen)
-        {
-            return;
-        }
-
-        if (_cells.Length != screen.Width)
-        {
-            _cells = new TerminalCell[screen.Width];
-        }
-
-        int top = GetTopLine(screen);
-        ((int Line, int Column) Start, (int Line, int Column) End)? selection = GetSelection();
-        for (int row = 0; row < screen.Height; row++)
-        {
-            double y = Margins + (row * MonospaceText.CellHeight);
-            int line = top + row;
-            screen.CopyLine(line, _cells);
-            if (selection is { } marked && line >= marked.Start.Line && line <= marked.End.Line)
-            {
-                int from = line == marked.Start.Line ? marked.Start.Column : 0;
-                int to = line == marked.End.Line ? marked.End.Column : screen.Width;
-                context.FillRectangle(s_selection, CellsAt(from, y, to - from));
-            }
-
-            DrawLine(context, y);
-        }
-
-        if (screen.IsCursorVisible && _scrolled == 0)
-        {
-            Rect cursor = CellsAt(screen.CursorLeft, Margins + (screen.CursorTop * MonospaceText.CellHeight), 1);
-            if (IsFocused)
-            {
-                context.FillRectangle(s_cursor, cursor.WithWidth(2));
-            }
-            else
-            {
-                context.DrawRectangle(new ImmutablePen(s_cursor), cursor.Deflate(0.5));
-            }
-        }
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         // Bounds are not set yet.
-        Screen?.Resize(
-            (int)((finalSize.Width - (2 * Margins)) / MonospaceText.CellWidth), (int)((finalSize.Height - (2 * Margins)) / MonospaceText.CellHeight));
+        int height = (int)((finalSize.Height - (2 * Margins)) / MonospaceText.CellHeight);
+        Screen?.Resize((int)((finalSize.Width - (2 * Margins)) / MonospaceText.CellWidth), height);
+        SetRowCount(Math.Max(0, height));
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            _rows[i].Arrange(new Rect(Margins, Margins + (i * MonospaceText.CellHeight), Math.Max(0, finalSize.Width - (2 * Margins)), MonospaceText.CellHeight));
+        }
+
+        Follow();
         return finalSize;
     }
 
@@ -184,7 +139,11 @@ public sealed class TerminalView : Control
             _scrolled = 0;
             _selectionStart = null;
             InvalidateArrange();
-            InvalidateVisual();
+            Follow();
+        }
+        else if (change.Property == IsFocusedProperty)
+        {
+            Follow();
         }
     }
 
@@ -248,7 +207,7 @@ public sealed class TerminalView : Control
         {
             _selectionStart = _selectionEnd = GetPlace(e);
             e.Pointer.Capture(this);
-            InvalidateVisual();
+            Follow();
             e.Handled = true;
         }
     }
@@ -262,7 +221,7 @@ public sealed class TerminalView : Control
             if (place != _selectionEnd)
             {
                 _selectionEnd = place;
-                InvalidateVisual();
+                Follow();
             }
         }
     }
@@ -274,23 +233,52 @@ public sealed class TerminalView : Control
         e.Handled = true;
     }
 
-    private static Rect CellsAt(int column, double y, int count) =>
-        new(Margins + (column * MonospaceText.CellWidth), y, Math.Max(0, count) * MonospaceText.CellWidth, MonospaceText.CellHeight);
-
-    /// <summary>Neighbours with the same colour are drawn together.</summary>
-    private void DrawLine(DrawingContext context, double y)
+    /// <summary>Gives the lines what the screen has now. Only those with something new are drawn again.</summary>
+    private void Follow()
     {
-        for (int start = 0; start < _cells.Length;)
+        Volatile.Write(ref _isRequested, 0);
+        if (Screen is not { } screen)
         {
-            int end = start;
-            _run.Clear();
-            while (end < _cells.Length && _cells[end].ColorNumber == _cells[start].ColorNumber)
+            _rows.ForEach(static row => row.Show([], 0, 0, TerminalRow.NoCursor, isFocused: false));
+            return;
+        }
+
+        if (_cells.Length != screen.Width)
+        {
+            _cells = new TerminalCell[screen.Width];
+        }
+
+        int top = GetTopLine(screen);
+        int cursorRow = screen.IsCursorVisible && _scrolled == 0 ? screen.CursorTop : -1;
+        ((int Line, int Column) Start, (int Line, int Column) End)? selection = GetSelection();
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            int line = top + i;
+            screen.CopyLine(line, _cells);
+            (int from, int to) = (0, 0);
+            if (selection is { } marked && line >= marked.Start.Line && line <= marked.End.Line)
             {
-                _run.Append(_cells[end++].Character);
+                from = line == marked.Start.Line ? marked.Start.Column : 0;
+                to = line == marked.End.Line ? marked.End.Column : _cells.Length;
             }
 
-            MonospaceText.Draw(context, s_colors[_cells[start].ColorNumber & 15], _run.ToString(), Margins + (start * MonospaceText.CellWidth), y);
-            start = end;
+            _rows[i].Show(_cells, from, to, i == cursorRow ? screen.CursorLeft : TerminalRow.NoCursor, IsFocused);
+        }
+    }
+
+    private void SetRowCount(int count)
+    {
+        while (_rows.Count > count)
+        {
+            VisualChildren.Remove(_rows[^1]);
+            _rows.RemoveAt(_rows.Count - 1);
+        }
+
+        while (_rows.Count < count)
+        {
+            var row = new TerminalRow();
+            _rows.Add(row);
+            VisualChildren.Add(row);
         }
     }
 
@@ -306,7 +294,7 @@ public sealed class TerminalView : Control
         if (Screen is { } screen)
         {
             _scrolled = Math.Clamp(_scrolled + lines, 0, screen.HistoryCount);
-            InvalidateVisual();
+            Follow();
         }
     }
 
@@ -352,7 +340,7 @@ public sealed class TerminalView : Control
     {
         if (Interlocked.Exchange(ref _isRequested, 1) == 0)
         {
-            Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(Follow, DispatcherPriority.Background);
         }
     }
 }

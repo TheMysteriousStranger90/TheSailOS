@@ -158,8 +158,12 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="r:FieldViewModel">
-                <TextBox Classes="field" Height="40" FontSize="15" Width="{Binding Width}" Margin="0,0,8,8" Text="{Binding Text}" PlaceholderText="{Binding Label}"
-                         PasswordChar="{Binding PasswordChar}" AutomationProperties.AutomationId="{Binding Id}" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBox Classes="field" Height="40" FontSize="15" Width="{Binding Width}" Margin="0,0,8,8" Text="{Binding Text}" PlaceholderText="{Binding Label}"
+                           PasswordChar="{Binding PasswordChar}" AutomationProperties.AutomationId="{Binding Id}" />
+                  <Button Classes="sail option" Margin="0,0,8,8" Content="{Binding ChooseText}" Command="{Binding ChooseTextCommand}" IsVisible="{Binding CanChoose}"
+                          AutomationProperties.AutomationId="{Binding ChooseId}" />
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

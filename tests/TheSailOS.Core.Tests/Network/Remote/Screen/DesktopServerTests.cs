@@ -42,6 +42,22 @@ public sealed class DesktopServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Browser_ScreenGetsAnotherSize_GoesOn()
+    {
+        StartDesktop("anna");
+        using DesktopBrowser browser = await OpenAsync("anna", TemporarySystem.AnnaPassword);
+        await browser.ReadUntilAsync(() => browser.Screen.Pixels.Length == Width * Height);
+
+        int[] larger = [.. Enumerable.Range(0, 3 * Width * Height).Select(static i => unchecked((int)0xFF000000) | i)];
+        Screen.Open(3 * Width, Height);
+        Screen.Present(larger, new ScreenArea(0, 0, 3 * Width, Height));
+
+        await browser.ReadUntilAsync(() => browser.Screen.Pixels.AsSpan().SequenceEqual(larger));
+        await browser.SendMouseAsync(2 * Width, 5, buttons: 1);
+        RemoteHarness.Wait(() => Screen.TakeInput().Any(static input => input is { Kind: ScreenInputKind.Mouse, Buttons: 1 }));
+    }
+
+    [Fact]
     public async Task Browser_ViewOnly_ChangesNothing()
     {
         _harness.Shell.System.Settings.Set(DesktopServer.ViewOnlySetting, 1);

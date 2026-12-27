@@ -6,7 +6,7 @@ using TheSailOS.Core.Storage;
 namespace TheSailOS.Core.Services;
 
 /// <summary>Looks after the time machine: marks moments by itself, drops what is too old and clears up after a power failure.</summary>
-public sealed class HistoryService(SailSystem system, IDiskControl disks) : SystemService
+public sealed class HistoryService(SailSystem system, SpaceMeter space) : SystemService
 {
     private static readonly TimeSpan s_checkInterval = TimeSpan.FromMinutes(5);
 
@@ -30,10 +30,7 @@ public sealed class HistoryService(SailSystem system, IDiskControl disks) : Syst
     {
         try
         {
-            lock (system.Store.SyncRoot)
-            {
-                system.History.SetCapacity((long)disks.GetSpace().Total);
-            }
+            system.History.SetCapacity((long)space.Count().Total);
         }
         catch (IOException)
         {

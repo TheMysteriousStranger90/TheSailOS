@@ -40,6 +40,7 @@ public sealed class ClockSection : SettingsSection
             : Texts.Never));
         AddNumber(static texts => texts.Settings.Zone, "time.zone-minutes", s_zones, FormatZone);
         AddSwitch(static texts => texts.Settings.Summer, "time.summer");
+        AddSwitch(static texts => texts.Settings.AutomaticZone, "time.zone-automatic");
         Add(new FormRow(static texts => texts.Settings.SetClock, () => Texts.Set, SetAsync, new FieldViewModel("clock", () => Texts.DateAndTime))
         {
             IsSystem = true,

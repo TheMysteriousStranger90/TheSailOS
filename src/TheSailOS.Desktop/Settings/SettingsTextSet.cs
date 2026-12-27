@@ -254,6 +254,8 @@ public sealed partial class SettingsTextSet
 
     public required SettingText AutomaticTime { get; init; }
 
+    public required SettingText AutomaticZone { get; init; }
+
     public required SettingText LastTimeCheck { get; init; }
 
     public required SettingText SetClock { get; init; }

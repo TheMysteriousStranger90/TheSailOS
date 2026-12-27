@@ -38,6 +38,12 @@ internal sealed class SecureServerStream : Stream
     /// </summary>
     public bool HasInput => _protocol.ApplicationDataAvailable > 0 || _protocol.IsClosed || _hasEnded || _end > _start;
 
+    /// <summary>
+    /// Whether it ended in the middle of something, or with a reset instead of an end. Many programs say no goodbye, so an
+    /// end without one is fine, but what came before a cut may be incomplete.
+    /// </summary>
+    public bool WasCutOff { get; private set; }
+
     public override bool CanRead => true;
 
     public override bool CanSeek => false;
@@ -198,6 +204,7 @@ internal sealed class SecureServerStream : Stream
                 int count = _socket.Available == 0 ? 0 : _socket.Receive(_input, _end, _input.Length - _end, SocketFlags.None);
                 if (count == 0)
                 {
+                    WasCutOff = _end > _start || IsReset();
                     return false;
                 }
 
@@ -211,6 +218,19 @@ internal sealed class SecureServerStream : Stream
         }
 
         return true;
+    }
+
+    /// <summary>Only asking for more tells an end from a reset.</summary>
+    private bool IsReset()
+    {
+        try
+        {
+            return _socket.Receive(new byte[1], 0, 1, SocketFlags.None) < 0;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return true;
+        }
     }
 
     private void TrySendOutput()

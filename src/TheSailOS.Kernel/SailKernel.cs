@@ -1,6 +1,8 @@
 using Cosmos.Kernel.System.Sessions;
 using TheSailOS.Core;
+using TheSailOS.Core.Logging;
 using TheSailOS.Core.Processes;
+using TheSailOS.Core.Security;
 using TheSailOS.Kernel.Commands;
 using TheSailOS.Kernel.Graphics;
 using TheSailOS.Kernel.Hardware;
@@ -25,6 +27,13 @@ public sealed class SailKernel : Sys.Kernel
         ShellConsole.ShowBanner();
         DesktopScreen? desktop = null;
         SystemRuntime runtime = SystemDisk.Open(new ConsoleWriter(ConsoleColor.Red), system => CreateRuntime(system, out desktop));
+        runtime.System.Log.Written += static (level, message) =>
+        {
+            if (level != EventLevel.Info)
+            {
+                SerialLog.WriteLine($"{level}: {message}");
+            }
+        };
         ProcessTable.Prepare(SpareThreads);
         runtime.Services.StartAll();
 
@@ -36,6 +45,7 @@ public sealed class SailKernel : Sys.Kernel
         SerialLog.WriteLine($"heap check: many references {(HeapCheck.KeepsManyReferences() ? "kept" : "lost")}");
         SerialLog.WriteLine($"heap check: {HeapCheck.CountLostHashCodes(runtime.Processes)} lost hash codes");
         SerialLog.WriteLine($"heap check: too much is {(HeapCheck.RefusesTooMuch(runtime.Processes) is { } milliseconds ? $"refused in {milliseconds} ms" : "allowed")}");
+        SerialLog.WriteLine($"cipher check: {CipherCheck.CountMistakes()} mistakes");
 
         SailSystem system = runtime.System;
 

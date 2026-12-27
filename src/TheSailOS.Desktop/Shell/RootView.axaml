@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:TheSailOS.Desktop.Controls"
              xmlns:vm="using:TheSailOS.Desktop.Shell"
+             xmlns:p="using:TheSailOS.Desktop.Shell.Picking"
              x:Class="TheSailOS.Desktop.Shell.RootView"
              x:DataType="vm:RootViewModel">
   <Panel>
@@ -30,6 +31,11 @@
     <ContentControl Content="{Binding Dialog}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.ContentTemplate>
         <DataTemplate x:DataType="vm:DialogViewModel"><vm:DialogView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+    <ContentControl Content="{Binding Picker}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="p:FilePickerViewModel"><p:FilePickerView /></DataTemplate>
       </ContentControl.ContentTemplate>
     </ContentControl>
     <Border Background="{DynamicResource Sail.Surface}" IsVisible="{Binding Farewell, Converter={x:Static ObjectConverters.IsNotNull}}">

@@ -69,7 +69,7 @@ internal sealed class SchedulerService(
             }
 
             using var output = new OutputBuffer();
-            var session = new ShellSession(system.Users, account.Name);
+            var session = new ShellSession(system.Users, account.Name) { IsAway = true };
             var terminal = new ShellTerminal(output, output, new BackgroundPrompt())
             {
                 IsInteractive = false,

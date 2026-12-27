@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:p="using:TheSailOS.Desktop.Shell.Picking"
+             x:Class="TheSailOS.Desktop.Shell.Picking.FilePickerView"
+             x:DataType="p:FilePickerViewModel">
+  <Border Background="{DynamicResource Sail.Dim}">
+    <Border Classes="panel" Width="720" Height="520" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding L.Current.ChooseFile}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8">
+          <Button x:Name="UpButton" Classes="sail tool" Command="{Binding GoUpCommand}"><c:IconView Icon="Up" Width="18" Height="18" /></Button>
+          <Button x:Name="HomeButton" Grid.Column="1" Classes="sail tool" Command="{Binding GoHomeCommand}"><c:IconView Icon="Home" Width="18" Height="18" /></Button>
+          <TextBlock Grid.Column="2" Text="{Binding LocationText}" Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+        </Grid>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,14,0,0">
+          <Button x:Name="CancelButton" Classes="sail text quiet" Content="{Binding L.Current.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+          <Button x:Name="AcceptButton" Classes="sail primary text" Content="{Binding L.Current.Choose}" Command="{Binding AcceptCommand}" IsDefault="True" />
+        </StackPanel>
+        <Border DockPanel.Dock="Right" Width="220" Margin="14,0,0,0" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Image x:Name="PreviewImage" Source="{Binding Preview}" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" />
+        </Border>
+        <Panel>
+          <ListBox x:Name="ItemList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="{DynamicResource Sail.Surface}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="p:PickerItem">
+                <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.AutomationId="{Binding Id}">
+                  <c:IconView Icon="{Binding Icon}" Width="18" Height="18" Margin="0,0,10,0" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding SizeText}" Classes="muted" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Classes="muted" Text="{Binding L.Current.NothingToChoose}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Foreground="{DynamicResource Sail.Danger}" Text="{Binding Message}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" TextWrapping="Wrap" />
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Border>
+</UserControl>

@@ -207,6 +207,17 @@ public sealed partial class TextSet
 
     public required string Cancel { get; init; }
 
+    /// <summary>The title of the window for choosing a file.</summary>
+    public required string ChooseFile { get; init; }
+
+    /// <summary>The button that takes the chosen file or opens the chosen folder.</summary>
+    public required string Choose { get; init; }
+
+    /// <summary>The button beside a field for a path.</summary>
+    public required string Browse { get; init; }
+
+    public required string NothingToChoose { get; init; }
+
     public required string RestartQuestion { get; init; }
 
     public required string ShutDownQuestion { get; init; }

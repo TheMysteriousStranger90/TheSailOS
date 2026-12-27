@@ -130,6 +130,14 @@ public sealed class DesktopServer(SystemRuntime runtime) : WebServer(runtime, Re
                 break;
             }
 
+            if ((sender.Width, sender.Height) != (screen.Width, screen.Height))
+            {
+                // The page takes a second greeting for a new size.
+                sender = new ScreenSender(screen.Width, screen.Height);
+                sender.SendHello(channel, IsViewOnly);
+                onTheWay = 0;
+            }
+
             ScreenSender.SendNews(channel, screen, viewer);
             if (onTheWay < MaximumOnTheWay)
             {

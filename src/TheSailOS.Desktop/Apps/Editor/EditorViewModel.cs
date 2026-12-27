@@ -87,6 +87,8 @@ public sealed partial class EditorViewModel : DocumentViewModel
         }
     }
 
+    protected override bool IsWanted(FileEntry entry) => FileKinds.Get(entry) is FileKind.Text or FileKind.Script or FileKind.Other;
+
     protected override void ShowNew() => Show("", path: null);
 
     protected override Action Read(SailPath path, byte[] contents)

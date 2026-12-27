@@ -384,6 +384,11 @@ internal sealed class FtpSession(SystemRuntime runtime, SailProcess process, Soc
 
             if (count == 0)
             {
+                if (stream is SecureServerStream { WasCutOff: true })
+                {
+                    throw new IOException("The end is missing.", new SocketException((int)SocketError.ConnectionReset));
+                }
+
                 return;
             }
         }
@@ -393,7 +398,8 @@ internal sealed class FtpSession(SystemRuntime runtime, SailProcess process, Soc
     {
         lock (runtime.System.Store.SyncRoot)
         {
-            if (runtime.Disks.GetSpace().Free < (ulong)(piece.Length + SpareSpace))
+            ulong wanted = (ulong)(piece.Length + SpareSpace);
+            if (runtime.Space.GetFree(wanted) < wanted)
             {
                 throw new IOException("There is not enough room on the disk.");
             }

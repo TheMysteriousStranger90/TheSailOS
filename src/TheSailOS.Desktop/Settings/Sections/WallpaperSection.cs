@@ -1,4 +1,5 @@
 using TheSailOS.Core.Preferences;
+using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Controls;
 using TheSailOS.Desktop.Settings.Rows;
 
@@ -22,8 +23,27 @@ public sealed class WallpaperSection : SettingsSection
                 }),
             ]));
 
-        var file = new FieldViewModel("picture", () => Texts.File) { Text = Preferences.WallpaperFile, Width = 360, IsKept = true };
-        Add(new FormRow(static texts => texts.Settings.Picture, () => Texts.Use, UsePictureAsync, file));
+        FormRow? form = null;
+        var file = new FieldViewModel("picture", () => Texts.File)
+        {
+            Text = Preferences.WallpaperFile,
+            Width = 360,
+            IsKept = true,
+            ChooseLabel = () => Context.Texts.Browse,
+            Choose = async () =>
+            {
+                if (await ChooseFileAsync(static entry => FileKinds.Get(entry) == FileKind.Picture) is not { } path)
+                {
+                    return null;
+                }
+
+                // Whoever has chosen a picture wants to see it.
+                form!.Fields[0].Text = path;
+                await form.SubmitCommand.ExecuteAsync(null);
+                return path;
+            },
+        };
+        form = Add(new FormRow(static texts => texts.Settings.Picture, () => Texts.Use, UsePictureAsync, file));
     }
 
     private async Task<string?> UsePictureAsync(IReadOnlyList<string> fields)

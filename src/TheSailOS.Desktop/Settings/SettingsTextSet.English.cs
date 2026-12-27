@@ -128,6 +128,7 @@ public sealed partial class SettingsTextSet
         Zone = new("Time zone", "Without summer time"),
         Summer = new("Summer time", "One hour more"),
         AutomaticTime = new("Set the clock by itself", "A time server is asked every few hours"),
+        AutomaticZone = new("Find out the time zone", "Works if the clock of the computer shows the local time, as in VMware"),
         LastTimeCheck = new("Compared with a time server"),
         SetClock = new("Set the clock", "For example 2026-12-31 23:59"),
         DateAndTime = "Date and time",

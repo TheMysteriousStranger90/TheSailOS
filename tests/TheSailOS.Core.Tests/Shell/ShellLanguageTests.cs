@@ -52,6 +52,7 @@ public sealed class ShellLanguageTests : IDisposable
     [InlineData("for i in b a; do echo $i; done | sort", "a\nb\n")]
     [InlineData("for i in; do echo $i; done; echo end", "end\n")]
     [InlineData("seq 3 | while ask n; do echo -n \"<$n>\"; done", "<1><2><3>")]
+    [InlineData("echo a > /dev/null; cat nothing 2> /dev/null; cat < /dev/null; echo b", "b\n")]
     public void Execute_Loops_PrintsTheExpectedText(string line, string expected) => Prints(expected, line);
 
     [Fact]

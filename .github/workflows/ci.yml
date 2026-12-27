@@ -106,6 +106,10 @@ jobs:
           name: TheSailOS-${{ matrix.architecture }}
           path: src/TheSailOS.Kernel/output-${{ matrix.architecture }}
 
+      # Not all computers of GitHub have the same one, and QEMU uses what it finds.
+      - name: Show the processor
+        run: (Get-CimInstance Win32_Processor).Name
+
       - name: Boot it and use it
         run: tools/Test-Kernel.ps1 -Test ${{ matrix.part }} -TimeoutSeconds 240
 

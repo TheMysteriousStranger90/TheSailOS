@@ -9,7 +9,7 @@ An operating system written in C#. The kernel stands on [Cosmos gen3](https://co
 
 Start a computer or a virtual machine from the ISO. The setup appears by itself: choose a disk, type its name, wait, restart. Without a disk the system runs from memory.
 
-**The installation erases the whole disk.** In VMware choose **UEFI** and a **SATA** drive for the disc. [Everything else about the installation](https://themysteriousstranger90.github.io/TheSailOS/installation/)
+**The installation erases the whole disk.** In VMware choose **UEFI**, a **SATA** drive for the disc, and **Bridged** for the network (NAT works too if the services of VMware for it are running). The system finds its address and the time by itself. [Everything else about the installation](https://themysteriousstranger90.github.io/TheSailOS/installation/)
 
 ## Features
 
@@ -21,6 +21,17 @@ Start a computer or a virtual machine from the ISO. The setup appears by itself:
 - **Network:** HTTPS, a browser with JavaScript, FTP, Telnet, and the desktop in the browser of another computer
 - **Packages:** applications in Lua that may only do what you allow
 - **Installer:** starts with UEFI and BIOS, updates keep the version before
+
+| | |
+| --- | --- |
+| ![The setup](Images/Setup.png) The first start | ![The time machine](Images/TimeMachine.png) The time machine compares a file with an earlier one |
+| ![Browser](Images/Browser.png) The browser | ![Day theme](Images/DayTheme.png) The day theme, in Italian |
+| ![Settings](Images/Settings.png) Settings | ![Choosing a file](Images/FilePicker.png) Choosing a picture for the wallpaper |
+| ![The menu](Images/Menu.png) The menu finds applications and actions | ![About](Images/About.png) About TheSailOS |
+| ![A package](Images/Package.png) An application from a Lua package | ![Tetris](Images/Tetris.png) One of the games |
+| ![Task manager](Images/TaskManager.png) Task manager | |
+
+These pictures come from an installed system in VMware Workstation.
 
 ## Build And Run (Development Version)
 

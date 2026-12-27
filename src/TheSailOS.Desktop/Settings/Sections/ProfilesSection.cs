@@ -1,6 +1,7 @@
 using System.Text;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Preferences;
+using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Settings.Rows;
 
@@ -26,7 +27,14 @@ public sealed class ProfilesSection : SettingsSection
             new FieldViewModel("export", () => Texts.File) { Text = DefaultFile, Width = 360, IsKept = true }));
         Add(new FormRow(
             static texts => texts.Settings.Import, () => Texts.ImportButton, ImportAsync,
-            new FieldViewModel("import", () => Texts.File) { Text = DefaultFile, Width = 360, IsKept = true }));
+            new FieldViewModel("import", () => Texts.File)
+            {
+                Text = DefaultFile,
+                Width = 360,
+                IsKept = true,
+                ChooseLabel = () => Context.Texts.Browse,
+                Choose = () => ChooseFileAsync(static entry => FileKinds.Get(entry) == FileKind.Text),
+            }));
         Add(new ButtonRow(static texts => texts.Settings.Reset, new RowButton("reset", () => Texts.ResetButton, ResetAsync)));
     }
 

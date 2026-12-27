@@ -354,6 +354,18 @@ public sealed class ScreenTests : IDisposable
         WaitUntil(() => _test.Context.Backdrop is { Picture: not null });
         Save("settings-picture");
         Assert.Empty(Desktop.Notifications.Items);
+
+        // The same without typing.
+        Click("scene-Moon");
+        Click("picture-choose");
+        WaitUntil(() => Root.Picker is { Items.Count: > 0 });
+        Click("pick-sea.png");
+        WaitUntil(() => Root.Picker!.Preview is not null);
+        Save("picker");
+        AssertScreenIsUpToDate();
+        Click("AcceptButton");
+        WaitUntil(() => _test.Context.Backdrop is { Picture: not null });
+        Assert.Null(Root.Picker);
         Click("scene-Moon");
         Save("settings-moon");
         Click("scene-Sails");
@@ -455,6 +467,12 @@ public sealed class ScreenTests : IDisposable
         // A double click opens the editor; the file has colours.
         WaitUntil(() => Desktop.Manager.Active?.AppId == "editor" && Content<EditorViewModel>().Document.Lines.Count == 5);
         Save("editor");
+
+        // The button shows the files of the folder; nobody has to type a path.
+        Click("OpenButton", Desktop.Manager.Active);
+        WaitUntil(() => Root.Picker is not null);
+        Press(Key.Escape);
+        WaitUntil(() => Root.Picker is null);
         AssertScreenIsUpToDate();
         Press(Key.End, KeyModifiers.Control);
         Type("echo done");
@@ -607,6 +625,10 @@ public sealed class ScreenTests : IDisposable
         Press(Key.Enter);
         Save("calculator");
         Assert.Equal("1025.41421356237", Content<CalculatorViewModel>().Expression);
+        Type("9-2");
+        Press(Key.Enter);
+        Type("*3");
+        Assert.Equal("7*3", Content<CalculatorViewModel>().Expression);
         Press(Key.Q, KeyModifiers.Alt);
 
         OpenFromMenu("task manager");

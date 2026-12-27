@@ -22,7 +22,7 @@ public sealed class SettingsTransferTests : IDisposable
             SettingsTransfer.Import(text, new DesktopPreferences(), _there.System.Settings);
 
         Assert.Equal(PreferencesText.Format(preferences), PreferencesText.Format(imported));
-        Assert.Equal(["password.min-length", "time.zone-minutes"], changes.Keys.Order());
+        Assert.Equal(["password.min-length", "time.zone-automatic", "time.zone-minutes"], changes.Keys.Order());
         Assert.Equal(12, changes["password.min-length"]);
         Assert.Equal(-300, changes["time.zone-minutes"]);
     }

@@ -48,9 +48,12 @@ public sealed class WindowManagerTests
         Assert.Equal(screen, _manager.GetBounds(window));
         Assert.True(_manager.IsFullScreen);
 
-        // Another window over it needs the bars again.
+        // With another window over it the bars would still lie on its contents.
         ManagedWindow other = _manager.Open("b", 300, 200);
+        Assert.True(_manager.IsFullScreen);
+        _manager.SwitchWorkspace(1);
         Assert.False(_manager.IsFullScreen);
+        _manager.SwitchWorkspace(0);
         _manager.Close(other);
         Assert.True(_manager.IsFullScreen);
 

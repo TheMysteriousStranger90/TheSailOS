@@ -58,7 +58,7 @@ public sealed partial class DisksViewModel : ObservableObject, IRefreshable
             var disks = new List<DiskViewModel>();
             lock (Runtime.System.Store.SyncRoot)
             {
-                space = Runtime.Disks.GetSpace();
+                space = Runtime.Space.Count();
                 foreach (DiskInfo disk in Runtime.Disks.GetDisks())
                 {
                     disks.Add(new DiskViewModel(this, disk, Runtime.Disks.FindProblem(disk.Name)));

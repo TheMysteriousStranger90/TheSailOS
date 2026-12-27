@@ -41,7 +41,8 @@ public sealed class SystemRuntime
         SystemClock clock = system.Clock;
         NetworkControl = network;
         Disks = disks;
-        system.Transfers.GetFreeSpace = () => disks.GetSpace().Free;
+        Space = new SpaceMeter(system.Store, disks);
+        system.Transfers.GetFreeSpace = Space.GetFree;
         Processes = new ProcessTable(probe, clock);
         Sessions = new SessionTable(clock);
         Tasks = new TaskTable(system.Store, clock);
@@ -73,7 +74,7 @@ public sealed class SystemRuntime
         Calendar = new CalendarBook(system.Files);
         Scores = new HighScoreTable(system.Files, clock);
         Notes = new NoteBook(system.Files, Trash);
-        Downloads = new DownloadManager(system, disks, Processes, Sessions);
+        Downloads = new DownloadManager(system, Space, Processes, Sessions);
         Bookmarks = new BookmarkList(system.Files);
         Visits = new VisitList(system.Files, clock);
         Cookies = new CookieList(system.Files);
@@ -92,7 +93,7 @@ public sealed class SystemRuntime
         Services.Register(Keyboard);
         Services.Register(Memory);
         Services.Register(new VolumeService(Volumes));
-        Services.Register(new HistoryService(system, disks));
+        Services.Register(new HistoryService(system, Space));
         Services.Register(new ReminderService(system, Sessions, Alarms, Calendar, Sound));
         foreach (RemoteServer server in RemoteServers)
         {
@@ -112,6 +113,9 @@ public sealed class SystemRuntime
     public INetworkControl NetworkControl { get; }
 
     public IDiskControl Disks { get; }
+
+    /// <summary>How much room the system volume has left.</summary>
+    public SpaceMeter Space { get; }
 
     public AccountManager Accounts { get; }
 

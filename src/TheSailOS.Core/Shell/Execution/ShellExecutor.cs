@@ -13,6 +13,9 @@ namespace TheSailOS.Core.Shell.Execution;
 internal sealed partial class ShellExecutor(
     CommandInterpreter interpreter, CommandRegistry registry, FileService files, ShellSession session, ShellFrame frame)
 {
+    /// <summary>Takes everything and is always empty. It is no file: scripts write what nobody needs there.</summary>
+    private const string NullDevice = "/dev/null";
+
     /// <summary>The aliases being replaced right now, so that <c>alias ls='ls -a'</c> does not go on forever.</summary>
     private readonly HashSet<string> _activeAliases = new(StringComparer.OrdinalIgnoreCase);
 
@@ -198,6 +201,17 @@ internal sealed partial class ShellExecutor(
             SailPath path = names is [var name]
                 ? session.Resolve(name)
                 : throw new ShellException($"A redirection needs one file, not {names.Count}.");
+            if (path.Value == NullDevice)
+            {
+                terminal = redirection.Kind switch
+                {
+                    RedirectionKind.Input => terminal with { Input = TextReader.Null },
+                    RedirectionKind.Error or RedirectionKind.AppendError => terminal with { Error = TextWriter.Null },
+                    _ => terminal with { Output = TextWriter.Null, IsInteractive = false },
+                };
+                continue;
+            }
+
             if (redirection.Kind == RedirectionKind.Input)
             {
                 string text = Encoding.UTF8.GetString(files.ReadAllBytes(session.Identity, path));
@@ -289,6 +303,12 @@ internal sealed partial class ShellExecutor(
         if (command.RequiresAdministrator && !session.Identity.IsAdministrator)
         {
             error.WriteLine($"{command.Name}: only an administrator can do this");
+            return ExitCode.Denied;
+        }
+
+        if (command.RequiresPresence && session.IsAway && !session.Identity.IsAdministrator)
+        {
+            error.WriteLine($"{command.Name}: only an administrator can do this from somewhere else");
             return ExitCode.Denied;
         }
 

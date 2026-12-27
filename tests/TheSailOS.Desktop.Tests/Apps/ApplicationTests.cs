@@ -173,7 +173,12 @@ public sealed class ApplicationTests : IDisposable
         calculator.Evaluate();
         Assert.NotNull(calculator.Message);
         calculator.Press("C");
-        calculator.History[0].Use.Execute(null);
+        calculator.Press("7");
+        calculator.Evaluate();
+        calculator.Press("sin(");
+        Assert.Equal("sin(", calculator.Expression);
+        calculator.Press("C");
+        calculator.History[1].Use.Execute(null);
         Assert.Equal("14", calculator.Expression);
     }
 

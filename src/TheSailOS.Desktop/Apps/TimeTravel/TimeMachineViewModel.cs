@@ -292,7 +292,8 @@ public sealed partial class TimeMachineViewModel : ObservableObject, IFileApp, I
     /// <summary>The desktop notices that its file has changed and follows by itself.</summary>
     [RelayCommand]
     public Task RestoreOwnSettingsAsync() => Selected is { } moment
-        ? ChangeAsync(() => FormatRestored(_machine.Restore(Identity, _desktop.Session.Resolve(PreferencesFile.Path), moment.Id)), showsNow: true)
+        ? ChangeAsync(() => FormatRestored(
+            new PreferencesFile(System.Files).Restore(_desktop.Session, _machine, moment.Id, _desktop.Context.DefaultPreferences)), showsNow: true)
         : Task.CompletedTask;
 
     [RelayCommand]
@@ -611,7 +612,7 @@ public sealed partial class TimeMachineViewModel : ObservableObject, IFileApp, I
         Dictionary<string, string> then = ReadPreferences(() => _machine.Read(Identity, path, moment));
         return
         [
-            // Without a file of then there is nothing that could be brought back.
+            // What was not kept cannot be brought back.
             .. then.Count == 0 ? [] : then.Keys.Union(now.Keys)
                 .Select(name => new PastSettingViewModel(name, then.GetValueOrDefault(name, ""), now.GetValueOrDefault(name, ""), IsSystem: false))
                 .Where(setting => setting.Then != setting.Now),
@@ -621,11 +622,15 @@ public sealed partial class TimeMachineViewModel : ObservableObject, IFileApp, I
 
         static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-        static Dictionary<string, string> ReadPreferences(Func<byte[]> read)
+        Dictionary<string, string> ReadPreferences(Func<byte[]> read)
         {
             try
             {
                 return PreferencesText.ReadValues(Encoding.UTF8.GetString(read()));
+            }
+            catch (FileNotFoundException)
+            {
+                return PreferencesText.ReadValues(PreferencesText.Format(_desktop.Context.DefaultPreferences));
             }
             catch (IOException)
             {

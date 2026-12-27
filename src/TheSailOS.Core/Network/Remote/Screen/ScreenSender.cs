@@ -45,12 +45,12 @@ internal sealed class ScreenSender(int width, int height)
     /// <returns>Whether there was something. The browser answers when it has drawn it.</returns>
     public bool SendChanges(WebSocketChannel channel, RemoteScreen screen, ScreenViewer viewer)
     {
-        screen.TakeChanges(viewer, _areas);
+        ReadOnlySpan<int> picture = screen.TakeChanges(viewer, (width, height), _areas);
         int length = 1;
         bool hasSent = false;
         foreach (ScreenArea area in _areas)
         {
-            length += _encoder.Encode(screen.Picture, area, _buffer.AsSpan(WebSocketChannel.HeaderSize + length));
+            length += _encoder.Encode(picture, area, _buffer.AsSpan(WebSocketChannel.HeaderSize + length));
             if (length > EnoughForMessage)
             {
                 Send(PartOfFrame);

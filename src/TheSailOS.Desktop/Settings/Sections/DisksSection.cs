@@ -25,7 +25,7 @@ public sealed class DisksSection : SettingsSection
     {
         lock (Runtime.System.Store.SyncRoot)
         {
-            _space = Runtime.Disks.GetSpace();
+            _space = Runtime.Space.Count();
             _disks = Runtime.Disks.GetDisks();
         }
     });

@@ -83,6 +83,16 @@ function Wait-SerialLog([string] $Path, [scriptblock] $Condition, [string] $What
     throw "Timed out after $TimeoutSeconds s waiting for $What. See $Path"
 }
 
+# While somebody writes a file, reading it now and then gives nothing.
+function Read-Log([string] $Path) {
+    for ($i = 0; $i -lt 50; $i++) {
+        $log = [string](Get-Content $Path -Raw -ErrorAction SilentlyContinue)
+        if ($log -match $readyPattern) { return $log }
+        Start-Sleep -Milliseconds 200
+    }
+    throw "Cannot read $Path"
+}
+
 function Test-Boot {
     $log = Join-Path $artifacts 'boot.log'
     Remove-Item $log -ErrorAction SilentlyContinue
@@ -92,16 +102,18 @@ function Test-Boot {
     try {
         $seconds = Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process
         'PASS  cosmos run: ready in {0:F1} s' -f $seconds
-        $check = [regex]::Match((Get-Content $log -Raw), 'heap check: (\d+) unclean objects')
+        $text = Read-Log $log
+        $check = [regex]::Match($text, 'heap check: (\d+) unclean objects')
         if ($check.Groups[1].Value -ne '0') { throw "The repair of the collector does not work: '$($check.Value)'. See src/TheSailOS.Kernel.Plugs" }
         'PASS  the memory of dead objects is given out clean'
-        $text = Get-Content $log -Raw
-        if ($text -notmatch 'heap check: 0 lost hash codes') { throw 'Objects in use lose their hash code or their lock. See src/TheSailOS.Kernel.Plugs' }
+        if ([regex]::Match($text, 'heap check: (\d+) lost hash codes').Groups[1].Value -ne '0') { throw 'Objects in use lose their hash code or their lock. See src/TheSailOS.Kernel.Plugs' }
         'PASS  objects keep their hash code and their lock'
         if ($text -notmatch 'heap check: many references kept') { throw 'The collector loses references of a large method. See src/TheSailOS.Kernel.Plugs' }
         'PASS  the collector sees all references of a large method'
         if ($text -notmatch 'heap check: too much is refused in \d{1,3} ms') { throw 'Too much memory or too many calls do not end in an exception, or only after a long time. See src/TheSailOS.Kernel.Plugs' }
         'PASS  too much memory and too many calls end in an exception at once'
+        if ($text -notmatch 'cipher check: 0 mistakes') { throw 'The processor or the emulator calculates wrongly: AES-GCM gives another result than on Windows.' }
+        'PASS  the encryption gives what Windows calculates'
     }
     finally {
         # Ends QEMU too: it is a child of this "cosmos run".
@@ -1903,6 +1915,7 @@ function Test-Remote {
             Start-Sleep -Seconds 3
         }
         if (-not $machine.Process.HasExited) { Save-Screenshot $machine.Qmp (Join-Path $artifacts 'remote-failed.png') }
+        Select-String $machine.Log -Pattern 'Warning: |Error: |cipher check' | ForEach-Object { "      $($_.Line)" } | Out-Host
         throw
     }
     finally {

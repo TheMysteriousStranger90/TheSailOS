@@ -76,6 +76,7 @@ public sealed class SystemSettings
         new("remote.desktop-port", 8443, 1, 65535, "Port of the service 'desktop'"),
         new("remote.desktop-view-only", 0, 0, 1, "1 only shows the desktop in the browser, and nobody can touch it there"),
         new("time.zone-minutes", 0, -12 * 60, 14 * 60, "Difference of the time zone to UTC in minutes, without summer time"),
+        new("time.zone-automatic", 1, 0, 1, "1 finds out the time zone if the hardware clock runs on local time, as in VMware; 0 after somebody has chosen one"),
         new("time.summer", 0, 0, 1, "1 adds the hour of summer time"),
         new("time.correction-seconds", 0, -MaximumClockCorrection, MaximumClockCorrection, "What the hardware clock is wrong by"),
     ];

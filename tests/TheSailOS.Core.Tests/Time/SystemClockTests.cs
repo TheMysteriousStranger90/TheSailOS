@@ -41,6 +41,35 @@ public sealed class SystemClockTests : IDisposable
         Assert.Equal(Clock.GetUtcNow(), _volume.Reopen().Clock.GetUtcNow());
     }
 
+    [Theory]
+    [InlineData(-7200, 120)]
+    [InlineData(-7170, 120)]
+    [InlineData(12600, -210)]
+    [InlineData(-20700, 345)]
+    [InlineData(5, 0)]
+    [InlineData(-1300, 0)]
+    [InlineData(-86400 * 30, 0)]
+    public void FollowHardwareClock_LocalTime_BecomesTheZone(int correction, int expectedMinutes)
+    {
+        Clock.Correct(TimeSpan.FromSeconds(correction));
+
+        Assert.Equal(expectedMinutes != 0, Clock.FollowHardwareClock());
+
+        Assert.Equal(expectedMinutes, _volume.System.Settings["time.zone-minutes"]);
+        Assert.Equal(1, _volume.System.Settings["time.zone-automatic"]);
+    }
+
+    [Fact]
+    public void FollowHardwareClock_SomebodyHasChosenAZone_LeavesIt()
+    {
+        _volume.System.Settings.Set("time.zone-minutes", 60, "root");
+        Clock.Correct(TimeSpan.FromHours(-3));
+
+        Assert.False(Clock.FollowHardwareClock());
+        Assert.Equal(60, _volume.System.Settings["time.zone-minutes"]);
+        Assert.Equal(0, _volume.System.Settings["time.zone-automatic"]);
+    }
+
     [Fact]
     public void Set_TimeOutOfReach_ChangesNothing()
     {

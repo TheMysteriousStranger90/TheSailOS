@@ -17,6 +17,9 @@ public interface IShellCommand
     /// <summary>The interpreter does not even start such a command for anyone else.</summary>
     bool RequiresAdministrator => false;
 
+    /// <summary>Everybody at the machine may do it, but from somewhere else only an administrator, see <see cref="ShellSession.IsAway"/>.</summary>
+    bool RequiresPresence => false;
+
     /// <summary>Draws on the screen or reads keys itself, so it cannot run in a pipe or in the background.</summary>
     bool RequiresScreen => false;
 

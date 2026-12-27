@@ -68,8 +68,9 @@ public sealed class WindowManager
         }
     }
 
-    /// <summary>Whether the active window fills the screen, so that there is no room for the bars.</summary>
-    public bool IsFullScreen => Active?.Placement == WindowPlacement.FullScreen;
+    /// <summary>Whether a window that can be seen fills the screen, so that there is no room for the bars. Another one may lie over it.</summary>
+    public bool IsFullScreen => _windows.Exists(window =>
+        window is { Placement: WindowPlacement.FullScreen, IsMinimized: false } && window.Workspace == CurrentWorkspace);
 
     /// <summary>All windows from the lowest to the one on top.</summary>
     public IReadOnlyList<ManagedWindow> Windows => _windows;

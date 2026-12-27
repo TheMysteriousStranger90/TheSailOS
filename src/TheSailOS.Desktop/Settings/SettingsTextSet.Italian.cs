@@ -128,6 +128,7 @@ public sealed partial class SettingsTextSet
         Zone = new("Fuso orario", "Senza ora legale"),
         Summer = new("Ora legale", "Un’ora in più"),
         AutomaticTime = new("Orologio automatico", "Un server dell’ora viene interrogato ogni poche ore"),
+        AutomaticZone = new("Fuso orario automatico", "Funziona se l’orologio del computer segna l’ora locale, come in VMware"),
         LastTimeCheck = new("Confrontato con un server dell’ora"),
         SetClock = new("Regola l’orologio", "Per esempio 2026-12-31 23:59"),
         DateAndTime = "Data e ora",

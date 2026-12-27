@@ -38,7 +38,7 @@ public sealed class FileTransfers
     public IReadOnlyList<FileTransfer> Running => _running;
 
     /// <summary>Asks how much room the system disk has, in bytes. Without it a full disk is noticed later.</summary>
-    internal Func<ulong>? GetFreeSpace { get; set; }
+    internal Func<ulong, ulong>? GetFreeSpace { get; set; }
 
     /// <summary>Whether something is being copied from or to a directory.</summary>
     public bool Uses(SailPath directory) => _running.Any(transfer => transfer.Source.IsWithin(directory) || transfer.Target.IsWithin(directory));
@@ -287,7 +287,8 @@ public sealed class FileTransfers
         {
             lock (_store.SyncRoot)
             {
-                if (getFree() < (ulong)(bytes + KeptFree))
+                ulong wanted = (ulong)(bytes + KeptFree);
+                if (getFree(wanted) < wanted)
                 {
                     throw new IOException("There is not enough room for everything in the archive.");
                 }
@@ -327,13 +328,13 @@ public sealed class FileTransfers
 
         lock (_store.SyncRoot)
         {
-            while (getFree() < (ulong)plan.Size)
+            while (getFree((ulong)plan.Size) is var free && free < (ulong)plan.Size)
             {
                 // Without a chance the old versions stay.
-                if (getFree() + (ulong)_files.RoomOfHistory < (ulong)plan.Size || !_files.MakeRoom())
+                if (free + (ulong)_files.RoomOfHistory < (ulong)plan.Size || !_files.MakeRoom())
                 {
                     throw new IOException(string.Create(
-                        CultureInfo.InvariantCulture, $"There is not enough room: {ByteText.Format(plan.Size)} are needed, {ByteText.Format((long)getFree())} are free."));
+                        CultureInfo.InvariantCulture, $"There is not enough room: {ByteText.Format(plan.Size)} are needed, {ByteText.Format((long)free)} are free."));
                 }
             }
         }

@@ -88,7 +88,7 @@ public sealed class DownloadTests : IDisposable
         Wait(() => _shell.Runtime.Processes.Processes.All(process => process.Name != "download"));
         _server.SlowDown("/boat.iso", TimeSpan.Zero);
 
-        var later = new DownloadManager(_shell.System, new FakeDisks(), _shell.Runtime.Processes, _shell.Runtime.Sessions);
+        var later = new DownloadManager(_shell.System, _shell.Runtime.Space, _shell.Runtime.Processes, _shell.Runtime.Sessions);
         Download found = Assert.Single(later.GetAll(Session));
         Assert.Equal(DownloadState.Paused, found.State);
         Assert.InRange(found.Received, 1, s_file.Length - 1);

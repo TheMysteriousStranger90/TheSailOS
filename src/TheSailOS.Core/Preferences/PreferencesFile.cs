@@ -1,4 +1,5 @@
 using System.Text;
+using TheSailOS.Core.History;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Storage;
 
@@ -32,5 +33,25 @@ public sealed class PreferencesFile(FileService files)
     {
         ArgumentNullException.ThrowIfNull(session);
         files.WriteAllBytes(session.Identity, session.Resolve(Path), Encoding.UTF8.GetBytes(PreferencesText.Format(preferences)));
+    }
+
+    /// <summary>Brings back the preferences of an earlier moment. Whoever had changed nothing yet had no file: then the defaults come back.</summary>
+    /// <returns>How many files have changed.</returns>
+    /// <exception cref="IOException">They were not kept, or the volume is full.</exception>
+    public int Restore(ShellSession session, TimeMachine machine, int moment, DesktopPreferences defaults)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(machine);
+
+        try
+        {
+            return machine.Restore(session.Identity, session.Resolve(Path), moment);
+        }
+        catch (FileNotFoundException)
+        {
+            // The desktop follows only steps that go back in time.
+            files.InOneStep(session.Identity, StepKind.Restore, 0, () => Save(session, defaults));
+            return 1;
+        }
     }
 }

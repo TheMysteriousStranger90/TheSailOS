@@ -25,12 +25,7 @@ internal sealed class StatusReport(SystemRuntime runtime)
     public StatusState Create(Identity identity, StatusTexts texts)
     {
         LoadSample load = Measure();
-        VolumeSpace space;
-        lock (runtime.System.Store.SyncRoot)
-        {
-            space = runtime.Disks.GetSpace();
-        }
-
+        VolumeSpace space = runtime.Space.GetRecent();
         ulong used = space.Total - Math.Min(space.Free, space.Total);
         TimeSpan uptime = runtime.Processes.Probe.Uptime;
         NetworkStatus network = runtime.NetworkControl.GetStatus();

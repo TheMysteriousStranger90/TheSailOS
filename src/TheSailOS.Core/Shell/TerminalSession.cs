@@ -27,7 +27,7 @@ public sealed class TerminalSession
         Screen = screen;
 
         // Not in the table of sessions: messages for the user already appear on the desktop.
-        _session = new ShellSession(runtime.System.Users, userName);
+        _session = new ShellSession(runtime.System.Users, userName) { IsAway = isRemote };
         _terminal = new ShellTerminal(
             new ScreenWriter(screen, ConsoleColor.Gray), new ScreenWriter(screen, ConsoleColor.Red), new ScreenPrompt(screen, isRemote ? null : runtime.Keyboard))
         {

@@ -32,6 +32,11 @@ public sealed class NetworkStatusCommand(SystemRuntime runtime) : IShellCommand
         // Always ToString() for addresses: Cosmos does not replace the method an interpolated string would call,
         // so $"{address}" prints 0.0.0.0 in the kernel.
         output.WriteLine($"Card:        {status.Device} ({status.HardwareAddress}), {(status.IsLinkUp ? "connected" : "no cable")}");
+        if (!status.IsLinkUp)
+        {
+            output.WriteLine("             In a virtual machine, connect its network adapter. In VMware, 'Bridged' works without the services that NAT needs.");
+        }
+
         output.WriteLine($"Address:     {status.Address?.ToString() ?? "none"}");
         if (status.Address is not null)
         {

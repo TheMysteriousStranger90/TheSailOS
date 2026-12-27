@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 
 namespace TheSailOS.Desktop.Apps.Calculator;
@@ -19,6 +20,13 @@ public sealed partial class CalculatorView : UserControl
                 MoveCaret();
             }
         }, handledEventsToo: true);
+        ExpressionBox.AddHandler(TextInputEvent, (_, args) =>
+        {
+            if (args.Text is { } text && ExpressionBox.CaretIndex == ExpressionBox.Text?.Length && (DataContext as CalculatorViewModel)?.StartsAnew(text) == true)
+            {
+                ExpressionBox.SelectAll();
+            }
+        }, RoutingStrategies.Tunnel);
     }
 
     private void MoveCaret() => Dispatcher.UIThread.Post(

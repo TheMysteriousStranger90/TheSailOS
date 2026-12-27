@@ -9,7 +9,7 @@ public sealed class ServiceCommand(ServiceManager services, EventLog log) : IShe
 
     public string Summary => "Shows, starts and stops the services of the system";
 
-    public string Usage => "service [list], or service start|stop|enable|disable <name>";
+    public string Usage => "service [list], or service start|stop|restart|enable|disable <name>";
 
     public bool RequiresAdministrator => true;
 
@@ -34,6 +34,14 @@ public sealed class ServiceCommand(ServiceManager services, EventLog log) : IShe
                 break;
             case ["stop", var name]:
                 services.Stop(name);
+                break;
+            case ["restart", var name]:
+                if (services.IsRunning(name))
+                {
+                    services.Stop(name);
+                }
+
+                services.Start(name);
                 break;
             case ["enable", var name]:
                 services.SetEnabled(name, isEnabled: true);

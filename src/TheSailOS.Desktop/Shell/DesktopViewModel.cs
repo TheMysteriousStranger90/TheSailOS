@@ -489,7 +489,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(window);
         CloseAll();
         Manager.ToggleFullScreen(window);
-        if (Manager.IsFullScreen)
+        if (window.Placement == WindowPlacement.FullScreen)
         {
             _noticeWindow = window;
             Notice = new WorkspaceNotice(L.Current.FullScreen, L.Current.FullScreenHint);

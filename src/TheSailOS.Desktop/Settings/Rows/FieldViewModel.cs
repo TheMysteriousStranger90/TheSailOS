@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace TheSailOS.Desktop.Settings.Rows;
 
@@ -21,8 +22,34 @@ public sealed partial class FieldViewModel(string id, Func<string> label) : Obse
 
     public int Width { get; init; } = 200;
 
+    /// <summary>Chooses the text instead of typing it. Gives <see langword="null"/> if the user does not want any.</summary>
+    public Func<Task<string?>>? Choose { get; init; }
+
+    public bool CanChoose => Choose is not null;
+
+    /// <summary>What the button for <see cref="Choose"/> says.</summary>
+    public Func<string>? ChooseLabel { get; init; }
+
+    public string ChooseText => ChooseLabel?.Invoke() ?? "";
+
+    /// <summary>For tests.</summary>
+    public string ChooseId => id + "-choose";
+
+    [RelayCommand]
+    private async Task ChooseTextAsync()
+    {
+        if (Choose is not null && await Choose() is { } text)
+        {
+            Text = text;
+        }
+    }
+
     [ObservableProperty]
     public partial string Text { get; set; } = "";
 
-    public void Refresh() => OnPropertyChanged(nameof(Label));
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(ChooseText));
+    }
 }

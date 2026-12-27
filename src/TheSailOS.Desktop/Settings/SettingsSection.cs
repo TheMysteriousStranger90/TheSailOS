@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core;
 using TheSailOS.Core.Logging;
 using TheSailOS.Core.Preferences;
+using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Settings.Rows;
 using TheSailOS.Desktop.Shell;
@@ -138,6 +139,9 @@ public abstract partial class SettingsSection(SettingsViewModel owner) : Observa
         Add(new StepperRow(text, values, () => Runtime.System.Settings[setting], value => ChangeSetting(setting, value), format) { IsSystem = true });
 
     /// <summary>A setting of the system that is 0 or 1.</summary>
+    /// <returns>The path of the file, or <see langword="null"/>.</returns>
+    protected async Task<string?> ChooseFileAsync(Func<FileEntry, bool> isWanted) => (await Owner.Desktop.Root.ChooseFileAsync(directory: null, isWanted))?.Value;
+
     protected void AddSwitch(Func<TextSet, SettingText> text, string setting) =>
         Add(new ToggleRow(text, () => Runtime.System.Settings[setting] == 1, value => ChangeSetting(setting, value ? 1 : 0)) { IsSystem = true });
 

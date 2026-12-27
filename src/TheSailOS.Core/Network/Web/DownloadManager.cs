@@ -28,7 +28,7 @@ public sealed class DownloadManager
     private readonly Lock _lock = new();
     private readonly DiskStore _store;
     private readonly FileService _files;
-    private readonly IDiskControl _disks;
+    private readonly SpaceMeter _space;
     private readonly ProcessTable _processes;
     private readonly SessionTable _sessions;
     private readonly DownloadList _list;
@@ -39,13 +39,13 @@ public sealed class DownloadManager
     /// <summary>Who holds a part of a file right now, even if the user has already given it up.</summary>
     private readonly HashSet<string> _busy = [];
 
-    public DownloadManager(SailSystem system, IDiskControl disks, ProcessTable processes, SessionTable sessions)
+    public DownloadManager(SailSystem system, SpaceMeter space, ProcessTable processes, SessionTable sessions)
     {
         ArgumentNullException.ThrowIfNull(system);
 
         _store = system.Store;
         _files = system.Files;
-        _disks = disks;
+        _space = space;
         _processes = processes;
         _sessions = sessions;
         _list = new DownloadList(system.Files);
@@ -443,13 +443,8 @@ public sealed class DownloadManager
 
     private void RequireSpace(long length)
     {
-        ulong free;
-        lock (_store.SyncRoot)
-        {
-            free = _disks.GetSpace().Free;
-        }
-
-        if (free < (ulong)(length + SpareSpace))
+        ulong wanted = (ulong)(length + SpareSpace);
+        if (_space.GetFree(wanted) < wanted)
         {
             throw new IOException("There is not enough room on the disk.");
         }

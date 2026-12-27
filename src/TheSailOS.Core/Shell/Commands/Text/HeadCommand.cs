@@ -8,12 +8,12 @@ public sealed class HeadCommand(FileService files) : IShellCommand
 
     public string Summary => "Shows the first lines";
 
-    public string Usage => "head [-n number, 10 by default] [file...]";
+    public string Usage => "head [-n number, or -number; 10 by default] [file...]";
 
     public int Execute(CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (!CommandOptions.TryParse(context.Arguments, "", "n", out CommandOptions? options)
+        if (!CommandOptions.TryParse(CommandOptions.ExpandCount(context.Arguments), "", "n", out CommandOptions? options)
             || !options.TryGetCount('n', 10, out int count)
             || TextSource.Read(context, files, options.Operands) is not { Count: > 0 } sources)
         {

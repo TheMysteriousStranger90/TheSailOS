@@ -109,6 +109,28 @@ public sealed class TimeMachineViewModelTests : IDisposable
         Assert.Equal(12, _anna.Test.Volume.System.Settings["log.files"]);
     }
 
+    /// <summary>Before the first change there was no file, only the preferences of a new user.</summary>
+    [Fact]
+    public void RestoreOwnSettings_BeforeTheFirstChange_BringsBackThoseOfANewUser()
+    {
+        _anna.Desktop.Change(_anna.Desktop.Preferences with { Theme = DesktopTheme.Day, Language = InterfaceLanguage.Italian });
+        LoggedInDesktop.WaitUntil(() => History.Steps.Count == 1);
+        TimeMachineViewModel machine = Open();
+        LoggedInDesktop.WaitUntil(() => machine.Marks.Count == 2);
+        machine.ShowSettingsCommand.Execute(null);
+        LoggedInDesktop.WaitUntil(() => machine.ShowsSettings);
+
+        machine.SelectedIndex = 0;
+        LoggedInDesktop.WaitUntil(() => machine.Settings.Count == 2);
+        Assert.Contains(new PastSettingViewModel("theme", "night", "day", IsSystem: false), machine.Settings);
+        machine.RestoreOwnSettingsCommand.Execute(null);
+        LoggedInDesktop.WaitUntil(() => History.Steps.Count == 2);
+        _anna.Desktop.Refresh();
+
+        LoggedInDesktop.WaitUntil(() => _anna.Desktop.Preferences.Theme == DesktopTheme.Night);
+        Assert.Equal(InterfaceLanguage.English, _anna.Desktop.Preferences.Language);
+    }
+
     /// <summary>Somebody types undo in a terminal: the desktop has to follow.</summary>
     [Fact]
     public void Desktop_PreferencesWereTakenBack_FollowsThem()

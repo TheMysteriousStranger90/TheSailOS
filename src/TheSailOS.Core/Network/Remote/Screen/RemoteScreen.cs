@@ -35,14 +35,17 @@ public sealed class RemoteScreen
     /// <summary>Whether a browser shows the desktop.</summary>
     public bool IsWatched => _viewer is not null;
 
-    /// <summary>All pixels, as 0xFFRRGGBB. They change while somebody reads them; the change is reported afterwards.</summary>
-    internal ReadOnlySpan<int> Picture => _picture;
-
-    /// <summary>The desktop has started.</summary>
+    /// <summary>The desktop has started, or has another size now. Whoever watches goes on and gets everything again.</summary>
     public void Open(int width, int height)
     {
         lock (_lock)
         {
+            if (_viewer is not null && (width, height) != (Width, Height))
+            {
+                _picture = new int[width * height];
+                _wantsAll = true;
+            }
+
             (Width, Height) = (width, height);
             (_columns, _rows) = ((width + TileWidth - 1) / TileWidth, (height + TileHeight - 1) / TileHeight);
             _changed = new bool[_columns * _rows];
@@ -226,14 +229,18 @@ public sealed class RemoteScreen
     }
 
     /// <summary>What has changed since the last call, in areas that do not overlap.</summary>
-    internal void TakeChanges(ScreenViewer viewer, List<ScreenArea> areas)
+    /// <param name="viewer">Who asks.</param>
+    /// <param name="size">The size the viewer knows. With another one there is nothing for it.</param>
+    /// <param name="areas">Gets the areas.</param>
+    /// <returns>All pixels, as 0xFFRRGGBB. They change while somebody reads them; the change is reported afterwards.</returns>
+    internal ReadOnlySpan<int> TakeChanges(ScreenViewer viewer, (int Width, int Height) size, List<ScreenArea> areas)
     {
         areas.Clear();
         lock (_lock)
         {
-            if (_viewer != viewer)
+            if (_viewer != viewer || size != (Width, Height))
             {
-                return;
+                return [];
             }
 
             for (int row = 0; row < _rows; row++)
@@ -247,6 +254,8 @@ public sealed class RemoteScreen
                     Add(areas, start * TileWidth, row * TileHeight, count * TileWidth);
                 }
             }
+
+            return _picture;
         }
     }
 

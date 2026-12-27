@@ -24,7 +24,7 @@ public sealed class ReadCommand(FileService files) : IShellCommand
 
         string text = string.Concat(sources.Select(source => source.Text));
         context.Output.Write(text);
-        if (context.Terminal.IsInteractive && !text.EndsWith('\n'))
+        if (context.Terminal.IsInteractive && text.Length > 0 && !text.EndsWith('\n'))
         {
             context.Output.WriteLine();
         }

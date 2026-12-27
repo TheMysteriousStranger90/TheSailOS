@@ -128,6 +128,8 @@ public sealed partial class PaintViewModel : DocumentViewModel, IRefreshable
     [RelayCommand]
     public void ChangeZoom(string step) => Zoom = Choose(s_zooms, Zoom, step);
 
+    protected override bool IsWanted(FileEntry entry) => FileKinds.Get(entry) == FileKind.Picture;
+
     protected override void ShowNew() => Show(new Picture(NewWidth, NewHeight));
 
     protected override Action Read(SailPath path, byte[] contents)

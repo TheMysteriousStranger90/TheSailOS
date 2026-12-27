@@ -237,6 +237,8 @@ public sealed partial class SheetViewModel(DesktopViewModel desktop) : DocumentV
         }
     }
 
+    protected override bool IsWanted(FileEntry entry) => entry.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+
     protected override void ShowNew() => Show(new Sheet());
 
     protected override Action Read(SailPath path, byte[] contents)

@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Shell;
+using TheSailOS.Core.Storage;
 using TheSailOS.Desktop.Localization;
+using TheSailOS.Desktop.Shell.Picking;
 
 namespace TheSailOS.Desktop.Shell;
 
@@ -88,6 +90,11 @@ public sealed partial class RootViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDesktopEnabled))]
     public partial DialogViewModel? Dialog { get; private set; }
 
+    /// <summary>The window for choosing a file, while one is needed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDesktopEnabled))]
+    public partial FilePickerViewModel? Picker { get; private set; }
+
     /// <summary>Shown over everything while the machine turns itself off.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDesktopEnabled))]
@@ -96,7 +103,7 @@ public sealed partial class RootViewModel : ObservableObject
     /// <summary>Nothing of the desktop can be seen or reached with Tab while it is locked.</summary>
     public bool IsDesktopVisible => Lock is null;
 
-    public bool IsDesktopEnabled => Dialog is null && Farewell is null;
+    public bool IsDesktopEnabled => Dialog is null && Picker is null && Farewell is null;
 
     /// <summary>The user has touched the mouse or the keyboard.</summary>
     public void NoteInput()
@@ -138,6 +145,7 @@ public sealed partial class RootViewModel : ObservableObject
         {
             // A question that was left open must not be answered by somebody else later.
             Dialog?.Cancel();
+            Picker?.Cancel();
             EndGrant();
             Lock = new LockViewModel(_context, desktop.Session, Unlock);
             Lock.Refresh();
@@ -153,6 +161,7 @@ public sealed partial class RootViewModel : ObservableObject
         }
 
         Dialog?.Cancel();
+        Picker?.Cancel();
         EndGrant();
         Desktop = null;
         _context.Runtime.Screen.SetOwner(null);
@@ -197,6 +206,36 @@ public sealed partial class RootViewModel : ObservableObject
 
         var dialog = new DialogViewModel(_context, desktop.Session, title, text, acceptText) { HasInput = true, RequiredInput = required, MayBeEmpty = mayBeEmpty, Input = initial };
         return await ShowAsync(dialog) ? dialog.Input.Trim() : null;
+    }
+
+    /// <summary>Lets the user choose a file.</summary>
+    /// <param name="directory">Where to begin, or <see langword="null"/> for the documents.</param>
+    /// <param name="isWanted">Which files fit.</param>
+    /// <returns>The file, or <see langword="null"/>.</returns>
+    public async Task<SailPath?> ChooseFileAsync(SailPath? directory, Func<FileEntry, bool> isWanted)
+    {
+        if (Desktop is not { } desktop)
+        {
+            return null;
+        }
+
+        Picker?.Cancel();
+        var picker = new FilePickerViewModel(desktop, isWanted);
+        Picker = picker;
+        _context.Host.Log("desktop picker");
+        _ = picker.ShowAsync(directory ?? desktop.Session.Resolve("~/Documents"));
+        try
+        {
+            return await picker.Answer;
+        }
+        finally
+        {
+            if (Picker == picker)
+            {
+                Picker = null;
+                Desktop?.RequestFocus();
+            }
+        }
     }
 
     /// <summary>

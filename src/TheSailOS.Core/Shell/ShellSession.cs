@@ -39,6 +39,7 @@ public sealed class ShellSession
         History = parent.History;
         Messages = parent.Messages;
         CurrentDirectory = parent.CurrentDirectory;
+        IsAway = parent.IsAway;
         LastExitCode = parent.LastExitCode;
     }
 
@@ -59,6 +60,9 @@ public sealed class ShellSession
 
     /// <summary>Whether the user sees the desktop, which says many things itself and in the language of the user.</summary>
     public bool ShowsDesktop { get; set; }
+
+    /// <summary>Whether nobody needs to be at the machine: the user types on another one, or it is a task that runs by itself.</summary>
+    public bool IsAway { get; init; }
 
     /// <summary>Whether the user came in with the password of <see cref="DefaultAccount"/>, which everybody knows.</summary>
     public bool HasDefaultPassword { get; init; }

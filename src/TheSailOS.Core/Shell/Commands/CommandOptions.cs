@@ -62,6 +62,10 @@ internal sealed class CommandOptions
         return true;
     }
 
+    /// <summary>Makes <c>-n 3</c> of <c>-3</c>, as many people write it.</summary>
+    public static IReadOnlyList<string> ExpandCount(IReadOnlyList<string> arguments) =>
+        arguments is [['-', .. { Length: > 0 } digits], ..] && digits.All(char.IsAsciiDigit) ? ["-n", digits, .. arguments.Skip(1)] : arguments;
+
     public bool Has(char letter) => _options.ContainsKey(letter);
 
     public string? Get(char letter) => _options.GetValueOrDefault(letter);

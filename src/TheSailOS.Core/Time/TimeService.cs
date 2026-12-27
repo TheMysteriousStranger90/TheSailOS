@@ -81,6 +81,12 @@ public sealed class TimeService(SystemClock clock, INetworkControl network, Even
                     CultureInfo.InvariantCulture, $"The clock was corrected by {difference.TotalSeconds:F0} seconds"));
             }
 
+            if (clock.FollowHardwareClock())
+            {
+                log.Write(EventLevel.Info, Identity.SystemName, string.Create(
+                    CultureInfo.InvariantCulture, $"The hardware clock runs on local time: the time zone is {clock.Offset.TotalMinutes:+0;-0} minutes from UTC"));
+            }
+
             LastSuccess = clock.GetUtcNow();
             return difference;
         }

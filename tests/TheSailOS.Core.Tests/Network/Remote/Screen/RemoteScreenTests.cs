@@ -60,6 +60,27 @@ public sealed class RemoteScreenTests
         Assert.Equal(ScreenEnd.NoDesktop, second.EndReason);
     }
 
+    /// <summary>Somebody chooses another resolution while the desktop is watched.</summary>
+    [Fact]
+    public void Open_WithAnotherSizeWhileSomebodyWatches_GivesEverythingAgain()
+    {
+        ScreenViewer viewer = _screen.Connect("anna").Viewer!;
+        _screen.TakeWantsAll();
+
+        _screen.Open(Width, 2 * Height);
+        Assert.True(_screen.TakeWantsAll());
+        var all = new ScreenArea(0, 0, Width, 2 * Height);
+        _screen.Present(new int[2 * Width * Height], all);
+
+        // The viewer does not know the new size yet.
+        var areas = new List<ScreenArea>();
+        Assert.True(_screen.TakeChanges(viewer, (Width, Height), areas).IsEmpty);
+        Assert.Empty(areas);
+        Assert.Equal(2 * Width * Height, _screen.TakeChanges(viewer, (Width, 2 * Height), areas).Length);
+        Assert.Equal(all, Assert.Single(areas));
+        Assert.Equal(ScreenEnd.None, viewer.EndReason);
+    }
+
     [Fact]
     public void TakeChanges_AfterPresent_CoversWhatHasChangedOnce()
     {
@@ -108,7 +129,7 @@ public sealed class RemoteScreenTests
     private List<ScreenArea> TakeChanges(ScreenViewer viewer)
     {
         var areas = new List<ScreenArea>();
-        _screen.TakeChanges(viewer, areas);
+        _screen.TakeChanges(viewer, (Width, Height), areas);
         return areas;
     }
 }

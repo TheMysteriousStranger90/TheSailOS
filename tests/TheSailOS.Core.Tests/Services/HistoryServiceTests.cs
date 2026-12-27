@@ -1,6 +1,7 @@
 using TheSailOS.Core.History;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Services;
+using TheSailOS.Core.Storage;
 using TheSailOS.Core.Tests.Fakes;
 using TheSailOS.Core.Tests.Shell;
 
@@ -11,7 +12,7 @@ public sealed class HistoryServiceTests : IDisposable
     private readonly ShellHarness _shell = new ShellHarness().LogInAs("anna");
     private readonly HistoryService _service;
 
-    public HistoryServiceTests() => _service = new HistoryService(_shell.System, new FakeDisks());
+    public HistoryServiceTests() => _service = new HistoryService(_shell.System, new SpaceMeter(_shell.System.Store, new FakeDisks()));
 
     private int Snapshots => _shell.System.History.Steps.Count(step => step.IsSnapshot && step.User == Identity.SystemName);
 

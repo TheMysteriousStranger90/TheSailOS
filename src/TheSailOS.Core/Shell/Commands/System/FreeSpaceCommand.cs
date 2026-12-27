@@ -18,12 +18,7 @@ public sealed class FreeSpaceCommand(SystemRuntime runtime) : IShellCommand
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        VolumeSpace space;
-        lock (runtime.System.Store.SyncRoot)
-        {
-            space = runtime.Disks.GetSpace();
-        }
-
+        VolumeSpace space = runtime.Space.Count();
         context.Output.WriteLine(
             $"{space.Partition ?? "memory"}: FAT, {space.Total / BytesPerMebibyte} MiB, {space.Free / BytesPerMebibyte} MiB free");
         return ExitCode.Success;

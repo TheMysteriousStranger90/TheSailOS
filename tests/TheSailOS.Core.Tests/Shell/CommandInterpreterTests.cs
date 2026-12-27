@@ -98,6 +98,19 @@ public sealed class CommandInterpreterTests : IDisposable
         Assert.False(ran);
     }
 
+    [Theory]
+    [InlineData("anna", false, ExitCode.Success)]
+    [InlineData("anna", true, ExitCode.Denied)]
+    [InlineData("root", true, ExitCode.Success)]
+    public void Execute_CommandThatTurnsTheMachineOff_NeedsAnAdministratorFromSomewhereElse(string user, bool isAway, int expected)
+    {
+        _shell.Registry.Register(new StubCommand("shutdown") { RequiresPresence = true });
+        var session = new ShellSession(_shell.System.Users, user) { IsAway = isAway };
+
+        Assert.Equal(expected, _shell.Interpreter.Execute("shutdown", _shell.Terminal, session));
+        Assert.Equal(expected, _shell.Interpreter.Execute("sleep 0 | shutdown", _shell.Terminal, session));
+    }
+
     public void Dispose()
     {
         _shell.Dispose();

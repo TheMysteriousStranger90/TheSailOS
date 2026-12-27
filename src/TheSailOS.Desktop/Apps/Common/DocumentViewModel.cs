@@ -32,6 +32,7 @@ public abstract partial class DocumentViewModel(DesktopViewModel desktop, string
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenPathCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenFileCommand))]
     public partial bool IsBusy { get; private set; }
 
     public string WindowTitle => (_path?.Name ?? Texts.Untitled) + (IsChanged ? " •" : "");
@@ -61,6 +62,23 @@ public abstract partial class DocumentViewModel(DesktopViewModel desktop, string
             SetPath(null);
             ShowNew();
             (Message, IsError) = (null, false);
+        }
+    }
+
+    /// <summary>The button "Open": what somebody has typed, or a file to choose from.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    public async Task OpenFileAsync()
+    {
+        string text = PathText.Trim();
+        if (text.Length > 0 && text != _path?.Value)
+        {
+            await OpenPathAsync();
+            return;
+        }
+
+        if (await desktop.Root.ChooseFileAsync(_path?.Parent, IsWanted) is { } path && await CanCloseAsync())
+        {
+            await LoadAsync(path);
         }
     }
 
@@ -124,6 +142,9 @@ public abstract partial class DocumentViewModel(DesktopViewModel desktop, string
     /// <summary>Called on the UI thread, so that the document does not change while it is written.</summary>
     /// <returns>Makes the contents of the file on another thread, and what to do after the file was written.</returns>
     protected abstract (Func<byte[]> Write, Action MarkSaved) PrepareSave();
+
+    /// <summary>Which files it offers when one has to be chosen.</summary>
+    protected abstract bool IsWanted(FileEntry entry);
 
     /// <summary>Another name for a file that can be read, but not written in the same way.</summary>
     protected virtual SailPath GetSavePath(SailPath path) => path;

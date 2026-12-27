@@ -63,6 +63,21 @@ public sealed class FtpTests
         Assert.Equal(file, client.Receive("RETR small.bin"));
     }
 
+    /// <summary>What arrived before the cut must not look like the whole file.</summary>
+    [Fact]
+    public void Ftp_ConnectionIsCutOff_KeepsTheOldFile()
+    {
+        using var harness = new RemoteHarness(RemoteProtocol.Ftp);
+        using var client = new Client(harness.Port);
+        client.LogIn("anna", TemporarySystem.AnnaPassword, isEncrypted: true);
+        Assert.StartsWith("226", client.Send("STOR boat.bin", [1, 2, 3]), StringComparison.Ordinal);
+
+        Assert.StartsWith("426", client.Send("STOR boat.bin", new byte[50_000], isCutOff: true), StringComparison.Ordinal);
+
+        Assert.Equal([1, 2, 3], client.Receive("RETR boat.bin"));
+        Assert.Empty(harness.Shell.System.Store.GetNames(SailPath.Parse("/System/Uploads")));
+    }
+
     [Fact]
     public void Ftp_Overwritten_CanBeUndone()
     {
@@ -185,7 +200,7 @@ public sealed class FtpTests
             }
         }
 
-        public string Send(string line, byte[] contents)
+        public string Send(string line, byte[] contents, bool isCutOff = false)
         {
             using TcpClient data = OpenData();
             Assert.StartsWith("150", Ask(line), StringComparison.Ordinal);
@@ -193,6 +208,13 @@ public sealed class FtpTests
             using (Stream stream = _isEncrypted ? Encrypt(inner) : inner)
             {
                 stream.Write(contents);
+                if (isCutOff)
+                {
+                    // Closes with a reset, and without the goodbye of TLS.
+                    data.Client.Close(0);
+                    return ReadReply();
+                }
+
                 (stream as SslStream)?.ShutdownAsync().GetAwaiter().GetResult();
             }
 

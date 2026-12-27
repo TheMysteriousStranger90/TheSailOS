@@ -10,11 +10,18 @@ namespace TheSailOS.Core.Storage;
 public class DiskStore(string rootDirectory)
 {
     private const int CopyBufferSize = 64 * 1024;
+    private const int LargestCluster = 32 * 1024;
 
     private static readonly SailPath s_journalPath = SailPath.Parse("/System/journal.tmp");
 
     /// <summary>Held during every operation. Take it around several operations that belong together.</summary>
     public object SyncRoot { get; } = new();
+
+    /// <summary>All that was written since the start, with some more for each file, because a disk gives room in clusters.</summary>
+    internal long WrittenBytes { get; private set; }
+
+    /// <summary>How often something was changed since the start.</summary>
+    internal long Changes { get; private set; }
 
     /// <summary>The sticks and discs that are open now. They are in <c>/Media</c>.</summary>
     public VolumeTable Volumes { get; } = new();
@@ -161,6 +168,7 @@ public class DiskStore(string rootDirectory)
         lock (SyncRoot)
         {
             BeforeChange(Map(path), contents, isAppend: true);
+            Count(contents.Length);
             using var stream = new FileStream(Map(path), FileMode.Append, FileAccess.Write);
             stream.Write(contents);
             stream.Flush(flushToDisk: true);
@@ -245,6 +253,7 @@ public class DiskStore(string rootDirectory)
         {
             using var from = new FileStream(Map(source), FileMode.Open, FileAccess.Read);
             using var to = new FileStream(Map(destination), FileMode.CreateNew, FileAccess.Write);
+            Count(from.Length);
             from.CopyTo(to, CopyBufferSize);
         }
     }
@@ -253,6 +262,7 @@ public class DiskStore(string rootDirectory)
     {
         lock (SyncRoot)
         {
+            Count(0);
             Directory.CreateDirectory(Map(path));
         }
     }
@@ -278,6 +288,7 @@ public class DiskStore(string rootDirectory)
         lock (SyncRoot)
         {
             BeforeChange(Map(path), []);
+            Changes++;
             File.Delete(Map(path));
         }
     }
@@ -288,6 +299,7 @@ public class DiskStore(string rootDirectory)
         lock (SyncRoot)
         {
             BeforeChange(Map(path), []);
+            Changes++;
             Directory.Delete(Map(path), recursive: true);
         }
     }
@@ -295,6 +307,12 @@ public class DiskStore(string rootDirectory)
     /// <summary>Called right before the disk changes, so that tests can let it be full or cut the power.</summary>
     internal virtual void BeforeChange(string file, ReadOnlySpan<byte> contents, bool isAppend = false)
     {
+    }
+
+    private void Count(long length)
+    {
+        WrittenBytes += length + LargestCluster;
+        Changes++;
     }
 
     /// <summary>Without a journal: if there is no room, the old contents stay.</summary>
@@ -315,6 +333,7 @@ public class DiskStore(string rootDirectory)
     private void WriteInPlace(string file, ReadOnlySpan<byte> contents)
     {
         BeforeChange(file, contents);
+        Count(contents.Length);
         using var stream = new FileStream(file, FileMode.Create, FileAccess.Write);
         stream.Write(contents);
         stream.Flush(flushToDisk: true);

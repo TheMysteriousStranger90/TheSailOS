@@ -20,8 +20,17 @@ public sealed class TreeCommand(FileService files) : IShellCommand
 
         SailPath directory = context.Session.Resolve(context.Arguments.ElementAtOrDefault(0) ?? ".");
         context.Output.WriteLine(directory);
+
+        // What is in a hidden directory is hidden too.
+        int hiddenDepth = int.MaxValue;
         foreach ((FileEntry entry, int depth) in DirectoryWalk.Enumerate(files, context.Session.Identity, directory, context.Terminal.ThrowIfInterrupted))
         {
+            if (depth > hiddenDepth)
+            {
+                continue;
+            }
+
+            hiddenDepth = entry is { IsHidden: true, IsDirectory: true } ? depth : int.MaxValue;
             if (!entry.IsHidden)
             {
                 context.Output.WriteLine($"{new string(' ', 2 * (depth + 1))}{entry.Name}{(entry.IsDirectory ? "/" : "")}");

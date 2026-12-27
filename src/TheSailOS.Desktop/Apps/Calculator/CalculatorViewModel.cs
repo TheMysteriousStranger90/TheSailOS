@@ -11,6 +11,8 @@ public sealed partial class CalculatorViewModel(DesktopContext context) : Observ
 {
     private const int MaximumHistory = 30;
 
+    private string? _result;
+
     public Localizer L => context.Localizer;
 
     /// <summary>Row by row.</summary>
@@ -26,6 +28,9 @@ public sealed partial class CalculatorViewModel(DesktopContext context) : Observ
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Preview))]
     public partial string Expression { get; set; } = "";
+
+    /// <summary>Whether the expression is the last result, which nobody has changed yet.</summary>
+    private bool IsResult => _result is not null && Expression == _result;
 
     /// <summary>What is wrong with the expression, after Enter only.</summary>
     [ObservableProperty]
@@ -59,9 +64,12 @@ public sealed partial class CalculatorViewModel(DesktopContext context) : Observ
         {
             "C" => "",
             "⌫" => Expression[..Math.Max(0, Expression.Length - 1)],
-            _ => Expression + key,
+            _ => (StartsAnew(key) ? "" : Expression) + key,
         };
     }
+
+    /// <summary>After a result a sign goes on with it; a number, a name or a bracket begins something new.</summary>
+    public bool StartsAnew(string text) => IsResult && text is [var first, ..] && (char.IsLetterOrDigit(first) || first is '.' or '(');
 
     [RelayCommand]
     public void Evaluate()
@@ -81,7 +89,7 @@ public sealed partial class CalculatorViewModel(DesktopContext context) : Observ
             }
 
             Message = null;
-            Expression = result;
+            Expression = _result = result;
         }
         catch (FormatException exception)
         {
