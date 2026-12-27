@@ -1817,18 +1817,6 @@ function Test-Remote {
         $file = Join-Path $work 'boat.bin'; $back = Join-Path $work 'back.bin'
         $bytes = [byte[]]::new(2MB); [Random]::new(9).NextBytes($bytes); [IO.File]::WriteAllBytes($file, $bytes)
         $curl = @('-s', '-S', '-k', '--ssl-reqd', '--connect-timeout', '20', '--max-time', '90', '--user', "captain:$admin")
-        $bad = 0
-        $machine.Process.ProcessorAffinity = 1
-        $burn = @(1..2 | ForEach-Object { $b = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', '$e=(Get-Date).AddSeconds(230); while((Get-Date) -lt $e){}'; Start-Sleep -Milliseconds 400; $b.ProcessorAffinity = 1; $b })
-        for ($n = 1; $n -le 40 -and $burn[0].HasExited -eq $false; $n++) {
-            $c = [Diagnostics.Stopwatch]::StartNew()
-            $out = curl.exe @curl -v -T $file "ftp://127.0.0.1:$ftp/boat$($n % 3).bin" 2>&1
-            if ($LASTEXITCODE) { $bad++; "TMP upload $n failed $LASTEXITCODE after $($c.Elapsed.TotalSeconds) s"; $out | Select-Object -Last 14 | ForEach-Object { "    $_" } }
-        }
-        "TMP $bad of $($n - 1) failed"; $burn | ForEach-Object { if (-not $_.HasExited) { $_.Kill() } }; $machine.Process.ProcessorAffinity = 255
-        Invoke-Line $machine 'log 12' 0
-        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'ftp-log.png')
-        throw 'TMP end'
         $clock = [Diagnostics.Stopwatch]::StartNew()
         curl.exe @curl -T $file "ftp://127.0.0.1:$ftp/boat.bin"; if ($LASTEXITCODE) { throw "curl could not send the file: $LASTEXITCODE" }
         $sent = $clock.Elapsed.TotalSeconds; $clock.Restart()
@@ -1909,6 +1897,11 @@ function Test-Remote {
         if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
     }
     catch {
+        if (-not $machine.Process.HasExited) {
+            # The event log of the system knows why a transfer was cut off.
+            Send-Text $machine.Qmp "log 12`n"
+            Start-Sleep -Seconds 3
+        }
         if (-not $machine.Process.HasExited) { Save-Screenshot $machine.Qmp (Join-Path $artifacts 'remote-failed.png') }
         throw
     }
