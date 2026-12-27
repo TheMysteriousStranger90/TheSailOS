@@ -229,6 +229,19 @@ public sealed class ScreenTests : IDisposable
         Press(Key.D3, KeyModifiers.Alt);
         Assert.Equal(2, Desktop.Manager.CurrentWorkspace);
         Assert.Null(Desktop.Manager.Active);
+        Assert.Equal("Desktop 3", Desktop.Notice?.Title);
+        Save("workspace-empty");
+        AssertScreenIsUpToDate();
+        _test.Volume.Clock.Advance(TimeSpan.FromSeconds(2));
+        WaitUntil(() => Desktop.Notice is null);
+
+        // The same with the mouse, which reports more than one change.
+        Host.Input.MovePointer(83, 744);
+        Host.Input.SetLeftButton(true);
+        Host.Input.SetLeftButton(false);
+        Run();
+        Assert.Equal(1, Desktop.Manager.CurrentWorkspace);
+        Assert.Equal("Desktop 2", Desktop.Notice?.Title);
         Press(Key.D1, KeyModifiers.Alt);
         Assert.Same(about, Desktop.Manager.Active);
         Press(Key.Q, KeyModifiers.Alt);

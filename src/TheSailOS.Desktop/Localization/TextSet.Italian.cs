@@ -67,6 +67,7 @@ public sealed partial class TextSet
         Close = "Chiudi",
         MoveToDesktop = "Sposta sul desktop {0}",
         Desktop = "Desktop {0}",
+        DesktopEmpty = "Qui non ci sono finestre. Per portarne una, clic destro sulla sua barra del titolo.",
         Pin = "Mantieni nel dock",
         Unpin = "Rimuovi dal dock",
         CloseWindows = "Chiudi le finestre",

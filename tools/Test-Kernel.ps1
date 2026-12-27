@@ -514,6 +514,12 @@ function Test-Desktop {
         Wait-Line $machine 'active=none placement= workspace=2' 'the second virtual desktop'
         Send-Key $qmp 'alt', '1'
         Wait-Line $machine 'active=shortcuts placement=Normal workspace=1' 'the first virtual desktop'
+        Send-Click $machine 121 744
+        Wait-Line $machine 'active=none placement= workspace=3' 'the third virtual desktop, with the mouse'
+        Start-Sleep -Milliseconds 700
+        Save-Screenshot $qmp (Join-Path $artifacts 'desktop-workspace.png')
+        Send-Click $machine 45 744
+        Wait-Line $machine 'active=shortcuts placement=Normal workspace=1' 'the first one again'
         'PASS  windows move, snap, switch and stay on their virtual desktop'
 
         # Ten clicks, faster than the windows are drawn: each one shows or hides the window. The button is down for only

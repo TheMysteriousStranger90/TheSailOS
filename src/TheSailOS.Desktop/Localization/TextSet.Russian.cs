@@ -67,6 +67,7 @@ public sealed partial class TextSet
         Close = "Закрыть",
         MoveToDesktop = "Перенести на стол {0}",
         Desktop = "Стол {0}",
+        DesktopEmpty = "Здесь нет окон. Чтобы перенести сюда окно, щёлкните правой кнопкой по его заголовку.",
         Pin = "Закрепить в доке",
         Unpin = "Убрать из дока",
         CloseWindows = "Закрыть окна",

@@ -26,6 +26,8 @@ namespace TheSailOS.Desktop.Shell;
 /// <summary>The desktop of one session: windows, dock, menu, panels and notifications.</summary>
 public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 {
+    private static readonly TimeSpan s_noticeTime = TimeSpan.FromSeconds(1.5);
+
     private const int MaximumToasts = 3;
     private static readonly TimeSpan s_screenshotDelay = TimeSpan.FromMilliseconds(300);
 
@@ -35,6 +37,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private DesktopPreferences? _unsaved;
     private bool _isSaving;
     private string _loggedState = "";
+    private int _shownWorkspace;
+    private long _noticeStart;
+    private ManagedWindow? _noticeWindow;
 
     /// <summary>What of the time machine the desktop has seen.</summary>
     private IReadOnlyList<VolumeEntry> _volumes;
@@ -119,6 +124,10 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<WorkspaceViewModel> Workspaces { get; }
 
+    /// <summary>Shown over everything after a change to another virtual desktop, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial WorkspaceNotice? Notice { get; private set; }
+
     public IReadOnlyList<string> PinnedApps => Preferences.Dock ?? [.. AppCatalog.All.Where(app => app.IsPinned).Select(app => app.Id)];
 
     [ObservableProperty]
@@ -193,6 +202,11 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         KeyboardCode = _context.Runtime.Keyboard.Current.Code.ToUpperInvariant();
 
         RemoteCount = RemoteSection.GetConnections(this).Count;
+        if (Notice is not null && _context.Runtime.Clock.GetElapsedTime(_noticeStart) > s_noticeTime)
+        {
+            Notice = null;
+        }
+
         FollowVolumes();
 
         while (Session.Messages.TryDequeue(out string? message))
@@ -819,6 +833,24 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             notification, Environment.TickCount64 + (1000 * Preferences.NotificationSeconds), toast => Toasts.Remove(toast), () => TogglePanel("notifications")));
     }
 
+    private void ShowWorkspaceNotice()
+    {
+        if (Manager.CurrentWorkspace == _shownWorkspace)
+        {
+            // Somebody goes on working. Other changes may still belong to the click that has brought it.
+            Notice = Manager.Active == _noticeWindow ? Notice : null;
+            return;
+        }
+
+        _shownWorkspace = Manager.CurrentWorkspace;
+        _noticeWindow = Manager.Active;
+        string[] titles = [.. Windows.Where(window => window.Window.Workspace == _shownWorkspace).Select(static window => window.Title)];
+        Notice = new WorkspaceNotice(
+            TextSet.Format(L.Current.Desktop, _shownWorkspace + 1),
+            titles.Length > 0 ? string.Join('\n', titles) : L.Current.DesktopEmpty);
+        _noticeStart = _context.Runtime.Clock.GetTimestamp();
+    }
+
     private void OnWindowsChanged(object? sender, EventArgs args)
     {
         for (int i = Windows.Count - 1; i >= 0; i--)
@@ -840,6 +872,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             workspace.Refresh();
         }
 
+        ShowWorkspaceNotice();
         UpdateDock();
         LogWindows();
         WindowsChanged?.Invoke(this, EventArgs.Empty);

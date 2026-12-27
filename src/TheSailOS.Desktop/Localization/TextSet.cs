@@ -131,6 +131,8 @@ public sealed partial class TextSet
 
     public required string Desktop { get; init; }
 
+    public required string DesktopEmpty { get; init; }
+
     public required string Pin { get; init; }
 
     public required string Unpin { get; init; }

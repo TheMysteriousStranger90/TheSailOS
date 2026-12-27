@@ -143,6 +143,14 @@
     </ItemsControl>
 
     <!-- Alt+Tab. -->
+    <Border x:Name="WorkspaceNotice" Classes="panel" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="280" MaxWidth="420" Padding="32,24" IsHitTestVisible="False"
+            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding Notice.Title}" FontSize="30" FontWeight="SemiBold" TextAlignment="Center" />
+        <TextBlock Classes="muted" Text="{Binding Notice.Text}" FontSize="15" TextAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
     <Border Classes="panel" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320" IsVisible="{Binding IsSwitching}">
       <ItemsControl ItemsSource="{Binding SwitcherItems}">
         <ItemsControl.ItemTemplate>
