@@ -270,7 +270,7 @@ internal sealed partial class ShellExecutor(
     {
         string name = words[0];
         TextWriter error = terminal.Error;
-        if (!registry.TryGet(name, out IShellCommand? command))
+        if (!registry.TryGet(name, out IShellCommand? command) && (command = interpreter.FindOther?.Invoke(session, name)) is null)
         {
             if (name.Contains('/', StringComparison.Ordinal) || name.EndsWith(".sail", StringComparison.OrdinalIgnoreCase))
             {

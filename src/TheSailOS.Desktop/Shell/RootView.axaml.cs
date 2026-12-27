@@ -80,6 +80,9 @@ public sealed partial class RootView : UserControl
             case Key.LWin or Key.RWin:
                 desktop.ToggleMenu();
                 return true;
+            case Key.F11 when desktop.Manager.Active is { } window:
+                desktop.ToggleFullScreen(window);
+                return true;
             case Key.Escape when desktop.IsSwitching:
                 desktop.CancelSwitch();
                 return true;

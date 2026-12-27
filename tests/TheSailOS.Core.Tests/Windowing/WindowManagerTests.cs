@@ -37,6 +37,40 @@ public sealed class WindowManagerTests
     }
 
     [Fact]
+    public void ToggleFullScreen_Window_CoversTheBarsAndComesBack()
+    {
+        var screen = new WindowBounds(0, 0, 1280, 800);
+        _manager.Screen = screen;
+        ManagedWindow window = _manager.Open("a", 300, 200);
+        _manager.Place(window, WindowPlacement.Left);
+
+        _manager.ToggleFullScreen(window);
+        Assert.Equal(screen, _manager.GetBounds(window));
+        Assert.True(_manager.IsFullScreen);
+
+        // Another window over it needs the bars again.
+        ManagedWindow other = _manager.Open("b", 300, 200);
+        Assert.False(_manager.IsFullScreen);
+        _manager.Close(other);
+        Assert.True(_manager.IsFullScreen);
+
+        _manager.Lower(window);
+        Assert.Equal(WindowPlacement.Left, window.Placement);
+        Assert.False(_manager.IsFullScreen);
+    }
+
+    [Fact]
+    public void Screen_GetsAnotherSize_AWindowThatFillsItFollows()
+    {
+        ManagedWindow window = _manager.Open("a", 300, 200);
+        _manager.ToggleFullScreen(window);
+
+        _manager.Screen = new WindowBounds(0, 0, 1920, 1080);
+
+        Assert.Equal(new WindowBounds(0, 0, 1920, 1080), _manager.GetBounds(window));
+    }
+
+    [Fact]
     public void Minimize_ActiveWindow_ActivatesTheNextOne()
     {
         ManagedWindow first = _manager.Open("a", 300, 200);

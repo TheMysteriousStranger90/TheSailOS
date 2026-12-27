@@ -9,6 +9,12 @@
       <Setter Property="Margin" Value="0,6,24,6" />
       <Setter Property="FontSize" Value="15" />
     </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Padding" Value="0,4" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
+    </Style>
   </UserControl.Styles>
 
   <ScrollViewer>
@@ -37,6 +43,22 @@
         <TextBlock Grid.Row="3" Classes="muted" Text="{Binding L.Current.Uptime}" />
         <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Uptime}" />
       </Grid>
+
+      <StackPanel Spacing="6">
+        <TextBlock Classes="heading" Text="{Binding L.Current.Developer}" />
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Classes="muted" Text="{Binding L.Current.DeveloperName}" />
+          <TextBlock Grid.Column="1" Text="{Binding Developer}" TextWrapping="Wrap" />
+          <TextBlock Grid.Row="1" Classes="muted" Text="{Binding L.Current.Website}" VerticalAlignment="Center" />
+          <Button x:Name="SiteLink" Grid.Row="1" Grid.Column="1" Classes="sail link" Content="{Binding Site}" Command="{Binding OpenCommand}" CommandParameter="{Binding Site}" />
+          <TextBlock Grid.Row="2" Classes="muted" Text="GitHub" VerticalAlignment="Center" />
+          <Button x:Name="CodeLink" Grid.Row="2" Grid.Column="1" Classes="sail link" Content="{Binding Code}" Command="{Binding OpenCommand}" CommandParameter="{Binding Code}" />
+          <TextBlock Grid.Row="3" Classes="muted" Text="Email" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Mail}" />
+          <TextBlock Grid.Row="4" Classes="muted" Text="{Binding L.Current.DevelopedIn}" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Years}" />
+        </Grid>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

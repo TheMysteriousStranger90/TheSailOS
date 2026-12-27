@@ -75,18 +75,62 @@ Other examples: `schedule add 'daily 07:30' 'run ~/backup.sail'`, `timer 5m tea 
 
 The desktop can also be used from a browser on another computer or a phone: `remote on desktop`, or Settings, Remote access. It needs an installed system, because the live one has no password. In QEMU, add `--hostfwd tcp::8443-:8443` and open `https://localhost:8443`. The system signs its certificate itself, so the browser asks before it opens the page; `remote` shows the fingerprint to compare.
 
+### Scripts and packages
+
+`lua` runs scripts in Lua 5.5, or each line you type. Besides the language there are `io`, `os`, `json` and `sail`:
+
+```lua
+local text, code = sail.run('ls | wc -l')        -- a command of the shell
+local answer = sail.fetch('https://example.com') -- status, headers, body
+sail.notify('Done') sail.beep(440, 200) sail.sleep(0.5)
+for _, file in ipairs(sail.list('~')) do print(file.name, file.size) end
+```
+
+A package adds a command or an application to your account. It may only do what you allow when you install it, and you can take that back at any time (`package deny`, or the application Packages).
+
+```sh
+package new -t game bricks      # a package that works: command, app or game
+package install bricks          # asks what it may do; then it is in the menu
+package pack bricks             # makes bricks-1.0.sailpkg for others
+package remove bricks           # and undo brings it back
+```
+
+`package.txt` names what the package wants, one line for each: `allow = read ~/Documents`, `write ~/Notes`, `network example.com`, `run ls`, `notify`, `sound`. An application says with `ui` what is in its window:
+
+```lua
+local n = 0
+local label = ui.text { text = '0', size = 32, align = 'center' }
+ui.show(ui.column { padding = 16,
+  label,
+  ui.button { text = 'More', click = function() n = n + 1 label.text = n end },
+})
+```
+
+There are `column`, `row`, `text`, `button`, `input`, `check`, `choice`, `progress`, `canvas`, `space` and `line`, the timers `ui.every(seconds, f)` and `ui.after`, and the questions `ui.alert`, `ui.confirm` and `ui.prompt`. The templates show how they are used.
+
 Tab completes names, Up and Down go through the history, and `help all | more` describes every command.
 
-## Important Note: Version 0.0.4 - Alpha Stage
+## Versions
 
-This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.
+- **1.0.0-alpha.1** is the current version: the kernel on Cosmos gen3 with the desktop. It is an alpha: it may contain bugs, and data loss is possible. Do not give it a disk with something important on it.
+- **0.0.4** is the old version for the text console only, on Cosmos gen2. It is not developed any more.
+
+## Memory
+
+Give the computer or the virtual machine at least **512 MB**; `cosmos run` does so by itself. For large screens and many open web pages 1024 MB are better (`cosmos run --memory 1024`).
+
+## Size Of The Screen
+
+- The menu at the start of the computer offers 1920 × 1080, 1600 × 900, 1280 × 720 and 1024 × 768. Without a choice the system starts after 3 seconds in the size the computer prefers.
+- On the graphics card of VMware the size can also be changed later, in Settings, Display.
+- F11 gives a window the whole screen and takes it back.
 
 ## Default Credentials
 
 - **Username:** thesail
 - **Password:** thesail
 
-Without a prepared disk the system runs from memory and logs in as `thesail` by itself. `setupdisk` prepares a disk, and the first start from it asks for the name and the password of the administrator: press Enter for the default ones, or type your own.
+Without a disk of its own the system runs from memory. If the computer has a disk, the first screen offers to set it up: choose it, type its name to confirm that it is erased, and restart. "Go on without a disk" starts the desktop as `thesail`; later the application Disks or the command `setupdisk` does the same. The first start with the disk asks for the name and the password of the administrator: press Enter for the default ones, or type your own.
 
 Everybody can read the default password here. The system reminds you to change it (`passwd`, or Settings), and until then it does not work over the network (FTP, Telnet, status page).
 
@@ -101,7 +145,11 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 ## Author
 
-Bohdan Harabadzhyu (Bogdan Garabagiu)
+Bohdan Harabadzhyu (Bogdan Garabagiu), 2025–2026
+
+- Website: https://bohdan-harabadzhyu-homepage.vercel.app/
+- GitHub: https://github.com/TheMysteriousStranger90
+- Email: bohdan_harabadzhyu@outlook.com
 
 ## License
 

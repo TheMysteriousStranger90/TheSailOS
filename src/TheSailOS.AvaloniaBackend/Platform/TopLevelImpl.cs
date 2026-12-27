@@ -71,6 +71,9 @@ internal sealed class TopLevelImpl(Compositor compositor, FrameSurface surface) 
         Resized?.Invoke(ClientSize, WindowResizeReason.DpiChange);
     }
 
+    /// <summary>The surface has another buffer.</summary>
+    public void NotifyResized() => Resized?.Invoke(ClientSize, WindowResizeReason.Unspecified);
+
     public void SetCursor(ICursorImpl? cursor)
     {
         Cursor = cursor;

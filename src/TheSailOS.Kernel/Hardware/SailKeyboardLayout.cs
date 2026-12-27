@@ -1,5 +1,6 @@
 using Cosmos.Kernel.System.Input;
 using TheSailOS.Core.Input;
+using TheSailOS.Kernel.Plugs;
 
 namespace TheSailOS.Kernel.Hardware;
 
@@ -92,6 +93,19 @@ internal sealed class SailKeyboardLayout : KeyboardLayout
         new(0x51, '3', Key.PageDown, Key.Num3),
         new(0x52, '0', Key.Insert, Key.Num0),
         new(0x53, '.', Key.Delete, Key.NumPeriod),
+
+        // The same keys beside the number pad: Num Lock is not about them.
+        new(ExtendedKeys.Get(0x47), Key.Home),
+        new(ExtendedKeys.Get(0x48), Key.UpArrow),
+        new(ExtendedKeys.Get(0x49), Key.PageUp),
+        new(ExtendedKeys.Get(0x4B), Key.LeftArrow),
+        new(ExtendedKeys.Get(0x4D), Key.RightArrow),
+        new(ExtendedKeys.Get(0x4F), Key.End),
+        new(ExtendedKeys.Get(0x50), Key.DownArrow),
+        new(ExtendedKeys.Get(0x51), Key.PageDown),
+        new(ExtendedKeys.Get(0x52), Key.Insert),
+        new(ExtendedKeys.Get(0x53), Key.Delete),
+        new(ExtendedKeys.Divide, '/', Key.NumDivide),
         new(0x5B, Key.LWin),
         new(0x5C, Key.RWin),
     ];

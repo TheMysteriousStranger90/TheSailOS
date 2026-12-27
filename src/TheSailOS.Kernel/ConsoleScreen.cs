@@ -56,7 +56,7 @@ internal sealed class ConsoleScreen : ILineScreen
         while (Console.KeyAvailable)
         {
             ConsoleKeyInfo key = Console.ReadKey(intercept: true);
-            if (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control))
+            if (InterruptKey.IsPressed(key))
             {
                 _typedAhead.Clear();
                 isInterrupted = true;

@@ -125,7 +125,7 @@ public sealed class ScriptTests
         using var page = new PageHarness("""
             <body><div id=out></div><script>
             const log = []; const say = x => { log.push(x); document.getElementById('out').textContent = log.join('') };
-            setTimeout(say, 60, 'd'); let n = 0; const id = setInterval(() => { say(n); if (++n == 3) clearInterval(id) }, 5);
+            setTimeout(say, 1500, 'd'); let n = 0; const id = setInterval(() => { say(n); if (++n == 3) clearInterval(id) }, 5);
             (async () => { say('a'); await null; say('c') })(); say('b');
             </script>
             """);

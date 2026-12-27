@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using TheSailOS.Desktop.Apps.Common;
 
 namespace TheSailOS.Desktop.Apps.Browser;
@@ -47,18 +46,6 @@ public sealed partial class BrowserView : TabbedView
         Page.MinHeight = Math.Floor(PageArea.Bounds.Height);
         Tab?.SetWidth(PageArea.Bounds.Width);
     }
-
-    /// <summary>The keys belong to the question now, and not to the page below.</summary>
-    private void OnQuestionShown(object? sender, VisualTreeAttachmentEventArgs args) => Dispatcher.UIThread.Post(
-        () =>
-        {
-            if (sender is TextBox { IsVisible: true } box)
-            {
-                box.Focus();
-                box.SelectAll();
-            }
-        },
-        DispatcherPriority.Input);
 
     protected override Size ArrangeOverride(Size finalSize)
     {

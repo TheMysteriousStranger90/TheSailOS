@@ -23,6 +23,7 @@ public sealed partial class WindowFrame : UserControl
 
         // Before the content gets the click, so that a click into any part of a window brings it to the front.
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnAnyMove, RoutingStrategies.Tunnel);
         TitleBar.PointerPressed += OnTitlePressed;
         TitleBar.DoubleTapped += (_, _) => ViewModel?.ToggleMaximizedCommand.Execute(null);
         Follow(TitleBar);
@@ -91,6 +92,16 @@ public sealed partial class WindowFrame : UserControl
     }
 
     private void OnAnyPress(object? sender, PointerPressedEventArgs args) => ViewModel?.Manager.Activate(ViewModel.Window);
+
+    /// <summary>Brings the title bar back for somebody who does not know the key.</summary>
+    private void OnAnyMove(object? sender, PointerEventArgs args)
+    {
+        if (ViewModel is { IsFullScreen: true } window)
+        {
+            double y = args.GetPosition(this).Y;
+            window.IsReached = y < 2 || (window.IsReached && y <= WindowManager.TitleHeight);
+        }
+    }
 
     private void OnTitlePressed(object? sender, PointerPressedEventArgs args)
     {

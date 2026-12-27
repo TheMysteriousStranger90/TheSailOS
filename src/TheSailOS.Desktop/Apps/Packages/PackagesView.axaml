@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:p="using:TheSailOS.Desktop.Apps.Packages"
+             x:Class="TheSailOS.Desktop.Apps.Packages.PackagesView"
+             x:DataType="p:PackagesViewModel">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" x:Name="PackagesMessage" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="16,8"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border DockPanel.Dock="Left" Width="230" Background="{DynamicResource Sail.Panel}">
+      <Panel>
+        <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoPackages}" TextWrapping="Wrap" Margin="18" IsVisible="{Binding IsEmpty}" />
+        <ListBox x:Name="PackageList" Classes="plain start" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="p:PackageItemViewModel">
+              <Grid ColumnDefinitions="Auto,*,Auto" Height="40" AutomationProperties.AutomationId="{Binding Id}">
+                <c:IconView Icon="{Binding Icon}" Width="18" Height="18" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Version}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </Border>
+    <Panel>
+      <TextBlock Classes="muted" Text="{Binding L.Current.Apps.PackagesHowTo}" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasManifest}" />
+      <ScrollViewer IsVisible="{Binding HasManifest}">
+        <StackPanel Margin="24,20" Spacing="10">
+          <TextBlock x:Name="PackageTitle" Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding Details}" FontSize="13" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Manifest.Description, FallbackValue=''}" TextWrapping="Wrap" />
+          <TextBlock Classes="heading" Text="{Binding L.Current.Apps.PackageRights}" Margin="0,10,0,0" />
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.PackageNoRights}" TextWrapping="Wrap" IsVisible="{Binding !HasRights}" />
+          <ItemsControl x:Name="RightList" ItemsSource="{Binding Rights}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:PackageRightViewModel">
+                <CheckBox IsChecked="{Binding IsAllowed}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <c:IconView Icon="Shield" Width="16" Height="16" TextElement.Foreground="{DynamicResource Sail.Danger}" IsVisible="{Binding IsDangerous}" />
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0">
+            <Button x:Name="InstallPackage" Classes="sail primary text" Content="{Binding L.Current.Apps.PackageInstall}" Command="{Binding InstallCommand}" IsVisible="{Binding IsNew}" />
+            <Button x:Name="DiscardPackage" Classes="sail text" Content="{Binding L.Current.Cancel}" Command="{Binding DiscardCommand}" IsVisible="{Binding IsNew}" />
+            <Button x:Name="RunPackage" Classes="sail primary text" Content="{Binding L.Current.Apps.Open}" Command="{Binding RunCommand}" IsVisible="{Binding CanRun}" />
+            <Button x:Name="RemovePackage" Classes="sail text" Content="{Binding L.Current.Apps.PackageRemove}" Command="{Binding RemoveCommand}" IsVisible="{Binding !IsNew}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

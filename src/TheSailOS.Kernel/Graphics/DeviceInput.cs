@@ -41,6 +41,12 @@ internal sealed class DeviceInput
                 {
                     ReadDevices();
                 }
+                else
+                {
+                    // What was clicked over a text console must not reach the desktop when it comes back.
+                    _buttons.Clear();
+                    MouseManager.ResetScrollDelta();
+                }
             }
             while (process.Sleep(s_interval));
         }

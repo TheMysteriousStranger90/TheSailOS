@@ -13,8 +13,7 @@ namespace TheSailOS.Kernel.Graphics;
 /// </summary>
 internal sealed class CanvasSink(Canvas canvas) : IFrameSink
 {
-    private readonly int[] _screen = canvas.GetBuffer()
-        ?? throw new InvalidOperationException("The canvas has no pixel buffer.");
+    private int[] _screen = GetPixels(canvas);
 
     private bool _wasHidden;
     private PointerShape? _shape;
@@ -26,6 +25,13 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
 
     /// <summary>False while another console is shown; it uses the same canvas.</summary>
     public static bool IsVisible => SessionManager.Primary?.IsActive ?? true;
+
+    /// <summary>The screen has another size, and with it the canvas another buffer.</summary>
+    public void FollowDisplay()
+    {
+        _screen = GetPixels(canvas);
+        _shape = null;
+    }
 
     public void Present(PixelBuffer frame, IReadOnlyList<PixelRect> changed)
     {
@@ -128,6 +134,8 @@ internal sealed class CanvasSink(Canvas canvas) : IFrameSink
             // Another driver is just taking the screen over. The next frame finds it.
         }
     }
+
+    private static int[] GetPixels(Canvas canvas) => canvas.GetBuffer() ?? throw new InvalidOperationException("The canvas has no pixel buffer.");
 
     private PixelRect Clip(PixelRect area) => area.Intersect(new PixelRect(0, 0, Width, Height));
 

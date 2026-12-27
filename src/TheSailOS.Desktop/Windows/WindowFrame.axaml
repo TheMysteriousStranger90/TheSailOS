@@ -31,7 +31,7 @@
   <Border Background="{DynamicResource Sail.Surface}" BoxShadow="{DynamicResource Sail.WindowShadow}">
     <Panel>
       <DockPanel>
-        <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Classes="title" Classes.active="{Binding IsActive}">
+        <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Classes="title" Classes.active="{Binding IsActive}" IsVisible="{Binding HasTitle}">
           <DockPanel.ContextMenu>
             <ContextMenu x:Name="TitleMenu" ItemsSource="{Binding OtherDesktops}">
               <ContextMenu.ItemContainerTheme>
@@ -61,7 +61,7 @@
       <Border BorderBrush="{DynamicResource Sail.Hover}" BorderThickness="1" IsHitTestVisible="False" />
 
       <!-- The edges for the mouse. They lie over the content, a few units wide. -->
-      <Panel x:Name="Grips">
+      <Panel x:Name="Grips" IsVisible="{Binding !IsFullScreen}">
         <Border Classes="grip" Tag="{x:Static w:Edges.Left}" Width="5" HorizontalAlignment="Left" Cursor="SizeWestEast" />
         <Border Classes="grip" Tag="{x:Static w:Edges.Right}" Width="5" HorizontalAlignment="Right" Cursor="SizeWestEast" />
         <Border Classes="grip" Tag="{x:Static w:Edges.Top}" Height="4" VerticalAlignment="Top" Cursor="SizeNorthSouth" />

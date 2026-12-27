@@ -59,6 +59,8 @@ public sealed class SystemSettings
         new("keyboard.layout", 0, 0, KeyboardLayouts.All.Count - 1, "Keyboard after a start: 0 English, 1 Russian, 2 Italian"),
         new("desktop.start", 1, 0, 1, "1 starts the desktop on the first console, 0 the shell; takes effect at the next start"),
         new("desktop.language", 0, 0, 2, "Language of the login screen and of new users: 0 English, 1 Russian, 2 Italian"),
+        new("screen.width", 0, 0, 3840, "Width of the screen in pixels, 0 for the one it starts with; only some screens can be switched"),
+        new("screen.height", 0, 0, 2400, "Height of the screen in pixels, 0 for the one it starts with"),
         new("desktop.lock-minutes", 10, 0, 240, "Minutes without input after which the desktop locks itself, 0 for never"),
         new("history.enabled", 1, 0, 1, "1 keeps earlier versions of files and settings"),
         new("history.max-mebibytes", 64, 1, 4096, "Room for earlier versions; the oldest go first"),

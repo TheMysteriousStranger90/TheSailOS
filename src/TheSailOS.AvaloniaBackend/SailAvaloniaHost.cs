@@ -173,6 +173,22 @@ public sealed class SailAvaloniaHost
         return host;
     }
 
+    /// <summary>Takes over the size of the display after it was changed. Call it on the UI thread, not while a frame is drawn.</summary>
+    public void FollowDisplay()
+    {
+        if (_sink.Width == Frame.Width && _sink.Height == Frame.Height)
+        {
+            return;
+        }
+
+        // The old buffers first: together with the new ones they may not fit into the memory.
+        BufferPool.Clear();
+        _surface.Buffer = new PixelBuffer(_sink.Width, _sink.Height);
+        BufferPool.Return(new PixelBuffer(_sink.Width, _sink.Height));
+        _topLevel.NotifyResized();
+        _root.InvalidateVisual();
+    }
+
     /// <summary>Replaces what is on the screen.</summary>
     public void Show(Control view) => _root.Content = view;
 

@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Cosmos.Kernel.HAL.Devices.Display;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
@@ -40,6 +41,24 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
     public bool HasTextConsole => runtime.System.Settings.ConsoleCount >= TextConsole;
 
     public (int Width, int Height) ScreenSize => _screen is { } screen ? (screen.Width, screen.Height) : default;
+
+    public IReadOnlyList<(int Width, int Height)> ScreenSizes { get; private set; } = [];
+
+    public bool SetScreenSize(int width, int height)
+    {
+        if (_host is not { } host || _screen is not { } screen || !ScreenSizes.Contains((width, height)))
+        {
+            return false;
+        }
+
+        SwitchMode(width, height);
+        screen.FollowDisplay();
+        PlacePointer(screen.Width, screen.Height);
+        host.FollowDisplay();
+        _remote?.Open(_preferences);
+        SerialLog.WriteLine($"desktop screen {screen.Width}x{screen.Height}");
+        return (screen.Width, screen.Height) == (width, height);
+    }
 
     public void Use(DesktopPreferences preferences)
     {
@@ -121,15 +140,43 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
 
     private void Start(ShellSession? session)
     {
-        Canvas canvas = Canvas.GetFullScreen();
-        MouseManager.SetScreenSize(canvas.Width, canvas.Height);
-        MouseManager.SetPosition(canvas.Width / 2, canvas.Height / 2);
+        ScreenSizes = FindScreenSizes();
+        (int width, int height) = (runtime.System.Settings["screen.width"], runtime.System.Settings["screen.height"]);
+        Canvas canvas = ScreenSizes.Contains((width, height)) ? SwitchMode(width, height) : Canvas.GetFullScreen();
+        PlacePointer(canvas.Width, canvas.Height);
+        SerialLog.WriteLine($"desktop screen {canvas.Width}x{canvas.Height}, {ScreenSizes.Count} sizes to choose from");
 
         _screen = new CanvasSink(canvas);
         _host = SailAvaloniaHost.Start<App>(_screen, () => CreateView(session), new EmbeddedFont(DesktopFont.Folder, DesktopFont.Family));
         _remote = new RemoteDesktop(_host, runtime.Screen);
         Use(_preferences);
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
+    }
+
+    /// <summary>Only some displays can be switched, today those of VMware. All others keep what the boot loader has chosen.</summary>
+    private static IReadOnlyList<(int Width, int Height)> FindScreenSizes()
+    {
+        var sizes = new List<(int Width, int Height)>();
+        if (DisplayManager.Primary is { } device && device.TryGetFacet(out IDisplayModes? modes))
+        {
+            foreach (DisplayMode mode in modes.Modes)
+            {
+                if (mode.BitsPerPixel == 32 && ScreenSizing.IsUsual(mode.Width, mode.Height) && !sizes.Contains((mode.Width, mode.Height)))
+                {
+                    sizes.Add((mode.Width, mode.Height));
+                }
+            }
+        }
+
+        return [.. sizes.Order()];
+    }
+
+    private static Canvas SwitchMode(int width, int height) => Canvas.GetFullScreen(new Mode(width, height, ColorDepth.ColorDepth32));
+
+    private static void PlacePointer(int width, int height)
+    {
+        MouseManager.SetScreenSize(width, height);
+        MouseManager.SetPosition(width / 2, height / 2);
     }
 
     private RootView CreateView(ShellSession? session)

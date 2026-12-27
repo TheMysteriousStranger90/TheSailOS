@@ -10,6 +10,7 @@ using TheSailOS.Desktop.Apps.Images;
 using TheSailOS.Desktop.Apps.Events;
 using TheSailOS.Desktop.Apps.Monitor;
 using TheSailOS.Desktop.Apps.Notes;
+using TheSailOS.Desktop.Apps.Packages;
 using TheSailOS.Desktop.Apps.Paint;
 using TheSailOS.Desktop.Apps.Planner;
 using TheSailOS.Desktop.Apps.Player;
@@ -55,6 +56,8 @@ public static class AppCatalog
             static desktop => new PlayerViewModel(desktop), 640, 540, IsPinned: false),
         new("downloads", "Download", static texts => texts.Apps.DownloadsApp, static texts => texts.Apps.DownloadsHint,
             static desktop => new DownloadsViewModel(desktop), 700, 460, IsPinned: false),
+        new("packages", "Package", static texts => texts.Apps.PackagesApp, static texts => texts.Apps.PackagesHint,
+            static desktop => new PackagesViewModel(desktop), 820, 520, IsPinned: false),
         new("timemachine", "History", static texts => texts.Apps.TimeMachine, static texts => texts.Apps.TimeMachineHint,
             static desktop => new TimeMachineViewModel(desktop), 960, 620, IsPinned: false),
         new("images", "Picture", static texts => texts.Apps.Images, static texts => texts.Apps.ImagesHint,
@@ -74,7 +77,7 @@ public static class AppCatalog
         new("minesweeper", "Mine", static texts => texts.Apps.Mines, static texts => texts.Apps.MinesHint,
             static desktop => new MineViewModel(desktop), 960, 520, IsPinned: false),
         new("about", "Info", static texts => texts.About, static texts => texts.AboutHint,
-            static desktop => new AboutViewModel(desktop.Context, desktop.Session.UserName), 520, 400, IsPinned: false),
+            static desktop => new AboutViewModel(desktop.Context, desktop.Session.UserName, desktop.OpenAddress), 600, 540, IsPinned: false),
         new("shortcuts", "Keyboard", static texts => texts.Shortcuts, static texts => texts.ShortcutsHint,
             static desktop => new ShortcutsViewModel(desktop.Context), 620, 480, IsPinned: false),
         new("gallery", "Picture", static texts => texts.Gallery, static texts => texts.GalleryHint,

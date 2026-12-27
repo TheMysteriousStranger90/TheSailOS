@@ -3,6 +3,7 @@ using TheSailOS.Core.Shell.Commands.Applications;
 using TheSailOS.Core.Shell.Commands.Files;
 using TheSailOS.Core.Shell.Commands.Games;
 using TheSailOS.Core.Shell.Commands.Input;
+using TheSailOS.Core.Shell.Commands.Lua;
 using TheSailOS.Core.Shell.Commands.Network;
 using TheSailOS.Core.Shell.Commands.Planning;
 using TheSailOS.Core.Shell.Commands.Scripting;
@@ -83,6 +84,8 @@ public static class CoreCommands
         registry.Register(new SequenceCommand());
 
         registry.Register(new RunCommand(interpreter));
+        registry.Register(new LuaCommand(runtime));
+        registry.Register(new PackageCommand(runtime));
         registry.Register(new SourceCommand(interpreter));
         registry.Register(new ExitCommand());
         registry.Register(LoopCommand.Break);
@@ -95,7 +98,7 @@ public static class CoreCommands
         registry.Register(new AskCommand());
         registry.Register(new AliasCommand(system.Files));
         registry.Register(new RemoveAliasCommand(system.Files));
-        registry.Register(new WhichCommand(registry, system.Files));
+        registry.Register(new WhichCommand(registry, system.Files, runtime.Packages));
         registry.Register(new HistoryCommand(system.Files));
         registry.Register(new SleepCommand());
         registry.Register(new ListJobsCommand());

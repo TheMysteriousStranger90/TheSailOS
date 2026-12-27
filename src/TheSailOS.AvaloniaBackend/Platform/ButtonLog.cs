@@ -27,6 +27,9 @@ public sealed class ButtonLog
         Volatile.Write(ref _written, _written + 1);
     }
 
+    /// <summary>Forgets what was not taken yet. For the thread that reads.</summary>
+    public void Clear() => Volatile.Write(ref _read, Volatile.Read(ref _written));
+
     /// <summary>The oldest change that was not taken yet.</summary>
     public bool TryTake(out (int X, int Y, PointerButtons Buttons) change)
     {

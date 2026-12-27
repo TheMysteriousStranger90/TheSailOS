@@ -10,7 +10,7 @@ public sealed class DockSection : SettingsSection
         : base(owner)
     {
         Add(new HeadingRow(static texts => texts.Settings.InDock));
-        foreach (AppDefinition app in AppCatalog.All)
+        foreach (AppDefinition app in owner.Desktop.Apps)
         {
             Add(new ToggleRow(
                 texts => new SettingText(app.Title(texts)),
@@ -23,7 +23,7 @@ public sealed class DockSection : SettingsSection
         }
 
         Add(new HeadingRow(static texts => texts.Settings.AtLogin));
-        foreach (AppDefinition app in AppCatalog.All)
+        foreach (AppDefinition app in owner.Desktop.Apps)
         {
             Add(new ToggleRow(
                 texts => new SettingText(app.Title(texts)),

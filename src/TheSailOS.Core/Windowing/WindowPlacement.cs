@@ -11,4 +11,7 @@ public enum WindowPlacement
     TopRight,
     BottomLeft,
     BottomRight,
+
+    /// <summary>Over the bars too, without a title bar.</summary>
+    FullScreen,
 }

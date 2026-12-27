@@ -19,7 +19,7 @@
     <w:WindowLayer x:Name="Windows" Desktop="{Binding}" />
 
     <!-- Time and date, and the buttons in the corner. -->
-    <DockPanel VerticalAlignment="Top" Margin="32,16,24,0">
+    <DockPanel VerticalAlignment="Top" Margin="32,16,24,0" IsVisible="{Binding HasBars}">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
         <!-- Only there while somebody is logged in from another machine. -->
         <Button x:Name="RemoteButton" Classes="sail primary square bar" ToolTip.Tip="{Binding L.Current.Settings.RemoteConnections}" Command="{Binding TogglePanelCommand}" CommandParameter="remote"
@@ -62,7 +62,7 @@
     </DockPanel>
 
     <!-- The virtual desktops. -->
-    <ItemsControl ItemsSource="{Binding Workspaces}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="28,0,0,36">
+    <ItemsControl ItemsSource="{Binding Workspaces}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="28,0,0,36" IsVisible="{Binding HasBars}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
@@ -79,7 +79,7 @@
     </ItemsControl>
 
     <!-- The dock. It gets smaller where there is no room for it. -->
-    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="180,0,180,24">
+    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="180,0,180,24" IsVisible="{Binding HasBars}">
       <StackPanel Orientation="Horizontal" Spacing="18">
         <StackPanel Spacing="7">
           <Button x:Name="MenuButton" Classes="sail primary bar" Width="56" Height="56" CornerRadius="28" ToolTip.Tip="{Binding L.Current.AllApps}" Command="{Binding ToggleMenuCommand}">

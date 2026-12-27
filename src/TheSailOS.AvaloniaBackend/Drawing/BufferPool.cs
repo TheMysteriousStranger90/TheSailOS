@@ -34,6 +34,9 @@ internal static class BufferPool
         return new PixelBuffer(width, height, pixels);
     }
 
+    /// <summary>Lets go of all buffers, because the screen gets another size.</summary>
+    public static void Clear() => s_free.Clear();
+
     public static void Return(PixelBuffer buffer)
     {
         if (s_free.Count == MaximumBuffers)

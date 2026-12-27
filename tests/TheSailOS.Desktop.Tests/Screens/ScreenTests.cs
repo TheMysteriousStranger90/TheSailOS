@@ -15,6 +15,7 @@ using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.Input;
 using TheSailOS.Core.Network.Remote;
 using WebServer = TheSailOS.Core.Tests.Fakes.WebServer;
+using TheSailOS.Core.Packages;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
@@ -34,6 +35,7 @@ using TheSailOS.Desktop.Apps.Games;
 using TheSailOS.Desktop.Apps.Images;
 using TheSailOS.Desktop.Apps.Monitor;
 using TheSailOS.Desktop.Apps.Notes;
+using TheSailOS.Desktop.Apps.Packages;
 using TheSailOS.Desktop.Apps.Paint;
 using TheSailOS.Desktop.Apps.Planner;
 using TheSailOS.Desktop.Apps.Player;
@@ -93,12 +95,15 @@ public sealed class ScreenTests : IDisposable
         UsePlayer();
         UseBrowser();
         UseForms();
+        UsePackages();
         PlugInSticks();
         LetOthersIn();
         PlayGames();
         UseGallery();
         AskAnAdministrator();
+        FillTheScreen();
         LockAndLeave();
+        SetUpADisk();
     }
 
     public void Dispose()
@@ -1153,6 +1158,61 @@ public sealed class ScreenTests : IDisposable
         }
     }
 
+    /// <summary>Installs programs from their files and works with them.</summary>
+    private void UsePackages()
+    {
+        PackageManager packages = _test.Context.Runtime.Packages;
+        SailPath home = Desktop.Session.Account.HomeDirectory;
+        foreach ((string template, string name) in new[] { ("app", "things"), ("game", "bricks"), ("command", "words") })
+        {
+            packages.Pack(Desktop.Session, packages.Create(Desktop.Session, home, name, template));
+        }
+
+        FileEntry file = _test.Volume.System.Files.GetEntry(Desktop.Session.Identity, home.Combine("things-1.0.sailpkg"));
+        Desktop.OpenFile(file);
+        WaitUntil(() => Content<PackagesViewModel>().IsNew);
+        Save("package-install");
+        Click("InstallPackage");
+        WaitUntil(() => Content<PackagesViewModel>().Selected?.Title == "Things");
+        Content<PackagesViewModel>().Open(home.Combine("words-1.0.sailpkg"));
+        WaitUntil(() => Content<PackagesViewModel>().IsNew);
+        Click("InstallPackage");
+        WaitUntil(() => Content<PackagesViewModel>().Items.Count == 2);
+        Save("packages");
+        Press(Key.Q, KeyModifiers.Alt);
+
+        OpenFromMenu("things");
+        var things = Content<PackageAppViewModel>();
+        WaitUntil(() => things.Root is not null && things.IsIdle && Host.View.GetVisualDescendants().OfType<TextBox>().Any(static box => box.IsFocused));
+        Type("Paint the boat");
+        Press(Key.Enter);
+        WaitUntil(() => things.IsIdle && Host.View.GetVisualDescendants().OfType<CheckBox>().Any(static box => box.Content as string == "Paint the boat"));
+        Type("Buy a rope");
+        Press(Key.Enter);
+        WaitUntil(() => things.IsIdle && Host.View.GetVisualDescendants().OfType<CheckBox>().Count() == 2);
+        CheckBox first = Host.View.GetVisualDescendants().OfType<CheckBox>().First();
+        Click(AutomationProperties.GetAutomationId(first)!);
+        WaitUntil(() => things.IsIdle && Host.View.GetVisualDescendants().OfType<TextBlock>().Any(static text => text.Text == "1 of 2 left"));
+        Save("package-app");
+        AssertScreenIsUpToDate();
+        Press(Key.Q, KeyModifiers.Alt);
+
+        packages.Install(Desktop.Session, packages.Read(Desktop.Session, home.Combine("bricks-1.0.sailpkg")), []);
+        WaitUntil(() => Desktop.Apps.Any(static app => app.Id == "package-bricks"));
+        OpenFromMenu("bricks");
+        var game = Content<PackageAppViewModel>();
+        WaitUntil(() => game.Root?.Shapes.Count > 0);
+        Press(Key.Space);
+        WaitUntil(() => game.Root!.Shapes.Count > 30);
+        Save("package-game");
+
+        // It wants to beep and may not: that is a line in its window, and the game goes on.
+        WaitUntil(() => game.Message is not null);
+        Assert.Contains("not allowed", game.Message, StringComparison.Ordinal);
+        Press(Key.Q, KeyModifiers.Alt);
+        Assert.Empty(Desktop.Windows);
+    }
+
     private void PlugInSticks()
     {
         using var stick = new FakeStick("KINGSTON");
@@ -1606,6 +1666,79 @@ public sealed class ScreenTests : IDisposable
         WaitUntil(() => _test.Network.GetStatus().Address is null);
         Assert.Null(Root.Dialog);
         Click("NetworkButton");
+    }
+
+    private void FillTheScreen()
+    {
+        Click("about");
+        Save("about");
+        ManagedWindow window = Desktop.Manager.Active!;
+        Press(Key.F11);
+        Save("full-screen");
+        Assert.Equal(new WindowBounds(0, 0, 1280, 800), Desktop.Manager.GetBounds(window));
+        Assert.False(Desktop.HasBars);
+        AssertScreenIsUpToDate();
+
+        // The mouse brings the title bar back, the menu the bars.
+        Host.Input.MovePointer(600, 0);
+        Run();
+        Save("full-screen-title");
+        Assert.True(Desktop.Windows[^1].HasTitle);
+        Host.Input.MovePointer(600, 300);
+        Run();
+        Assert.False(Desktop.Windows[^1].HasTitle);
+        Press(Key.LWin);
+        Assert.True(Desktop.HasBars);
+        Press(Key.Escape);
+        Press(Key.F11);
+        Assert.True(Desktop.HasBars);
+        Assert.Equal(WindowPlacement.Normal, window.Placement);
+        AssertScreenIsUpToDate();
+
+        // The page of the developer opens in the browser.
+        Click("SiteLink");
+        Assert.Equal("browser", Desktop.Manager.Active?.AppId);
+        Press(Key.Q, KeyModifiers.Alt);
+        Press(Key.Q, KeyModifiers.Alt);
+
+        // Another resolution, and back.
+        _test.ScreenResized = _sink.Resize;
+        Resize(1600, 900);
+        Save("resolution-1600");
+        AssertScreenIsUpToDate();
+        Assert.Equal(1600, Desktop.Manager.Screen.Width);
+        Resize(1280, 800);
+        AssertScreenIsUpToDate();
+        Assert.Empty(Desktop.Windows);
+    }
+
+    private void Resize(int width, int height)
+    {
+        _test.SetScreenSize(width, height);
+        Run();
+        Assert.Equal((width, height), (Host.Frame.Width, Host.Frame.Height));
+    }
+
+    /// <summary>The first screen of a computer that has started from the disc.</summary>
+    private void SetUpADisk()
+    {
+        using var live = new TestDesktop(withUsers: false, isLive: true);
+        var root = new RootViewModel(live.Context);
+        Host.Show(new RootView { DataContext = root });
+        Run();
+        Save("setup");
+        Click("RussianButton");
+        Save("setup-russian");
+        Click("EnglishButton");
+        Click("TypedBox");
+        Type("sata1");
+        Save("setup-typed");
+        Press(Key.Enter);
+        WaitUntil(() => root.Setup is { IsDone: true });
+        Save("setup-done");
+        Assert.Equal("sata1", live.Disks.SetUpDisk);
+        Click("RestartButton");
+        WaitUntil(() => live.PowerCall == "restart");
     }
 
     private void LockAndLeave()

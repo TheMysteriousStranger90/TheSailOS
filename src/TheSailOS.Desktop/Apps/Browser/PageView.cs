@@ -285,6 +285,7 @@ public sealed class PageView : Control
     {
         if (_focused is { } field && IsInField(e.Source))
         {
+            field.TellText();
             TellKey(field, e, isDown: true);
             if (e.Key == Key.Enter)
             {

@@ -11,6 +11,9 @@ internal sealed class PageField
 {
     private readonly Action<PageField> _changed;
     private int _stamp;
+
+    /// <summary>What the page knows of the text.</summary>
+    private string _known = "";
     private bool _isFollowing;
 
     public PageField(PageControl control, Action<PageField> changed)
@@ -18,6 +21,7 @@ internal sealed class PageField
         _changed = changed;
         Node = control.Node;
         _stamp = control.Stamp;
+        _known = control.Value;
         if (control.Kind == PageControlKind.List)
         {
             var box = new ComboBox { ItemsSource = control.Options, SelectedIndex = control.Index };
@@ -33,7 +37,7 @@ internal sealed class PageField
                 box.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top;
             }
 
-            box.TextChanged += (_, _) => Note();
+            box.TextChanged += (_, _) => TellText();
             View = box;
         }
 
@@ -67,6 +71,7 @@ internal sealed class PageField
             box.FontSize = control.Style.Size;
             if (_stamp != control.Stamp)
             {
+                _known = control.Value;
                 box.Text = control.Value;
             }
         }
@@ -95,6 +100,16 @@ internal sealed class PageField
         ToolTip.SetTip(View, text);
         ToolTip.SetPlacement(View, PlacementMode.Bottom);
         ToolTip.SetIsOpen(View, true);
+    }
+
+    /// <summary>Tells the page what stands in the field. The field itself reports it a moment later, which is too late before Enter.</summary>
+    public void TellText()
+    {
+        if (View is TextBox && Text != _known)
+        {
+            _known = Text;
+            Note();
+        }
     }
 
     private void Note()

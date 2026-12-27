@@ -1,4 +1,5 @@
 using Cosmos.Kernel.HAL.Devices.Storage;
+using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Kernel.Storage;
 
@@ -6,7 +7,7 @@ namespace TheSailOS.Kernel.Storage;
 internal sealed class MemoryBlockDevice(string name, int blockCount) : IBlockDevice
 {
     private const int SectorSize = 512;
-    private readonly byte[] _storage = new byte[blockCount * SectorSize];
+    private readonly SparseMemory _storage = new((long)blockCount * SectorSize);
 
     public string Name => name;
 
@@ -14,15 +15,13 @@ internal sealed class MemoryBlockDevice(string name, int blockCount) : IBlockDev
 
     public ulong BlockCount => (ulong)blockCount;
 
-    public void ReadBlock(ulong blockNo, ulong blockCount, Span<byte> data) => Slice(blockNo, blockCount).CopyTo(data);
+    public void ReadBlock(ulong blockNo, ulong blockCount, Span<byte> data) =>
+        _storage.Read(checked((long)blockNo * SectorSize), data[..checked((int)blockCount * SectorSize)]);
 
     public void WriteBlock(ulong blockNo, ulong blockCount, ReadOnlySpan<byte> data) =>
-        data[..checked((int)blockCount * SectorSize)].CopyTo(Slice(blockNo, blockCount));
+        _storage.Write(checked((long)blockNo * SectorSize), data[..checked((int)blockCount * SectorSize)]);
 
     public void Flush()
     {
     }
-
-    private Span<byte> Slice(ulong blockNo, ulong count) =>
-        _storage.AsSpan(checked((int)blockNo * SectorSize), checked((int)count * SectorSize));
 }

@@ -27,6 +27,9 @@ public sealed class ManagedWindow
 
     public WindowPlacement Placement { get; internal set; }
 
+    /// <summary>What it returns to when it no longer fills the screen.</summary>
+    internal WindowPlacement PlacementBefore { get; set; }
+
     public bool IsMinimized { get; internal set; }
 
     /// <summary>The virtual desktop it is on, from 0.</summary>

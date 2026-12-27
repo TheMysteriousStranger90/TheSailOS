@@ -11,4 +11,7 @@ public enum FileKind
 
     /// <summary>Files packed into one. It can be unpacked.</summary>
     Archive,
+
+    /// <summary>A program that can be installed.</summary>
+    Package,
 }

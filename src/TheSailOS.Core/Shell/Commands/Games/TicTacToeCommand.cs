@@ -1,3 +1,4 @@
+using TheSailOS.Core.Consoles;
 using TheSailOS.Core.Games;
 using TheSailOS.Core.Shell.Editing;
 
@@ -29,7 +30,7 @@ public sealed class TicTacToeCommand : IShellCommand
             {
                 Draw(game, frame, "Your turn: 1 to 9, laid out as on the number pad. Escape ends.");
                 ConsoleKeyInfo key = screen.ReadKey();
-                if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
+                if (key.Key == ConsoleKey.Escape || InterruptKey.IsPressed(key))
                 {
                     return ExitCode.Success;
                 }

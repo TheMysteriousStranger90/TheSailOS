@@ -5,6 +5,7 @@ using TheSailOS.Core.Network;
 using TheSailOS.Core.Network.Remote;
 using TheSailOS.Core.Network.Remote.Screen;
 using TheSailOS.Core.Network.Web;
+using TheSailOS.Core.Packages;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
@@ -70,6 +71,9 @@ public sealed class SystemRuntime
         Bookmarks = new BookmarkList(system.Files);
         Visits = new VisitList(system.Files, clock);
         Cookies = new CookieList(system.Files);
+
+        Packages = new PackageManager(system.Files, Commands);
+        Interpreter.FindOther = (session, name) => Packages.Find(session, name) is { Manifest.Kind: PackageKind.Command } package ? new PackageRunner(this, package) : null;
 
         Certificate = new ServerCertificate(system.Store, clock);
         Remote = new RemoteAccess(system, Sessions, network);
@@ -150,6 +154,9 @@ public sealed class SystemRuntime
 
     public CommandRegistry Commands { get; }
 
+    /// <summary>Programs the users have added.</summary>
+    public PackageManager Packages { get; }
+
     public CommandInterpreter Interpreter { get; }
 
     /// <summary>What this machine shows to browsers and FTP programs.</summary>
@@ -197,6 +204,17 @@ public sealed class SystemRuntime
         else
         {
             Services.Stop(server.Name);
+        }
+    }
+
+    /// <summary>
+    /// The disks a system without one could use. Sticks are left out: the computer may have just started from one.
+    /// </summary>
+    public IReadOnlyList<DiskInfo> FindSetupDisks()
+    {
+        lock (System.Store.SyncRoot)
+        {
+            return [.. Disks.GetDisks().Where(disk => !disk.IsStick && Disks.FindProblem(disk.Name) is null)];
         }
     }
 

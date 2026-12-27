@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Formats.Tar;
 using System.IO.Compression;
+using TheSailOS.Core.Packages;
 
 namespace TheSailOS.Core.Storage;
 
@@ -27,7 +28,7 @@ public static class ArchiveReader
         ArgumentNullException.ThrowIfNull(name);
 
         string title = name;
-        foreach (string ending in (string[])[".tar.gz", ".tgz", ".tar", ".zip", ".gz"])
+        foreach (string ending in (string[])[".tar.gz", ".tgz", ".tar", ".zip", PackageManager.FileEnding, ".gz"])
         {
             if (name.Length > ending.Length && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
             {
@@ -217,7 +218,7 @@ public static class ArchiveReader
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? Kind.Zip
+        return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || name.EndsWith(PackageManager.FileEnding, StringComparison.OrdinalIgnoreCase) ? Kind.Zip
             : name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase) ? Kind.PackedTar
             : name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ? Kind.Tar
             : name.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? Kind.Gz

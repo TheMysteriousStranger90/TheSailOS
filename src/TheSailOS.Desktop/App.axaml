@@ -21,6 +21,7 @@
              xmlns:games="using:TheSailOS.Desktop.Apps.Games"
              xmlns:browser="using:TheSailOS.Desktop.Apps.Browser"
              xmlns:downloads="using:TheSailOS.Desktop.Apps.Downloads"
+             xmlns:pk="using:TheSailOS.Desktop.Apps.Packages"
              xmlns:s="using:TheSailOS.Desktop.Settings"
              RequestedThemeVariant="Dark">
   <!-- The views of the applications and panels. -->
@@ -49,6 +50,9 @@
     <DataTemplate x:DataType="a:GalleryViewModel"><a:GalleryView /></DataTemplate>
     <DataTemplate x:DataType="p:NetworkPanelViewModel"><p:NetworkPanel /></DataTemplate>
     <DataTemplate x:DataType="p:RemotePanelViewModel"><p:RemotePanel /></DataTemplate>
+    <DataTemplate x:DataType="pk:PackagesViewModel"><pk:PackagesView /></DataTemplate>
+    <DataTemplate x:DataType="pk:PackageAppViewModel"><pk:PackageAppView /></DataTemplate>
+    <DataTemplate x:DataType="browser:PageQuestionViewModel"><browser:PageQuestionView /></DataTemplate>
     <DataTemplate x:DataType="p:SoundPanelViewModel"><p:SoundPanel /></DataTemplate>
     <DataTemplate x:DataType="p:LanguagePanelViewModel"><p:LanguagePanel /></DataTemplate>
     <DataTemplate x:DataType="p:AppearancePanelViewModel"><p:AppearancePanel /></DataTemplate>

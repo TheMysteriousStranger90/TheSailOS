@@ -7,6 +7,7 @@
 
   <ItemGroup Label="Cosmos kernel">
     <PackageVersion Include="Cosmos.Kernel" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL" Version="$(CosmosVersion)" />
     <PackageVersion Include="Cosmos.Kernel.System" Version="$(CosmosVersion)" />
     <PackageVersion Include="Cosmos.Build.API" Version="$(CosmosVersion)" />
   </ItemGroup>
@@ -33,6 +34,7 @@
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageVersion Include="Cosmos.Network.Http" Version="3.0.0" />
     <PackageVersion Include="Jint" Version="4.19.0" />
+    <PackageVersion Include="Cosmos.Executable.Lua" Version="4.0.1" />
   </ItemGroup>
 
   <!-- One exact version: TheSailOS.AvaloniaBackend implements private interfaces of Avalonia. -->

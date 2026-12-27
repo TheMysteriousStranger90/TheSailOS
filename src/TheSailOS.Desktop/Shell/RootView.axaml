@@ -11,6 +11,11 @@
         <DataTemplate x:DataType="vm:SignInViewModel"><vm:SignInView /></DataTemplate>
       </ContentControl.ContentTemplate>
     </ContentControl>
+    <ContentControl Content="{Binding Setup}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:SetupViewModel"><vm:SetupView /></DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
     <ContentControl Content="{Binding Desktop}" IsVisible="{Binding IsDesktopVisible}" IsEnabled="{Binding IsDesktopEnabled}"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.ContentTemplate>

@@ -11,9 +11,11 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
 {
     private readonly List<string> _log = [];
 
-    public TestDesktop(bool withUsers = true)
+    /// <param name="withUsers">Whether there are accounts already.</param>
+    /// <param name="isLive">A system without a disk.</param>
+    public TestDesktop(bool withUsers = true, bool isLive = false)
     {
-        Volume = new TemporarySystem(withUsers);
+        Volume = new TemporarySystem(withUsers, isLive);
         var runtime = new SystemRuntime(Volume.System, Probe, Network, Sound, Keyboard, Disks);
         Context = new DesktopContext(runtime, this, this);
     }
@@ -34,7 +36,20 @@ internal sealed class TestDesktop : IDesktopHost, IPowerControl, IDisposable
 
     public bool HasTextConsole => true;
 
-    public (int Width, int Height) ScreenSize => (1280, 800);
+    public (int Width, int Height) ScreenSize { get; private set; } = (1280, 800);
+
+    public IReadOnlyList<(int Width, int Height)> ScreenSizes { get; set; } = [];
+
+    /// <summary>Changes the display before the real host follows it.</summary>
+    public Action<int, int>? ScreenResized { get; set; }
+
+    public bool SetScreenSize(int width, int height)
+    {
+        ScreenSize = (width, height);
+        ScreenResized?.Invoke(width, height);
+        Screen?.FollowDisplay();
+        return true;
+    }
 
     /// <summary>What the host was told last.</summary>
     public DesktopPreferences Used { get; private set; } = new();

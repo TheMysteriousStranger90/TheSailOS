@@ -356,6 +356,52 @@ public sealed partial class AppTextSet
     /// <summary>Beside a field that a page wants to have filled in.</summary>
     public required string FillField { get; init; }
 
+    public required string NotEnoughMemory { get; init; }
+
+    public required string PackagesApp { get; init; }
+
+    public required string PackagesHint { get; init; }
+
+    public required string NoPackages { get; init; }
+
+    public required string PackagesHowTo { get; init; }
+
+    public required string PackageInstall { get; init; }
+
+    public required string PackageRemove { get; init; }
+
+    public required string PackageRights { get; init; }
+
+    public required string PackageNoRights { get; init; }
+
+    public required string PackageAuthor { get; init; }
+
+    public required string PackageReplaces { get; init; }
+
+    public required string PackageInMenu { get; init; }
+
+    public required string PackageInTerminal { get; init; }
+
+    public required string PackageRemoved { get; init; }
+
+    public required string PackageEnded { get; init; }
+
+    public required string PackageGone { get; init; }
+
+    public required string RightRead { get; init; }
+
+    public required string RightWrite { get; init; }
+
+    public required string RightInternet { get; init; }
+
+    public required string RightServer { get; init; }
+
+    public required string RightRun { get; init; }
+
+    public required string RightNotify { get; init; }
+
+    public required string RightSound { get; init; }
+
     public required string ClearVisits { get; init; }
 
     public required string DownloadsApp { get; init; }

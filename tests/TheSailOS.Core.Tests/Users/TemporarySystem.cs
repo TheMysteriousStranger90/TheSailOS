@@ -11,8 +11,11 @@ internal sealed class TemporarySystem : IDisposable
     public const string AdminPassword = "correct horse";
     public const string AnnaPassword = "battery staple";
 
-    public TemporarySystem(bool withUsers = true)
+    private readonly bool _isLive;
+
+    public TemporarySystem(bool withUsers = true, bool isLive = false)
     {
+        _isLive = isLive;
         Directory = global::System.IO.Directory.CreateTempSubdirectory("sail-tests-").FullName;
         System = Open();
         if (withUsers)
@@ -55,5 +58,5 @@ internal sealed class TemporarySystem : IDisposable
 
     public void Dispose() => TestFolder.Delete(Directory);
 
-    private SailSystem Open() => SailSystem.Open(Directory, Clock, new PasswordHasher(memoryKib: 64, iterations: 1));
+    private SailSystem Open() => SailSystem.Open(Directory, Clock, new PasswordHasher(memoryKib: 64, iterations: 1), isLive: _isLive);
 }

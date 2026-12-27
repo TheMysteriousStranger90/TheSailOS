@@ -7,7 +7,18 @@ namespace TheSailOS.AvaloniaBackend.Rendering;
 /// <summary>The screen as Avalonia sees it: one buffer that keeps its contents between frames.</summary>
 internal sealed class FrameSurface(PixelBuffer buffer) : IPlatformRenderSurface
 {
-    public PixelBuffer Buffer => buffer;
+    private bool _isNew;
+
+    /// <summary>What is drawn into. Another one, for another size of the screen, begins without a picture.</summary>
+    public PixelBuffer Buffer
+    {
+        get;
+        set
+        {
+            field = value;
+            _isNew = true;
+        }
+    } = buffer;
 
     public bool IsReady => true;
 
@@ -16,6 +27,14 @@ internal sealed class FrameSurface(PixelBuffer buffer) : IPlatformRenderSurface
 
     /// <summary>How long the last frame took to draw.</summary>
     public TimeSpan DrawingTime { get; private set; }
+
+    /// <summary>Whether the buffer still has the last frame. If not, everything has to be drawn.</summary>
+    public bool TakeIsRetained()
+    {
+        bool isRetained = !_isNew;
+        _isNew = false;
+        return isRetained;
+    }
 
     public void OnFrameDrawn(IReadOnlyList<PixelRect> changed, TimeSpan drawingTime)
     {

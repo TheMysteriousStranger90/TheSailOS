@@ -31,6 +31,8 @@
        the music, and then listens to the recordings of both cards.
    14. In a thirteenth one a browser on Windows (ScreenClient.cs) shows the desktop: it logs in, opens an application, copies and
        pastes, and compares its picture with the real screen. Then the desktop ends it, and with "view only" it changes nothing.
+   15. In a fourteenth one it runs scripts in Lua, also such that call themselves without end or never stop, installs packages from
+       a file and from a template, and uses their windows. A package must not reach what its user has not allowed.
     The part Arm is not among them, because it needs the ISO for ARM64: cosmos build -p src/TheSailOS.Kernel -a arm64
     It starts that one on the "virt" machine of QEMU, types commands and opens the menu of the desktop.
     The first part runs alone, the others at the same time, each in its own process and machine.
@@ -42,7 +44,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Screen', 'Media', 'Sound', 'Arm')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Screen', 'Media', 'Sound', 'Packages', 'Setup', 'Arm')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -180,7 +182,7 @@ function Save-Screenshot($Qmp, [string] $PngPath) {
 
 # Starts the ISO in its own machine and waits until the kernel is ready and, without a disk, logged in.
 # The first console shows the desktop, so text is typed on the second one unless another is asked for.
-function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @(), [int] $Console = 2) {
+function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @(), [int] $Console = 2, [int] $BootEntry = 1) {
     $log = Join-Path $artifacts "$Name.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -206,6 +208,15 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
     $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = $Console; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
         $machine.Qmp = Connect-Qmp $port
+        if ($BootEntry -gt 1) {
+            # The menu of the boot loader waits 3 seconds, and any key stops its clock.
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $menu = Join-Path $artifacts "$Name-menu.png"
+            Start-Sleep -Milliseconds 2500
+            for ($i = 1; $i -lt $BootEntry; $i++) { Send-Key $machine.Qmp 'down'; Start-Sleep -Milliseconds 200 }
+            Save-Screenshot $machine.Qmp $menu
+            Send-Key $machine.Qmp 'ret'
+        }
         [void](Wait-SerialLog $log { param($text) $text -match $readyPattern } 'the ready line' $process)
         if ($Console -gt 1) {
             Show-Console $machine $Console
@@ -371,6 +382,15 @@ function Test-Shell {
         } '6d5d8dd71b39b379'
         Invoke-Line $machine 'keyboard' 0
 
+        # Num Lock is about the number pad only; the arrows stay arrows.
+        Send-Key $qmp 'num_lock'; Send-Key $qmp 'up'
+        Invoke-Line $machine '' 0 'the last command back, with Num Lock on'
+        Send-Text $qmp 'test 48/2 = '; Send-Key $qmp 'kp_4'; Send-Key $qmp 'kp_8'; Send-Key $qmp 'kp_divide'; Send-Key $qmp 'kp_2'
+        Invoke-Line $machine '' 0 'the number pad types digits'
+        Send-Key $qmp 'num_lock'
+        Send-Key $qmp 'kp_8'
+        Invoke-Line $machine '' 0 'without Num Lock the number pad has arrows'
+
         # A job that never waits must not slow down the keyboard, and Ctrl+C must end an endless loop.
         Invoke-Line $machine 'while true; do n=1; done &' 0
         $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -379,6 +399,11 @@ function Test-Shell {
         Invoke-Line $machine 'kill 1; wait 1' 130
         Send-Text $qmp "while true; do n=1; done`n"
         Start-Sleep -Seconds 1
+        # The right Alt key arrives as Ctrl and Alt together, but it only types.
+        $ended = [regex]::Matches((Get-Content $machine.Log -Raw), 'command finished').Count
+        Send-Key $qmp 'alt_r', 'c'
+        Start-Sleep -Seconds 1
+        if ([regex]::Matches((Get-Content $machine.Log -Raw), 'command finished').Count -ne $ended) { throw 'The right Alt key and C ended the loop' }
         Send-Key $qmp 'ctrl', 'c'
         $result = Wait-Event $machine 'Ctrl+C'
         if ($result -ne 130) { throw "Ctrl+C gave '$result', expected 130" }
@@ -504,7 +529,7 @@ function Test-Desktop {
         Save-Screenshot $qmp (Join-Path $artifacts 'desktop-windows.png')
         'PASS  windows open from the menu'
 
-        Send-Drag $machine 322 180 3 400
+        Send-Drag $machine 322 145 3 400
         Wait-Line $machine 'active=about placement=Left' 'the window at the left edge'
         Send-Drag $machine 322 92 600 200
         Wait-Line $machine 'active=about placement=Normal' 'the window pulled away from the edge'
@@ -530,6 +555,17 @@ function Test-Desktop {
         $start = $machine.Position
         [void](Wait-SerialLog $machine.Log { param($text) [regex]::Matches($text.Substring($start), 'desktop windows=2').Count -ge 10 }.GetNewClosure() 'ten quick clicks' $machine.Process)
         'PASS  no quick click is lost'
+
+        # A click over a text console is not for the desktop, not even later.
+        Start-Sleep -Seconds 1
+        Send-Key $qmp 'alt', 'f2'
+        Start-Sleep -Seconds 1
+        $start = (Get-Content $machine.Log -Raw).Length
+        Send-Click $machine 862 738
+        Send-Key $qmp 'alt', 'f1'
+        Start-Sleep -Seconds 2
+        if ((Get-Content $machine.Log -Raw).Substring($start) -match 'desktop windows=') { throw 'A click over a text console reached the desktop' }
+        'PASS  the desktop does not get the clicks over a text console'
 
         Send-Click $machine 1066 38
         Wait-Line $machine 'panel=language'
@@ -563,6 +599,7 @@ function Test-Desktop {
         Open-FromMenu $machine 'cons'
         $machine.Console = 2
         [void](Wait-Event $machine 'the session on the text console')
+        Start-Sleep -Seconds 1 # the session is there since the click above, the console is shown only now
         Invoke-Line $machine 'timer 3s the tea is ready' 0
         Invoke-Line $machine 'desktop' 0 'the command that leads back to the desktop'
         Wait-Line $machine 'desktop notification'
@@ -1478,6 +1515,132 @@ function Test-Web {
     }
 }
 
+# Scripts in Lua and packages, on the console and on the desktop.
+function Test-Packages {
+    $servers = Start-WebServers ([byte[]]::new(1))
+    $web = "http://10.0.2.2:$($servers.Web.LocalEndpoint.Port)"
+    $utf8 = [Text.Encoding]::UTF8
+    # Each of these ends with an error in every Lua. Here they must not end the kernel, whose stacks have no guard.
+    $check = @'
+local bad = {
+  calls = function() local function f() return 1 + f() end return f() end,
+  index = function() local t = setmetatable({}, {}) getmetatable(t).__index = function(s, k) return s[k] end return t.x end,
+  text = function() local t t = setmetatable({}, { __tostring = function() return tostring(t) end }) return tostring(t) end,
+  sort = function() local function f(a, b) table.sort({ 3, 2, 1 }, f) return a < b end table.sort({ 3, 2, 1 }, f) end,
+  gsub = function() local function f(s) return (s:gsub('.', f)) end return f('a') end,
+  coroutines = function() local function f() coroutine.wrap(f)() end f() end,
+  brackets = function() return assert(load('return ' .. ('('):rep(20000))) end,
+  close = function() local function f() local x <close> = setmetatable({}, { __close = f }) end f() end,
+  size = function() return ('x'):rep(1 << 40) end,
+  json = function() local t = {} t.t = t return json.encode(t) end,
+}
+local names = {}
+for name in pairs(bad) do names[#names + 1] = name end
+table.sort(names)
+for _, name in ipairs(names) do
+  local start = os.clock()
+  local ok, message = pcall(bad[name])
+  print(name, not ok, #tostring(message) > 0, string.format('%.2f s', os.clock() - start))
+  if ok then os.exit(3) end
+end
+local depth = 0
+local function nest() depth = depth + 1 return pcall(nest) end
+nest()
+print('pcall in pcall', depth)
+local count = 0
+for word in ('the sea and the wind'):gmatch('%a+') do count = count + #word end
+assert(count == 16 and ('%5.2f'):format(3.14159) == ' 3.14' and #'море' == 8)
+local f <close> = assert(io.open('made.txt', 'w'))
+f:write(json.encode({ 1, 'two', { three = 3.5 } }))
+'@
+    $spy = @'
+local seen = {}
+for _, path in ipairs { '~/note.txt', '/System/users.db', '~/.packages.list', '/Home' } do if io.open(path) or sail.list(path) then seen[#seen + 1] = path end end
+for _, action in ipairs { function() sail.run('whoami') end, function() assert(sail.fetch('http://10.0.2.3/')) end, function() sail.notify('x') end } do if pcall(action) then seen[#seen + 1] = 'action' end end
+print(#seen, sail.fetch('WEB/allowed').body)
+'@
+    # A package made elsewhere: a ZIP file as Windows writes it.
+    $memory = [IO.MemoryStream]::new(); $zip = [IO.Compression.ZipArchive]::new($memory, 'Create', $true)
+    foreach ($file in @{ 'package.txt' = "name = spy`nversion = 2.1`nallow = network 10.0.2.2`nallow = run whoami"; 'main.lua' = $spy.Replace('WEB', $web) }.GetEnumerator()) {
+        $writer = [IO.StreamWriter]::new($zip.CreateEntry($file.Key).Open()); $writer.Write($file.Value); $writer.Dispose()
+    }
+    $zip.Dispose()
+    $servers.Pages['/check.lua'] = @{ Type = 'text/plain'; Body = $utf8.GetBytes($check) }
+    $servers.Pages['/spy.sailpkg'] = @{ Type = 'application/zip'; Body = $memory.ToArray() }
+    $servers.Pages['/allowed'] = @{ Type = 'text/plain'; Body = $utf8.GetBytes('hello') }
+
+    $machine = Start-Machine 'packages' -Devices @('-nic', 'user,model=e1000e')
+    $qmp = $machine.Qmp
+    try {
+        Invoke-Line $machine "lua -e 'print(_VERSION, 7 // 2, sail.user)' | grep `"Lua 5.5.*3.*thesail`"" 0 'Lua calculates'
+        Invoke-Line $machine 'netconfig dhcp' 0
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Line $machine "download $web/check.lua && lua check.lua" 0 'scripts that call themselves without end are only errors'
+        '      {0:N1} s for all of them' -f $clock.Elapsed.TotalSeconds
+        Save-Screenshot $qmp (Join-Path $artifacts 'packages-check.png')
+        Invoke-Line $machine 'cat made.txt | grep "\[1,.two.,.*3.5"' 0 'a script writes a file'
+        Send-Text $qmp "lua -e 'while true do pcall(function() while true do end end) end'`n"
+        Start-Sleep -Seconds 2
+        Send-Key $qmp 'ctrl', 'c'
+        $result = Wait-Event $machine 'Ctrl+C in Lua'
+        if ($result -ne 130) { throw "Ctrl+C gave '$result', expected 130" }
+        'PASS  Ctrl+C ends a script that catches every error'
+
+        Invoke-Line $machine 'write note.txt mine' 0
+        Invoke-Line $machine "download $web/spy.sailpkg && package install -y spy.sailpkg" 0 'a package from the network'
+        Invoke-Line $machine 'package deny spy 2; spy | grep "^0.*hello"' 0 'a package reaches only what it may'
+        Invoke-Line $machine 'package deny spy 1; spy' 1 'and without the network it ends'
+        Invoke-Line $machine 'package remove spy; spy' 127
+        Invoke-Line $machine 'undo; package | grep "^spy .*2.1"' 0 'undo brings a package back'
+        Invoke-Line $machine 'package new words && package install -y words && echo a b a | words | head -n 1 | grep "2  a"' 0 'a command from a template'
+        Invoke-Line $machine 'package new -t app things && package install -y things' 0
+        Invoke-Line $machine 'package new -t game bricks && package install -y bricks' 0
+
+        Show-Console $machine 1
+        $machine.X = 640; $machine.Y = 400
+        Start-Sleep -Milliseconds 2500
+        $machine.Position = (Get-Content $machine.Log -Raw).Length
+        Open-FromMenu $machine 'things'
+        Wait-Line $machine 'desktop package started' 'the application of a package'
+        Start-Sleep -Milliseconds 1500
+        Send-Text $qmp "Paint the boat`n"
+        Start-Sleep -Milliseconds 800
+        Send-Text $qmp "Buy a rope`n"
+        Start-Sleep -Milliseconds 1200
+        Save-Screenshot $qmp (Join-Path $artifacts 'packages-app.png')
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        'PASS  the application of a package takes the keys'
+
+        Open-FromMenu $machine 'bricks'
+        Wait-Line $machine 'desktop package started' 'the game of a package'
+        Start-Sleep -Milliseconds 1200
+        $before = (Get-Content $machine.Log -Raw).Length
+        Send-Key $qmp 'spc'
+        Start-Sleep -Seconds 6
+        Save-Screenshot $qmp (Join-Path $artifacts 'packages-game.png')
+        $text = (Get-Content $machine.Log -Raw).Substring($before)
+        $frames = [regex]::Matches($text, 'desktop frames=(\d+) average=([\d.]+) ms')
+        if (-not $frames.Count -or [int] $frames[-1].Groups[1].Value -lt 5) { throw 'The game of a package does not move' } # On a busy computer it is slow.
+        'PASS  the game of a package moves: {0} frames in 5 s, {1} ms for each' -f $frames[-1].Groups[1].Value, $frames[-1].Groups[2].Value
+        Send-Key $qmp 'alt', 'q'
+        Wait-Line $machine 'windows=0'
+        if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|package ended with an error') { throw "The desktop reported '$($Matches[0])'" }
+
+        # What the application has written is the list of its user.
+        Show-Console $machine 2
+        Invoke-Line $machine 'grep "Paint the boat.*Buy a rope" .packages/.data/things/list.json' 0 'its list is kept'
+    }
+    catch {
+        Save-Screenshot $qmp (Join-Path $artifacts 'packages-failed.png')
+        throw
+    }
+    finally {
+        Stop-Machine $machine
+        Stop-WebServers $servers
+    }
+}
+
 # Talks to the Telnet server like a program for it: sends lines and waits for texts, without colours and movements.
 function Connect-Telnet([int] $Port) {
     $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $Port)
@@ -2207,6 +2370,8 @@ function Test-Programs {
         Wait-Line $machine 'windows=0'
         Show-Console $machine 2
         Invoke-Line $machine 'grep tetris .scores' 0 'the best results as a file'
+        Send-Key $qmp 'num_lock'; Send-Key $qmp 'up'
+        Invoke-Line $machine '' 0 'the arrows of a USB keyboard with Num Lock on'
         'PASS  five games open and take the keys'
 
         if ((Get-Content $machine.Log -Raw) -match 'desktop error \w+|desktop \w+ failed: \w+|calendar failed') { throw "The desktop reported '$($Matches[0])'" }
@@ -2299,6 +2464,7 @@ function Test-Soak {
             $log = Get-Content $machine.Log -Raw
             if ($log -cmatch $faultPattern) { throw "Kernel fault after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
             if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])' after $round rounds. See $($machine.Log)" }
+            if ($log -match 'desktop \w+ failed') { throw "A window did not open after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
             if ($machine.Process.HasExited) { throw "The virtual machine exited after $round rounds. See $($machine.Log)" }
         }
 
@@ -2326,6 +2492,100 @@ function Test-Soak {
     finally {
         Stop-Machine $machine
     }
+}
+
+# The first start of a computer: a disk is prepared on the screen, and the size of the screen is chosen.
+function Test-Setup {
+    $disk = Join-Path $artifacts 'setup.img'
+    $file = [IO.File]::Create($disk); $file.SetLength(256MB); $file.Dispose()
+    $machine = Start-Machine 'setup-1-new' $disk -Console 1
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop setup' 'the setup before the desktop'
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-new.png')
+        if ((Get-Content $machine.Log -Raw) -match 'desktop session started') { throw 'The desktop did not wait for the setup' }
+        # The wrong name erases nothing.
+        Send-Text $qmp "sata1`n"
+        Start-Sleep -Seconds 1
+        if ((Get-Content $machine.Log -Raw) -match 'setup prepared') { throw 'The setup did not ask for the right name' }
+        1..5 | ForEach-Object { Send-Key $qmp 'backspace' }
+        Send-Text $qmp "sata0`n"
+        Wait-Line $machine 'setup prepared a disk' 'the prepared disk'
+        'PASS  a new disk is prepared on the screen, after its name was typed'
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-done.png')
+        $machine.X = 640; $machine.Y = 400
+        Send-Click $machine 640 457
+        Wait-Line $machine 'desktop restarts' 'the restart'
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'The computer did not restart' }
+        'PASS  the button restarts the computer'
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'setup-2-disk' $disk -Console 1 -BootEntry 3
+    $qmp = $machine.Qmp
+    try {
+        if ((Get-Content $machine.Log -Raw) -notmatch "$readyPattern, new") { throw 'The system does not use the disk' }
+        Wait-Line $machine 'desktop screen 1600x900' 'the size from the boot menu'
+        Wait-Line $machine 'desktop login' 'the first login'
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-first-user.png')
+        Send-Key $qmp 'ret'
+        Wait-Line $machine 'desktop session started' 'the desktop of the first user'
+        'PASS  the next start uses the disk, creates the first user, and has the size from the boot menu'
+        Start-Sleep -Seconds 2
+        $machine.X = 800; $machine.Y = 450
+        Open-FromMenu $machine 'about'
+        Wait-Line $machine 'active=about placement=Normal'
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-about.png')
+        Send-Key $qmp 'f11'
+        Wait-Line $machine 'active=about placement=FullScreen' 'the window on the whole screen'
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-full-screen.png')
+        Send-Key $qmp 'f11'
+        Wait-Line $machine 'active=about placement=Normal' 'the window at its old place'
+        'PASS  F11 gives a window the whole screen and takes it back'
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'setup-3-vmware' -Console 1 -Devices '-vga', 'vmware'
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop screen \d+x\d+, [1-9]\d* sizes' 'a screen that can be switched'
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        $machine.X = 512; $machine.Y = 384
+        Open-FromMenu $machine 'displ'
+        Wait-Line $machine 'active=settings placement=Normal' 'the settings of the screen'
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-vmware.png')
+        Send-Click $machine 878 192
+        Wait-Line $machine 'desktop asks' 'the question for an administrator'
+        Start-Sleep -Milliseconds 500
+        Send-Key $qmp 'ret'
+        Start-Sleep -Seconds 1
+        Send-Click $machine 483 448
+        Wait-Line $machine 'desktop screen 1680x1050' 'the larger screen'
+        Start-Sleep -Seconds 2
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-vmware-large.png')
+        # The pointer reaches the new corner, and the text console fills the screen too.
+        $machine.X = 840; $machine.Y = 525
+        Send-Click $machine 1634 38
+        Wait-Line $machine 'panel=session' 'the button in the new corner'
+        Show-Console $machine 2
+        [void](Wait-Event $machine 'the session on the text console')
+        Invoke-Line $machine 'test $(settings screen.width) = 1680' 0 'the size in the settings'
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-vmware-console.png')
+        Send-Key $qmp 'alt', 'f1'
+        Start-Sleep -Seconds 2
+        Save-Screenshot $qmp (Join-Path $artifacts 'setup-vmware-back.png')
+        'PASS  the settings switch the screen of VMware to another size'
+    }
+    finally { Stop-Machine $machine }
 }
 
 # Runs one part of the tests in a process of its own.
@@ -2368,6 +2628,10 @@ else {
     $jobs += Start-Part 'Sound'
     $jobs[7].Process.WaitForExit()
     $jobs += Start-Part 'Screen'
+    $jobs[8].Process.WaitForExit()
+    $jobs += Start-Part 'Packages'
+    $jobs[9].Process.WaitForExit()
+    $jobs += Start-Part 'Setup'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

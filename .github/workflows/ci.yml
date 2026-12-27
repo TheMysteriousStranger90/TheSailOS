@@ -87,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         architecture: [x64]
-        part: [Boot, Shell, Desktop, Settings, Apps, Security, Services, History, Programs, Web, Remote, Screen, Media, Sound]
+        part: [Boot, Shell, Desktop, Settings, Apps, Security, Services, History, Programs, Web, Remote, Screen, Media, Sound, Packages, Setup]
         include:
           - architecture: arm64
             part: Arm

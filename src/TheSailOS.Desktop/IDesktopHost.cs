@@ -8,6 +8,13 @@ public interface IDesktopHost
     /// <summary>The pixels of the screen.</summary>
     (int Width, int Height) ScreenSize { get; }
 
+    /// <summary>The sizes the screen can be switched to, or none if it keeps the one it has started with.</summary>
+    IReadOnlyList<(int Width, int Height)> ScreenSizes { get; }
+
+    /// <summary>Switches to one of <see cref="ScreenSizes"/>. Call it on the UI thread.</summary>
+    /// <returns>Whether the screen has this size now.</returns>
+    bool SetScreenSize(int width, int height);
+
     /// <summary>Whether there is a text console to go to.</summary>
     bool HasTextConsole { get; }
 

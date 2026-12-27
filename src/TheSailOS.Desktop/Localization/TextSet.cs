@@ -237,6 +237,42 @@ public sealed partial class TextSet
 
     public required string Uptime { get; init; }
 
+    public required string Developer { get; init; }
+
+    public required string DeveloperName { get; init; }
+
+    public required string Website { get; init; }
+
+    public required string DevelopedIn { get; init; }
+
+    public required string FullScreen { get; init; }
+
+    public required string FullScreenHint { get; init; }
+
+    public required string SetupHint { get; init; }
+
+    public required string SetupEmpty { get; init; }
+
+    public required string SetupPartitions { get; init; }
+
+    public required string SetupAnotherSystem { get; init; }
+
+    public required string SetupWarning { get; init; }
+
+    public required string SetupType { get; init; }
+
+    public required string SetupErase { get; init; }
+
+    public required string SetupWorking { get; init; }
+
+    public required string SetupGoOn { get; init; }
+
+    public required string SetupGoOnHint { get; init; }
+
+    public required string SetupDoneTitle { get; init; }
+
+    public required string SetupDone { get; init; }
+
     public required string Shortcuts { get; init; }
 
     public required string ShortcutsHint { get; init; }

@@ -1,0 +1,12 @@
+name = {name}
+version = 1.0
+type = app
+title = {title}
+description = Keep the ball in the air: left and right, or the mouse
+author = {author}
+icon = Blocks
+width = 520
+height = 440
+
+# What it may do besides reading and writing its own files. Each line is asked when it is installed.
+allow = sound

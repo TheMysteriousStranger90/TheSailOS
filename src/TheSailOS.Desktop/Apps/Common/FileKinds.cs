@@ -1,4 +1,5 @@
 using TheSailOS.Core.Applications.Highlighting;
+using TheSailOS.Core.Packages;
 using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Desktop.Apps.Common;
@@ -19,6 +20,7 @@ public static class FileKinds
         ".WAV" => FileKind.Sound,
         ".SAIL" or ".SH" => FileKind.Script,
         ".TXT" or ".LOG" or ".CSV" => FileKind.Text,
+        _ when PackageManager.IsPackage(name) => FileKind.Package,
         _ when ArchiveReader.IsArchive(name) => FileKind.Archive,
         _ => Highlighter.ForFile(name) is null ? FileKind.Other : FileKind.Text,
     };
@@ -31,6 +33,7 @@ public static class FileKinds
         FileKind.Script => "Console",
         FileKind.Text => "Document",
         FileKind.Archive => "Archive",
+        FileKind.Package => "Package",
         _ => "File",
     };
 }

@@ -5,7 +5,7 @@ using TheSailOS.Desktop.Localization;
 
 namespace TheSailOS.Desktop.Shell;
 
-/// <summary>Everything on the screen: the login, or the desktop of a session with a lock or a question over it.</summary>
+/// <summary>Everything on the screen: the setup of a disk, the login, or the desktop of a session with a lock or a question over it.</summary>
 public sealed partial class RootViewModel : ObservableObject
 {
     private static readonly TimeSpan s_grantTime = TimeSpan.FromMinutes(5);
@@ -34,7 +34,17 @@ public sealed partial class RootViewModel : ObservableObject
         }
         else if (context.SignIn.IsLive)
         {
-            Start(context.SignIn.StartLiveSession());
+            // Nothing is on the screen yet, so nobody notices that this looks at the disks.
+            if (context.Runtime.FindSetupDisks() is { Count: > 0 } disks)
+            {
+                context.Apply(context.DefaultPreferences);
+                Setup = new SetupViewModel(context, disks, StartLive, () => TurnOffAsync(isRestart: true));
+                context.Host.Log("desktop setup");
+            }
+            else
+            {
+                StartLive();
+            }
         }
         else
         {
@@ -62,6 +72,10 @@ public sealed partial class RootViewModel : ObservableObject
 
     [ObservableProperty]
     public partial SignInViewModel? SignIn { get; private set; }
+
+    /// <summary>Shown before the desktop while the system has no disk but could have one.</summary>
+    [ObservableProperty]
+    public partial SetupViewModel? Setup { get; private set; }
 
     [ObservableProperty]
     public partial DesktopViewModel? Desktop { get; private set; }
@@ -276,9 +290,12 @@ public sealed partial class RootViewModel : ObservableObject
         _context.Host.Log("desktop login");
     }
 
+    private void StartLive() => Start(_context.SignIn.StartLiveSession());
+
     private void Start(ShellSession session)
     {
         SignIn = null;
+        Setup = null;
         NoteInput();
         if (session != _borrowed)
         {

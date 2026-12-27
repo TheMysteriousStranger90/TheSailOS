@@ -58,6 +58,7 @@ public sealed class WindowLayer : Canvas
     {
         if (Desktop is { } desktop && availableSize is { Width: > 0 and < int.MaxValue, Height: > TopMargin + BottomMargin and < int.MaxValue })
         {
+            desktop.Manager.Screen = new WindowBounds(0, 0, (int)availableSize.Width, (int)availableSize.Height);
             desktop.Manager.WorkArea = new WindowBounds(
                 0, TopMargin, (int)availableSize.Width, (int)availableSize.Height - TopMargin - BottomMargin);
         }

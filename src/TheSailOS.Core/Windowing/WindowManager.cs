@@ -24,7 +24,11 @@ public sealed class WindowManager
     private int _opened;
     private Operation? _operation;
 
-    public WindowManager(WindowBounds workArea) => _workArea = workArea;
+    public WindowManager(WindowBounds workArea)
+    {
+        _workArea = workArea;
+        Screen = workArea;
+    }
 
     /// <summary>Raised after anything here is different.</summary>
     public event EventHandler? Changed;
@@ -49,6 +53,23 @@ public sealed class WindowManager
             OnChanged();
         }
     }
+
+    /// <summary>The whole screen with the place of the bars, for a window that covers them.</summary>
+    public WindowBounds Screen
+    {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                OnChanged();
+            }
+        }
+    }
+
+    /// <summary>Whether the active window fills the screen, so that there is no room for the bars.</summary>
+    public bool IsFullScreen => Active?.Placement == WindowPlacement.FullScreen;
 
     /// <summary>All windows from the lowest to the one on top.</summary>
     public IReadOnlyList<ManagedWindow> Windows => _windows;
@@ -139,6 +160,22 @@ public sealed class WindowManager
         Place(window, window.Placement == WindowPlacement.Maximized ? WindowPlacement.Normal : WindowPlacement.Maximized);
     }
 
+    /// <summary>Lets a window fill the whole screen, or puts it back to where it was.</summary>
+    public void ToggleFullScreen(ManagedWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        EndOperation(window);
+        if (window.Placement == WindowPlacement.FullScreen)
+        {
+            Place(window, window.PlacementBefore);
+        }
+        else
+        {
+            window.PlacementBefore = window.Placement;
+            Place(window, WindowPlacement.FullScreen);
+        }
+    }
+
     /// <summary>One step down: from filling a part to a window, from a window to the dock.</summary>
     public void Lower(ManagedWindow window)
     {
@@ -146,6 +183,10 @@ public sealed class WindowManager
         if (window.Placement == WindowPlacement.Normal)
         {
             Minimize(window);
+        }
+        else if (window.Placement == WindowPlacement.FullScreen)
+        {
+            ToggleFullScreen(window);
         }
         else
         {
@@ -326,6 +367,7 @@ public sealed class WindowManager
         int middleY = height / 2;
         return placement switch
         {
+            WindowPlacement.FullScreen => Screen,
             WindowPlacement.Left => new WindowBounds(x, y, middleX, height),
             WindowPlacement.Right => new WindowBounds(x + middleX, y, width - middleX, height),
             WindowPlacement.TopLeft => new WindowBounds(x, y, middleX, middleY),

@@ -33,6 +33,19 @@ public sealed class ButtonLogTests
     }
 
     [Fact]
+    public void Clear_AfterClicks_ForgetsThemAndGoesOn()
+    {
+        var log = new ButtonLog();
+        log.Record(1, 1, PointerButtons.Left);
+        log.Record(1, 1, PointerButtons.None);
+
+        log.Clear();
+        log.Record(2, 2, PointerButtons.Right);
+
+        Assert.Equal([(2, 2, PointerButtons.Right)], TakeAll(log));
+    }
+
+    [Fact]
     public void Record_WhileAnotherThreadReads_LosesNothing()
     {
         const int Clicks = 20_000;

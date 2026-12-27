@@ -1,8 +1,9 @@
+using TheSailOS.Core.Packages;
 using TheSailOS.Core.Storage;
 
 namespace TheSailOS.Core.Shell.Commands.Scripting;
 
-public sealed class WhichCommand(CommandRegistry registry, FileService files) : IShellCommand
+public sealed class WhichCommand(CommandRegistry registry, FileService files, PackageManager packages) : IShellCommand
 {
     public string Name => "which";
 
@@ -20,6 +21,7 @@ public sealed class WhichCommand(CommandRegistry registry, FileService files) : 
 
         string? description = context.Session.Aliases.TryGetValue(name, out string? text) ? $"alias for '{text}'"
             : registry.TryGet(name, out IShellCommand? command) ? (command.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ? "command" : $"other name of {command.Name}")
+            : packages.Find(context.Session, name) is { Manifest.Kind: PackageKind.Command } package ? $"package {package.Name} {package.Manifest.Version}"
             : UserShellFiles.Exists(files, context.Session, name) ? $"file {context.Session.Resolve(name)}"
             : null;
         if (description is null)

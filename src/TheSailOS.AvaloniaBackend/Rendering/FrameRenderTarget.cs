@@ -16,7 +16,7 @@ internal sealed class FrameRenderTarget(FrameSurface surface) : IRenderTarget
 
     public IDrawingContextImpl CreateDrawingContext(IRenderTarget.RenderTargetSceneInfo sceneInfo, out RenderTargetDrawingContextProperties properties)
     {
-        properties = new RenderTargetDrawingContextProperties { PreviousFrameIsRetained = true };
+        properties = new RenderTargetDrawingContextProperties { PreviousFrameIsRetained = surface.TakeIsRetained() };
         long start = Stopwatch.GetTimestamp();
         return new DrawingContextImpl(surface.Buffer, context => surface.OnFrameDrawn(context.Painted.Rects, Stopwatch.GetElapsedTime(start)));
     }

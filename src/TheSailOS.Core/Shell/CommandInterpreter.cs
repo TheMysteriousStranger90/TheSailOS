@@ -14,6 +14,9 @@ public sealed class CommandInterpreter(CommandRegistry registry, FileService fil
     /// <summary>Where background jobs are started.</summary>
     public ProcessTable Processes => processes;
 
+    /// <summary>Finds commands that only this user has.</summary>
+    internal Func<ShellSession, string, IShellCommand?>? FindOther { get; set; }
+
     /// <summary>Runs what a user typed.</summary>
     /// <param name="text">One or more lines.</param>
     /// <param name="terminal">Where the commands write.</param>

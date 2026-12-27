@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TheSailOS.Core.Consoles;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Shell.Editing;
 
@@ -24,7 +25,7 @@ internal static class GameScreen
                 if (remaining > TimeSpan.Zero && screen.WaitForKey(remaining))
                 {
                     ConsoleKeyInfo key = screen.ReadKey();
-                    if (key.Key == ConsoleKey.Escape || (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
+                    if (key.Key == ConsoleKey.Escape || InterruptKey.IsPressed(key))
                     {
                         return;
                     }

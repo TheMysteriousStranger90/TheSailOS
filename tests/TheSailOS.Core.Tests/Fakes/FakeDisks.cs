@@ -9,9 +9,15 @@ internal sealed class FakeDisks : IDiskControl
     public IReadOnlyList<DiskInfo> GetDisks() =>
     [
         new("sata0", 512 * Mebibyte, [new PartitionInfo("sata0p1", 511 * Mebibyte, PartitionUse.RunningSystem)]),
-        new("sata1", 64 * Mebibyte, []),
+        .. HasFreeDisk ? [new DiskInfo("sata1", 64 * Mebibyte, [])] : Array.Empty<DiskInfo>(),
         .. Sticks.Select(static stick => new DiskInfo(stick.Disk, stick.Info.Size, [new PartitionInfo(stick.Info.Id, stick.Info.Size, PartitionUse.Other)], IsStick: stick.Info.Kind == MediaKind.Usb)),
     ];
+
+    /// <summary>Whether there is a disk a system could be put on.</summary>
+    public bool HasFreeDisk { get; set; } = true;
+
+    /// <summary>Fails when a disk is set up.</summary>
+    public bool IsBroken { get; set; }
 
     /// <summary>What was erased as a stick.</summary>
     public (string Name, MediaFormat Format, string Label)? Formatted { get; private set; }
@@ -24,9 +30,9 @@ internal sealed class FakeDisks : IDiskControl
     /// <summary>What was erased.</summary>
     public string? SetUpDisk { get; private set; }
 
-    public string? FindProblem(string name) => name == "sata1" ? null : "the running system is on it";
+    public string? FindProblem(string name) => name == "sata1" || Sticks.Any(stick => stick.Disk == name) ? null : "the running system is on it";
 
-    public void SetUp(string name) => SetUpDisk = name;
+    public void SetUp(string name) => SetUpDisk = IsBroken ? throw new IOException("sata1 could not be formatted.") : name;
 
     /// <summary>What is plugged in.</summary>
     public List<FakeStick> Sticks { get; } = [];

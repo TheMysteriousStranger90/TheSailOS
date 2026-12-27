@@ -152,6 +152,8 @@ public sealed partial class SettingsTextSet
 
     public required SettingText Screen { get; init; }
 
+    public required SettingText ScreenSize { get; init; }
+
     public required SettingText Theme { get; init; }
 
     public required string ContrastTheme { get; init; }

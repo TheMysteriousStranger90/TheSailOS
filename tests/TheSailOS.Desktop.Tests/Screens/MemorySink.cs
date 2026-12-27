@@ -7,15 +7,17 @@ namespace TheSailOS.Desktop.Tests.Screens;
 /// <summary>A screen that copies only what it is told has changed, as the one of the kernel does.</summary>
 internal sealed class MemorySink(int width, int height) : IFrameSink
 {
-    public int Width => width;
+    public int Width => Shown.Width;
 
-    public int Height => height;
+    public int Height => Shown.Height;
 
     public int FrameCount { get; private set; }
 
-    public PixelBuffer Shown { get; } = new(width, height);
+    public PixelBuffer Shown { get; private set; } = new(width, height);
 
     public IReadOnlyList<PixelRect> LastChange { get; private set; } = [];
+
+    public void Resize(int newWidth, int newHeight) => Shown = new PixelBuffer(newWidth, newHeight);
 
     public void Present(PixelBuffer frame, IReadOnlyList<PixelRect> changed)
     {

@@ -8,13 +8,16 @@ using CommunityToolkit.Mvvm.Input;
 using TheSailOS.Core.Applications.Web;
 using TheSailOS.Core.History;
 using TheSailOS.Core.Notifications;
+using TheSailOS.Core.Packages;
 using TheSailOS.Core.Preferences;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Storage;
 using TheSailOS.Core.Windowing;
 using TheSailOS.Desktop.Apps;
+using TheSailOS.Desktop.Apps.Browser;
 using TheSailOS.Desktop.Apps.Common;
 using TheSailOS.Desktop.Apps.Files;
+using TheSailOS.Desktop.Apps.Packages;
 using TheSailOS.Desktop.Apps.Player;
 using TheSailOS.Desktop.Localization;
 using TheSailOS.Desktop.Panels;
@@ -47,6 +50,10 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     private int _historyRevision;
     private int _lastStep;
     private long _nextLookAtHistory;
+
+    private readonly PackageCatalog _packages = new();
+    private int _packageRevision = -1;
+    private bool _hasPackages;
 
     public DesktopViewModel(DesktopContext context, ShellSession session, RootViewModel root)
     {
@@ -133,6 +140,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial WorkspaceNotice? Notice { get; private set; }
 
+    /// <summary>The applications of the system, and those the user has installed.</summary>
+    public IReadOnlyList<AppDefinition> Apps => [.. AppCatalog.All, .. _packages.All];
+
     public IReadOnlyList<string> PinnedApps => Preferences.Dock ?? [.. AppCatalog.All.Where(app => app.IsPinned).Select(app => app.Id)];
 
     [ObservableProperty]
@@ -161,15 +171,18 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     };
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSomethingOpen))]
+    [NotifyPropertyChangedFor(nameof(IsSomethingOpen), nameof(HasBars))]
     public partial MenuViewModel? Menu { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSomethingOpen))]
+    [NotifyPropertyChangedFor(nameof(IsSomethingOpen), nameof(HasBars))]
     public partial PanelViewModel? Panel { get; private set; }
 
     /// <summary>Whether a click beside the menu or the panel should close it.</summary>
     public bool IsSomethingOpen => Menu is not null || Panel is not null;
+
+    /// <summary>The clock, the buttons and the dock. A window that fills the screen has it for itself.</summary>
+    public bool HasBars => !Manager.IsFullScreen || IsSomethingOpen;
 
     /// <summary>The windows of Alt+Tab, the chosen one marked; empty when it is not used.</summary>
     [ObservableProperty]
@@ -226,6 +239,11 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             {
                 Toasts.RemoveAt(i);
             }
+        }
+
+        if (_packageRevision != _context.Runtime.Packages.Revision)
+        {
+            FollowPackages();
         }
 
         if (_historyRevision != TimeMachine.Revision && Environment.TickCount64 >= _nextLookAtHistory)
@@ -354,9 +372,42 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 
         if (hasTravelled)
         {
+            _packageRevision = -1;
             foreach (FilesViewModel files in Windows.Select(window => window.Content).OfType<FilesViewModel>())
             {
                 files.Folder?.ReloadCommand.Execute(null);
+            }
+        }
+    }
+
+    /// <summary>Reads the packages again: the shell, another window or the time machine may have changed them.</summary>
+    private async void FollowPackages()
+    {
+        _packageRevision = _context.Runtime.Packages.Revision;
+        IReadOnlyList<InstalledPackage> all;
+        try
+        {
+            all = await _context.RunAsync("packages", () => _context.Runtime.Packages.List(Session));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            // Tried again with the next change.
+            _context.Host.Log($"desktop packages postponed {exception.GetType().Name}");
+            return;
+        }
+
+        bool isFirst = !_hasPackages;
+        _hasPackages = true;
+        if (_packages.Update(all))
+        {
+            UpdateDock();
+        }
+
+        if (isFirst)
+        {
+            foreach (AppDefinition app in Preferences.StartApps.Select(_packages.Find).OfType<AppDefinition>())
+            {
+                Open(app);
             }
         }
     }
@@ -371,6 +422,8 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
             Open(app);
         }
     }
+
+    internal AppDefinition? FindApp(string id) => AppCatalog.Find(id) ?? _packages.Find(id);
 
     /// <summary>Opens the settings at one of their sections.</summary>
     public void ShowSettings(string section)
@@ -430,11 +483,35 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Lets a window fill the whole screen and says how one gets out of it, or puts it back.</summary>
+    public void ToggleFullScreen(ManagedWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        CloseAll();
+        Manager.ToggleFullScreen(window);
+        if (Manager.IsFullScreen)
+        {
+            _noticeWindow = window;
+            Notice = new WorkspaceNotice(L.Current.FullScreen, L.Current.FullScreenHint);
+            _noticeStart = _context.Runtime.Clock.GetTimestamp();
+        }
+    }
+
+    /// <summary>Opens a page in the browser.</summary>
+    public void OpenAddress(Uri address)
+    {
+        CloseAll();
+        if (FindApp("browser") is { } app && Open(app) is BrowserViewModel { Current: BrowserTabViewModel tab })
+        {
+            tab.Go(address);
+        }
+    }
+
     /// <summary>Opens a new window of an application with a file.</summary>
     public void OpenWith(string appId, SailPath path)
     {
         CloseAll();
-        if (AppCatalog.Find(appId) is { } app && Open(app) is IFileApp opened)
+        if (FindApp(appId) is { } app && Open(app) is IFileApp opened)
         {
             opened.Open(path);
         }
@@ -453,6 +530,9 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
                 break;
             case FileKind.Sound:
                 Play(entry.Path);
+                break;
+            case FileKind.Package:
+                OpenWith("packages", entry.Path);
                 break;
             case FileKind.Archive:
                 _ = UnpackAsync(entry.Path);
@@ -711,6 +791,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         object content;
         try
         {
+            RequireMemory();
             content = app.Create(this);
         }
 #pragma warning disable CA1031 // An application that does not start must not take the desktop with it.
@@ -729,6 +810,24 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
         Windows.Add(new WindowViewModel(this, window, app, content));
         OnWindowsChanged(this, EventArgs.Empty);
         return content;
+    }
+
+    /// <summary>
+    /// Without memory not even a key can be read any more, and the kernel stops. So a window does not open while there is
+    /// too little left for the system itself.
+    /// </summary>
+    private void RequireMemory()
+    {
+        const long LeastMemory = 8 * 1024 * 1024;
+
+        if (_context.Runtime.Probe.FreeMemory < LeastMemory)
+        {
+            GC.Collect();
+            if (_context.Runtime.Probe.FreeMemory < LeastMemory)
+            {
+                throw new InvalidOperationException(_context.Texts.Apps.NotEnoughMemory);
+            }
+        }
     }
 
     private MenuViewModel CreateMenu()
@@ -765,7 +864,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 
         return new MenuViewModel(
             [
-                .. AppCatalog.All.Select(app => new MenuEntry(
+                .. Apps.Select(app => new MenuEntry(
                     app.Id, app.Icon, app.Title(texts), app.Description(texts), [.. all.Select(app.Title), app.Id], () => ShowApplication(app))),
             ],
             actions,
@@ -879,6 +978,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
 
         ShowWorkspaceNotice();
         UpdateDock();
+        OnPropertyChanged(nameof(HasBars));
         LogWindows();
         WindowsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -894,7 +994,7 @@ public sealed partial class DesktopViewModel : ObservableObject, IDisposable
     {
         AppDefinition[] apps =
         [
-            .. PinnedApps.Select(AppCatalog.Find).OfType<AppDefinition>(),
+            .. PinnedApps.Select(FindApp).OfType<AppDefinition>(),
             .. Windows.Select(window => window.App).Where(app => !PinnedApps.Contains(app.Id)).Distinct(),
         ];
         if (!Dock.Select(item => item.App).SequenceEqual(apps))

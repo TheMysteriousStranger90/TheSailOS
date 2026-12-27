@@ -109,19 +109,18 @@ public sealed class PageRuntime : IDisposable
 
     public void Dispose()
     {
-        bool wasClosed;
         lock (_lock)
         {
-            wasClosed = _isClosed;
-            _isClosed = true;
-            _jobs.Clear();
-            _loads.Clear();
-            Monitor.PulseAll(_lock);
-        }
+            if (!_isClosed)
+            {
+                _isClosed = true;
+                _jobs.Clear();
+                _loads.Clear();
+                Monitor.PulseAll(_lock);
 
-        if (!wasClosed)
-        {
-            _closing.Cancel();
+                // Still in the lock: the thread that works for the page lets go of this as soon as it sees that the page is closed.
+                _closing.Cancel();
+            }
         }
 
         DisposeScript();
