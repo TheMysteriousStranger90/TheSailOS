@@ -109,6 +109,22 @@ public sealed class TimeMachineViewModelTests : IDisposable
         Assert.Equal(12, _anna.Test.Volume.System.Settings["log.files"]);
     }
 
+    /// <summary>Somebody clicks on the timeline before it is there completely. The needle must not jump back.</summary>
+    [Fact]
+    public void SelectedIndex_ChangedWhileLoading_Stays()
+    {
+        Write("a.txt", "one");
+        Write("a.txt", "two");
+        TimeMachineViewModel machine = Open();
+        LoggedInDesktop.WaitUntil(() => machine.Marks.Count == 3);
+
+        Task loading = machine.ShowSettingsCommand.ExecuteAsync(null);
+        machine.SelectedIndex = 1;
+
+        LoggedInDesktop.WaitUntil(() => loading.IsCompleted);
+        Assert.Equal(1, machine.SelectedIndex);
+    }
+
     /// <summary>Before the first change there was no file, only the preferences of a new user.</summary>
     [Fact]
     public void RestoreOwnSettings_BeforeTheFirstChange_BringsBackThoseOfANewUser()

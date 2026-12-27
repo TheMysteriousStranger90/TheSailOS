@@ -223,7 +223,11 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
         '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive + $Devices)
     $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = $Console; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
-        $machine.Qmp = Connect-Qmp $port
+        try { $machine.Qmp = Connect-Qmp $port }
+        catch {
+            # QEMU says itself what it does not like.
+            throw "$($_.Exception.Message). $(Get-Content (Join-Path $artifacts "$Name.err") -Raw -ErrorAction SilentlyContinue)"
+        }
         if ($BootEntry -gt 1) {
             # The menu of the boot loader waits 3 seconds, and any key stops its clock.
             $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -1108,10 +1112,27 @@ function Test-History {
     finally { Stop-Machine $machine }
 }
 
+# FTP sends files over these; they need the same numbers here and in the kernel.
+$dataPorts = 50000..50009
+
 function Get-FreePort {
-    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+    do {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+        $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+    } while ($port -in $dataPorts)
     $port
+}
+
+# Windows may have given one of them to another program for a moment, and QEMU ends at once then.
+function Wait-DataPorts {
+    foreach ($port in $dataPorts) {
+        for ($i = 0; ; $i++) {
+            $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
+            try { $listener.Start(); break }
+            catch { if ($i -ge 60) { throw "Port $port, which FTP needs, is taken by another program" }; Start-Sleep -Seconds 1 }
+            finally { $listener.Stop() }
+        }
+    }
 }
 
 # The tones in a 16-bit stereo recording, which has no pauses: pieces of 20 ms with the same level and frequency belong together.
@@ -1810,7 +1831,8 @@ function Test-Remote {
     # The ports for files must have the same numbers here, because the server tells them to the client.
     $web, $ftp, $telnet = (Get-FreePort), (Get-FreePort), (Get-FreePort)
     $forward = "hostfwd=tcp:127.0.0.1:${web}-:443,hostfwd=tcp:127.0.0.1:${ftp}-:21,hostfwd=tcp:127.0.0.1:${telnet}-:23"
-    50000..50009 | ForEach-Object { $forward += ",hostfwd=tcp:127.0.0.1:${_}-:$_" }
+    Wait-DataPorts
+    $dataPorts | ForEach-Object { $forward += ",hostfwd=tcp:127.0.0.1:${_}-:$_" }
     $machine = Start-Machine 'remote-2' $disk -Devices @('-nic', "user,model=e1000e,$forward")
     $work = Join-Path $artifacts 'remote'; New-Item $work -ItemType Directory -Force | Out-Null
     try {

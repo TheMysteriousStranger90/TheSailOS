@@ -404,7 +404,6 @@ public sealed partial class TimeMachineViewModel : ObservableObject, IFileApp, I
     {
         SailPath? file = _file;
         TimeMachineMode mode = Mode;
-        Moment? before = showsNow ? null : Selected;
         _revision = _machine.Revision;
         try
         {
@@ -415,6 +414,8 @@ public sealed partial class TimeMachineViewModel : ObservableObject, IFileApp, I
                 return;
             }
 
+            // Only now: somebody may have chosen another moment meanwhile.
+            Moment? before = showsNow ? null : Selected;
             _isLoading = true;
             _moments = moments;
             Marks = [.. moments.Select(CreateMark)];

@@ -110,6 +110,11 @@ jobs:
       - name: Show the processor
         run: (Get-CimInstance Win32_Processor).Name
 
+      # The test needs the ports 50000 to 50009, which Windows otherwise gives to any program.
+      - name: Keep the ports for FTP free
+        if: matrix.part == 'Remote'
+        run: netsh int ipv4 set dynamicport tcp start=51000 num=14000
+
       - name: Boot it and use it
         run: tools/Test-Kernel.ps1 -Test ${{ matrix.part }} -TimeoutSeconds 240
 
