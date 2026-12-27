@@ -14,9 +14,33 @@ public interface IDiskControl
     /// <returns>Why it cannot be set up, or <see langword="null"/>.</returns>
     string? FindProblem(string name);
 
-    /// <summary>Erases a disk and makes an empty system volume on it. Whoever calls it has asked for the name of the disk again.</summary>
+    /// <summary>
+    /// Erases a disk and makes an empty system volume on it. If the disk is large enough and the disc of TheSailOS is there, the
+    /// computer starts from the disk afterwards. Whoever calls it has asked for the name of the disk again. It takes a while,
+    /// so do not hold the lock.
+    /// </summary>
+    /// <param name="name">The name of the disk.</param>
+    /// <param name="gate">Held while the disks are used, but not all the time.</param>
+    /// <param name="report">Told how much is done, in percent.</param>
+    /// <returns>Whether the computer can start from it.</returns>
     /// <exception cref="InvalidOperationException">The disk cannot be used.</exception>
-    void SetUp(string name);
+    /// <exception cref="IOException">The disk or the disc is damaged.</exception>
+    bool SetUp(string name, object gate, Action<int> report);
+
+    /// <summary>Whether the computer starts from the disk of the running system.</summary>
+    bool HasBootMenu { get; }
+
+    /// <summary>Chooses the size of the screen for the next start. Only if <see cref="HasBootMenu"/>.</summary>
+    /// <param name="width">In pixels, or 0 for what the computer prefers.</param>
+    /// <param name="height">In pixels, or 0.</param>
+    /// <exception cref="IOException">The disk cannot be written to.</exception>
+    void SetBootScreen(int width, int height);
+
+    /// <summary>Puts the system of the disc in the drive onto the disk of the running system. Do not hold the lock.</summary>
+    /// <returns>False if it is there already.</returns>
+    /// <exception cref="InvalidOperationException">The computer does not start from the disk, or there is no disc.</exception>
+    /// <exception cref="IOException">The disk or the disc is damaged. The old system stays.</exception>
+    bool UpdateSystem(object gate, Action<int> report);
 
     /// <param name="name">The name of a disk.</param>
     /// <returns>Why it cannot be formatted as a stick, or <see langword="null"/>.</returns>

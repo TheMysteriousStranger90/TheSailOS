@@ -47,6 +47,7 @@ public sealed class DisksSection : SettingsSection
                     texts => new SettingText($"{disk.Name} / {partition.Name}", partition.Use switch
                     {
                         PartitionUse.RunningSystem => texts.Settings.RunningSystem,
+                        PartitionUse.Boot => texts.Settings.BootPartition,
                         PartitionUse.AnotherSystem => texts.Settings.AnotherSystem,
                         _ => texts.Settings.OtherPartition,
                     }),

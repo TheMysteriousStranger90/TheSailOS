@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Applications/Web/Scripts/Page.js" LogicalName="Page.js" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
     <EmbeddedResource Include="Lua/Prelude.lua" LogicalName="Prelude.lua" />
     <EmbeddedResource Include="Packages/Ui/Ui.lua" LogicalName="Ui.lua" />
     <EmbeddedResource Include="Packages/Templates/*" LogicalName="Template.%(Filename)%(Extension)" />

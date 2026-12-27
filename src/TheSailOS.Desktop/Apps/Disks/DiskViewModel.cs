@@ -21,6 +21,7 @@ public sealed partial class DiskViewModel(DisksViewModel owner, DiskInfo disk, s
             partition.Use switch
             {
                 PartitionUse.RunningSystem => owner.L.Current.Settings.RunningSystem,
+                PartitionUse.Boot => owner.L.Current.Settings.BootPartition,
                 PartitionUse.AnotherSystem => owner.L.Current.Settings.AnotherSystem,
                 _ => owner.L.Current.Settings.OtherPartition,
             },

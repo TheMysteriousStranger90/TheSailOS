@@ -9,11 +9,14 @@ using TheSailOS.Desktop.Shell;
 namespace TheSailOS.Desktop.Apps.Disks;
 
 /// <summary>The disks, and what takes the room on the system volume.</summary>
-public sealed partial class DisksViewModel : ObservableObject
+public sealed partial class DisksViewModel : ObservableObject, IRefreshable
 {
     private const int ShownDirectories = 8;
 
     private readonly DesktopViewModel _desktop;
+
+    /// <summary>How much of a disk is set up, in percent, or -1.</summary>
+    private int _done = -1;
 
     public DisksViewModel(DesktopViewModel desktop)
     {
@@ -92,17 +95,18 @@ public sealed partial class DisksViewModel : ObservableObject
             return;
         }
 
-        bool isDone = false;
+        bool isDone = false, isBootable = false;
         await RunAsync(() =>
         {
-            Runtime.SetUpDisk(administrator, name);
-            return () => isDone = true;
+            bool canStart = Runtime.SetUpDisk(administrator, name, percent => Volatile.Write(ref _done, percent));
+            return () => (isDone, isBootable) = (true, canStart);
         });
+        _done = -1;
         if (isDone)
         {
             _desktop.Context.Host.Log("disks set up a disk");
             await LoadAsync();
-            Message = TextSet.Format(texts.DiskReady, name);
+            Message = TextSet.Format(isBootable ? texts.DiskBoots : texts.DiskReady, name);
         }
     }
 
@@ -128,6 +132,15 @@ public sealed partial class DisksViewModel : ObservableObject
             _desktop.Context.Host.Log("disks formatted a stick");
             await LoadAsync();
             Message = TextSet.Format(texts.StickReady, name);
+        }
+    }
+
+    /// <summary>The work reports from another thread.</summary>
+    public void Refresh()
+    {
+        if (IsBusy && Volatile.Read(ref _done) is >= 0 and int percent)
+        {
+            Message = $"{L.Current.SetupWorking} {percent} %";
         }
     }
 

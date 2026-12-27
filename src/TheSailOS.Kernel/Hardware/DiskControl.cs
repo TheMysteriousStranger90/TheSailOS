@@ -14,8 +14,14 @@ internal sealed class DiskControl : IDiskControl
 
     public string? FindProblem(string name) => Find(name) is { } disk ? SystemDisk.FindProblem(disk) : "there is no such disk";
 
-    public void SetUp(string name) =>
-        SystemDisk.SetUp(Find(name) ?? throw new InvalidOperationException($"There is no disk '{name}'."));
+    public bool HasBootMenu => SystemDisk.HasBootMenu;
+
+    public bool SetUp(string name, object gate, Action<int> report) =>
+        SystemDisk.SetUp(Find(name) ?? throw new InvalidOperationException($"There is no disk '{name}'."), gate, report);
+
+    public void SetBootScreen(int width, int height) => SystemDisk.SetBootScreen(width, height);
+
+    public bool UpdateSystem(object gate, Action<int> report) => SystemDisk.Update(gate, report);
 
     public string? FindFormatProblem(string name) =>
         Find(name) is not { } disk ? "there is no such disk"
@@ -38,9 +44,7 @@ internal sealed class DiskControl : IDiskControl
     private static PartitionInfo Describe(Partition partition) => new(
         partition.Name,
         SizeOf(partition),
-        ReferenceEquals(partition, SystemDisk.Current) ? PartitionUse.RunningSystem
-            : SystemDisk.IsSystemVolume(partition) ? PartitionUse.AnotherSystem
-            : PartitionUse.Other);
+        ReferenceEquals(partition, SystemDisk.Current) ? PartitionUse.RunningSystem : SystemDisk.FindContents(partition));
 
     private static ulong SizeOf(IBlockDevice device) => device.BlockCount * device.BlockSize;
 }

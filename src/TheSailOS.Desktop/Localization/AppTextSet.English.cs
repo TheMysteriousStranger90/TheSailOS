@@ -112,6 +112,7 @@ public sealed partial class AppTextSet
         EraseDisk = "Erase the disk {0}",
         EraseDiskHint = "Everything on it is lost, and it becomes an empty disk for TheSailOS. Type {0} to go on.",
         Erase = "Erase",
+        DiskBoots = "{0} is ready. Take the disc out and restart: the computer starts from it now.",
         DiskReady = "{0} is ready. Restart to use it.",
         Screenshot = "Take a screenshot",
         ScreenshotSaved = "The screenshot is in {0}",

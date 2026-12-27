@@ -44,7 +44,7 @@
           <TextBlock Classes="muted" Text="{Binding L.Current.SetupGoOnHint}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Button x:Name="RestartButton" Classes="sail primary text" HorizontalAlignment="Stretch" Height="44" Content="{Binding L.Current.Restart}" Command="{Binding RestartCommand}"
+        <Button x:Name="RestartButton" Classes="sail primary text" IsDefault="True" HorizontalAlignment="Stretch" Height="44" Content="{Binding L.Current.Restart}" Command="{Binding RestartCommand}"
                 IsVisible="{Binding IsDone}" />
       </StackPanel>
     </Border>

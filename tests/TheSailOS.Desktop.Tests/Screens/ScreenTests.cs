@@ -1672,6 +1672,9 @@ public sealed class ScreenTests : IDisposable
     {
         Click("about");
         Save("about");
+        Click("LicensesButton");
+        Save("about-licenses");
+        Click("LicensesButton");
         ManagedWindow window = Desktop.Manager.Active!;
         Press(Key.F11);
         Save("full-screen");

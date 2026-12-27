@@ -122,7 +122,21 @@ internal sealed class DesktopScreen(SystemRuntime runtime, IPowerControl power) 
     private void Run(SailAvaloniaHost host, CanvasSink screen, DeviceInput input, CancellationToken token)
     {
         long nextReport = Environment.TickCount64 + (long)s_reportInterval.TotalMilliseconds;
-        host.Run(
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                Run();
+            }
+            catch (OutOfMemoryException exception) when (++_errors < MaximumErrors)
+            {
+                // Drawing needs large pieces of memory for a moment. Without one a picture is late, but the windows stay.
+                SerialLog.WriteLine($"desktop had no memory for a frame\n{exception.StackTrace}");
+                SailAvaloniaHost.FreeMemory();
+            }
+        }
+
+        void Run() => host.Run(
             () =>
             {
                 input.Dispatch(host, screen);

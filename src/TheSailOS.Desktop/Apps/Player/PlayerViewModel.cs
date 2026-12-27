@@ -24,6 +24,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
     private bool _isDisposed;
 
     /// <summary>Counts what was asked for. A file that is ready too late is not played.</summary>
+    private int _listRequest;
     private int _request;
 
     public PlayerViewModel(DesktopViewModel desktop)
@@ -229,11 +230,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
 
     private async Task LoadListAsync(SailPath directory)
     {
+        int request = ++_listRequest;
         await RunAsync(() =>
         {
             FileEntry[] files = [.. _desktop.Context.Runtime.System.Files.List(_desktop.Session.Identity, directory).Where(entry => FileKinds.Get(entry) == FileKind.Sound)];
             return files;
-        }, files => Tracks = [.. files.Select(entry => new TrackViewModel(entry) { IsCurrent = entry.Path == Current?.Path })]);
+        }, files =>
+        {
+            // The music of the user is looked for at the beginning. A file that is opened at once brings the list of its own directory.
+            if (request == _listRequest)
+            {
+                Tracks = [.. files.Select(entry => new TrackViewModel(entry) { IsCurrent = entry.Path == Current?.Path })];
+            }
+        });
     }
 
     private async Task LoadAsync(TrackViewModel track)

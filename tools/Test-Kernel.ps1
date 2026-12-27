@@ -44,7 +44,7 @@
 param(
     # Shows the QEMU windows.
     [switch] $Show,
-    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Screen', 'Media', 'Sound', 'Packages', 'Setup', 'Arm')]
+    [ValidateSet('All', 'Boot', 'Shell', 'Desktop', 'Settings', 'Apps', 'Security', 'Services', 'History', 'Programs', 'Web', 'Remote', 'Screen', 'Media', 'Sound', 'Packages', 'Setup', 'Install', 'Arm')]
     [string] $Test = 'All',
     # whpx is much faster but needs the Windows Hypervisor Platform.
     [ValidateSet('tcg', 'whpx')]
@@ -182,7 +182,7 @@ function Save-Screenshot($Qmp, [string] $PngPath) {
 
 # Starts the ISO in its own machine and waits until the kernel is ready and, without a disk, logged in.
 # The first console shows the desktop, so text is typed on the second one unless another is asked for.
-function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @(), [int] $Console = 2, [int] $BootEntry = 1) {
+function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @(), [int] $Console = 2, [int] $BootEntry = 1, [string] $Firmware, [switch] $NoDisc, [string] $NewDisc) {
     $log = Join-Path $artifacts "$Name.log"
     Remove-Item $log -ErrorAction SilentlyContinue
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -192,7 +192,8 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
     # QEMU reserves 1 GB for translated code by default; several machines at once would use up the page file.
     # The Windows hypervisor cannot run the newest instructions of "max" or emulate the interrupt controller for us.
     $accel, $cpu = if ($Accelerator -eq 'whpx') { 'whpx,kernel-irqchip=off', 'qemu64' } else { 'tcg,tb-size=256', 'max' }
-    $drive = if ($Disk) { '-drive', "file=`"$Disk`",if=none,id=hd,format=raw", '-device', 'ide-hd,drive=hd,bus=ide.1' } else { @() }
+    $drive = if ($Disk) { '-drive', "file=`"$Disk`",if=none,id=hd,format=raw", '-device', "ide-hd,drive=hd,bus=ide.1$(if ($NoDisc -or $NewDisc) { ',bootindex=1' })" } else { @() }
+    $disc = @('-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on")
     # The machine for ARM64 is the one of "cosmos run -a arm64".
     $emulator, $board = if ($architecture -eq 'arm64') {
         'qemu-system-aarch64.exe', @('-M', 'virt,highmem=off', '-accel', 'tcg,tb-size=256', '-cpu', 'cortex-a72', '-bios', 'edk2-aarch64-code.fd', '-device', 'ramfb'
@@ -200,10 +201,13 @@ function Start-Machine([string] $Name, [string] $Disk, [string[]] $Devices = @()
             '-device', 'virtio-keyboard-device', '-device', 'virtio-mouse-device')
     }
     else { 'qemu-system-x86_64.exe', @('-M', 'q35', '-accel', $accel, '-cpu', $cpu, '-device', 'ide-cd,drive=cd,bootindex=0') }
+    if ($NoDisc) { $disc = @(); $board = $board[0..5] }
+    # The computer starts from its disk and has another disc in the drive.
+    if ($NewDisc) { $disc[1] = $disc[1].Replace($iso, $NewDisc); $board[-1] = 'ide-cd,drive=cd' }
+    if ($Firmware) { $board += '-drive', "if=pflash,format=raw,readonly=on,file=`"$Firmware`"" }
     $process = Start-Process (Join-Path $qemuHome "bin/$emulator") -PassThru -NoNewWindow `
         -RedirectStandardError (Join-Path $artifacts "$Name.err") -ArgumentList (@(
-        '-L', "`"$qemuHome/share/qemu`"", '-m', "${MemoryMB}M"
-        '-drive', "file=`"$iso`",if=none,id=cd,format=raw,readonly=on") + $board + @(
+        '-L', "`"$qemuHome/share/qemu`"", '-m', "${MemoryMB}M") + $disc + $board + @(
         '-no-reboot', '-display', $display, '-serial', "file:`"$log`"", '-qmp', "tcp:127.0.0.1:$port,server=on,wait=off") + $drive + $Devices)
     $machine = @{ Process = $process; Log = $log; Qmp = $null; X = 0; Y = 0; Console = $Console; Events = @{ 1 = 0; 2 = 0; 3 = 0 } }
     try {
@@ -2464,7 +2468,9 @@ function Test-Soak {
             $log = Get-Content $machine.Log -Raw
             if ($log -cmatch $faultPattern) { throw "Kernel fault after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
             if ($log -match 'desktop error \w+') { throw "The desktop reported '$($Matches[0])' after $round rounds. See $($machine.Log)" }
-            if ($log -match 'desktop \w+ failed') { throw "A window did not open after $round rounds: '$($Matches[0])'. See $($machine.Log)" }
+            # With as much memory as the README asks for, each window has to open. With less a few may be refused, but nothing else may happen.
+            $refused = [regex]::Matches($log, 'desktop \w+ failed: \w+').Count
+            if ($refused -gt $(if ($MemoryMB -lt 512) { 3 } else { 0 })) { throw "$refused windows did not open after $round rounds. See $($machine.Log)" }
             if ($machine.Process.HasExited) { throw "The virtual machine exited after $round rounds. See $($machine.Log)" }
         }
 
@@ -2480,7 +2486,7 @@ function Test-Soak {
         $reports = [regex]::Matches($log, 'desktop frames=(\d+) average=([\d.]+) ms max=([\d.]+) ms memory=(\d+) MiB collections=(\d+)')
         $frames = ($reports | ForEach-Object { [int] $_.Groups[1].Value } | Measure-Object -Sum).Sum
         if ($counted -ne $menus) { throw "The menu was asked for $menus times and opened $counted times. See $($machine.Log)" }
-        "PASS  $SoakMinutes min ($Accelerator, $MemoryMB MB): $round rounds, $frames frames, the menu opened $counted of $menus times"
+        "PASS  $SoakMinutes min ($Accelerator, $MemoryMB MB): $round rounds, $frames frames, the menu opened $counted of $menus times, $refused windows refused"
         # The least memory between two collections is what is really in use.
         $floor = $reports | Group-Object { $_.Groups[5].Value } | ForEach-Object { ($_.Group | ForEach-Object { [int] $_.Groups[4].Value } | Measure-Object -Minimum).Minimum }
         "      memory after each collection: $($floor -join ', ') MiB"
@@ -2588,6 +2594,110 @@ function Test-Setup {
     finally { Stop-Machine $machine }
 }
 
+# Installs the system on a disk and starts the computer from it, without the disc.
+function Test-Install {
+    $disk = Join-Path $artifacts 'install.img'
+    $file = [IO.File]::Create($disk); $file.SetLength(1GB); $file.Dispose()
+    $machine = Start-Machine 'install-1-disc' $disk -Console 1
+    $qmp = $machine.Qmp
+    try {
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Send-Text $qmp "sata0`n"
+        Start-Sleep -Seconds 4
+        Save-Screenshot $qmp (Join-Path $artifacts 'install-working.png')
+        Wait-Line $machine 'setup prepared a disk to start from' 'the installed system'
+        'PASS  the system is installed on a disk in {0:F0} s' -f $clock.Elapsed.TotalSeconds
+        Start-Sleep -Seconds 1
+        Save-Screenshot $qmp (Join-Path $artifacts 'install-done.png')
+    }
+    finally { Stop-Machine $machine }
+
+    $machine = Start-Machine 'install-2-bios' $disk -Console 1 -NoDisc
+    $qmp = $machine.Qmp
+    try {
+        if ((Get-Content $machine.Log -Raw) -notmatch "$readyPattern, new") { throw 'The system does not use its disk' }
+        Wait-Line $machine 'desktop login'
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        Send-Key $qmp 'ret'
+        Wait-Line $machine 'desktop session started' 'the desktop of the first user'
+        'PASS  the computer starts from the disk with a BIOS, without the disc'
+        # The settings write the size of the screen into the menu of the boot loader.
+        Send-Key $qmp 'alt', 'f2'; $machine.Console = 2
+        Start-Sleep -Seconds 1
+        Send-Text $qmp "thesail`nthesail`n"
+        [void](Wait-Event $machine 'the login')
+        Invoke-Line $machine 'disks | grep "boot loader"' 0 'the partition of the boot loader'
+        Invoke-Line $machine 'settings screen.width 1600; settings screen.height 900' 0
+        Invoke-Line $machine 'updatesystem' 1 'an update without a disc'
+        Send-Text $qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    finally { Stop-Machine $machine }
+
+    # With the disc in the drive the system on the disk can be updated; it is the same one here.
+    $firmware = @((Join-Path $qemuHome 'share/qemu/edk2-x86_64-code.fd'), 'C:/Program Files/qemu/share/edk2-x86_64-code.fd') | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($firmware) {
+        $machine = Start-Machine 'install-3-uefi' $disk -Console 1 -NoDisc -Firmware $firmware
+        $qmp = $machine.Qmp
+        try {
+            Wait-Line $machine 'desktop screen 1600x900' 'the size from the settings'
+            Wait-Line $machine 'desktop login'
+            Start-Sleep -Seconds 2
+            Save-Screenshot $qmp (Join-Path $artifacts 'install-uefi.png')
+            'PASS  the computer starts from the disk with UEFI, in the size from the settings'
+        }
+        finally { Stop-Machine $machine }
+    }
+    else { 'SKIP  no firmware for UEFI at hand' }
+
+    # A disc with another version: the number stands in the kernel as text.
+    $new = Join-Path $artifacts 'install-new.iso'
+    $bytes = [IO.File]::ReadAllBytes($iso)
+    $text = [Text.Encoding]::Latin1.GetString($bytes)
+    $version = [Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes('1.0.0-alpha.1'))
+    for ($at = $text.IndexOf($version, [StringComparison]::Ordinal); $at -ge 0; $at = $text.IndexOf($version, $at + 1, [StringComparison]::Ordinal)) { $bytes[$at + $version.Length - 2] = [byte][char]'2' }
+    [IO.File]::WriteAllBytes($new, $bytes)
+    $text = $null; $bytes = $null
+    $machine = Start-Machine 'install-4-update' $disk -Console 2 -NewDisc $new
+    try {
+        Send-Text $machine.Qmp "thesail`nthesail`n"
+        [void](Wait-Event $machine 'the login')
+        Invoke-Line $machine 'updatesystem' 0 'the system of the disc goes onto the disk'
+        Invoke-Line $machine 'updatesystem' 0 'the same one again changes nothing'
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'install-update.png')
+        Send-Text $machine.Qmp "shutdown`n"
+        if (-not $machine.Process.WaitForExit($TimeoutSeconds * 1000)) { throw 'shutdown did not turn the machine off' }
+    }
+    finally { Stop-Machine $machine }
+    $machine = Start-Machine 'install-5-new' $disk -Console 2 -NoDisc
+    try {
+        Send-Text $machine.Qmp "thesail`nthesail`n"
+        [void](Wait-Event $machine 'the login with the old account')
+        Invoke-Line $machine 'about | grep "1.0.0-alpha.2"' 0 'the version of the new system'
+        'PASS  the computer starts the new system with the old files'
+    }
+    finally { Stop-Machine $machine }
+
+    # The disc written to a stick. The stick itself must not be offered.
+    # A disk of its own: the machine before may still be letting go of the other one.
+    $disk = Join-Path $artifacts 'install-stick.img'
+    $file = [IO.File]::Create($disk); $file.SetLength(1GB); $file.Dispose()
+    $machine = Start-Machine 'install-6-stick' $disk -Console 1 -NoDisc -Devices @(
+        '-drive', "file=`"$iso`",if=none,id=stick,format=raw,readonly=on", '-device', 'qemu-xhci', '-device', 'usb-storage,drive=stick,bootindex=0')
+    try {
+        Wait-Line $machine 'desktop started in'
+        Start-Sleep -Seconds 2
+        Save-Screenshot $machine.Qmp (Join-Path $artifacts 'install-stick.png')
+        Send-Text $machine.Qmp "sata0`n"
+        Wait-Line $machine 'setup prepared a disk to start from' 'the system from the stick'
+        'PASS  a stick installs the system too'
+    }
+    finally { Stop-Machine $machine; Remove-Item $new }
+}
+
 # Runs one part of the tests in a process of its own.
 function Start-Part([string] $Name) {
     $output = Join-Path $artifacts "test-$Name.txt"
@@ -2632,6 +2742,8 @@ else {
     $jobs += Start-Part 'Packages'
     $jobs[9].Process.WaitForExit()
     $jobs += Start-Part 'Setup'
+    $jobs[10].Process.WaitForExit()
+    $jobs += Start-Part 'Install'
     $failed = @()
     foreach ($job in $jobs) {
         $job.Process.WaitForExit()

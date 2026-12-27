@@ -273,6 +273,12 @@ public sealed partial class TextSet
 
     public required string SetupDone { get; init; }
 
+    public required string SetupDoneBoots { get; init; }
+
+    public required string LicensesTitle { get; init; }
+
+    public required string LicensesBack { get; init; }
+
     public required string Shortcuts { get; init; }
 
     public required string ShortcutsHint { get; init; }

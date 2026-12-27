@@ -112,6 +112,7 @@ public sealed partial class AppTextSet
         EraseDisk = "Cancellare il disco {0}",
         EraseDiskHint = "Tutto il contenuto andrà perso e diventerà un disco vuoto per TheSailOS. Scrivi {0} per continuare.",
         Erase = "Cancella",
+        DiskBoots = "{0} è pronto. Togli il disco di installazione e riavvia: ora il computer si avvia da qui.",
         DiskReady = "{0} è pronto. Riavvia per usarlo.",
         Screenshot = "Cattura lo schermo",
         ScreenshotSaved = "La schermata è in {0}",

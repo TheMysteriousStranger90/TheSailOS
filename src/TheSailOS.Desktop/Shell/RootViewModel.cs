@@ -109,6 +109,7 @@ public sealed partial class RootViewModel : ObservableObject
     public void Refresh()
     {
         SignIn?.Refresh();
+        Setup?.Refresh();
         Lock?.Refresh();
         if (Desktop is not { } desktop)
         {

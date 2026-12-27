@@ -154,6 +154,12 @@ public sealed partial class SettingsTextSet
 
     public required SettingText ScreenSize { get; init; }
 
+    public required SettingText ScreenAtStart { get; init; }
+
+    public required string ScreenAutomatic { get; init; }
+
+    public required string BootPartition { get; init; }
+
     public required SettingText Theme { get; init; }
 
     public required string ContrastTheme { get; init; }

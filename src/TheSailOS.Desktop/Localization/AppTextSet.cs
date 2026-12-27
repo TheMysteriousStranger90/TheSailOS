@@ -221,6 +221,8 @@ public sealed partial class AppTextSet
 
     public required string DiskReady { get; init; }
 
+    public required string DiskBoots { get; init; }
+
     public required string Screenshot { get; init; }
 
     public required string ScreenshotSaved { get; init; }

@@ -26,6 +26,14 @@ public sealed partial class AboutViewModel(DesktopContext context, string userNa
 
     public string Years { get; } = ProductInfo.Years;
 
+    /// <summary>The licenses instead of everything else.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Lines))]
+    public partial bool ShowsLicenses { get; private set; }
+
+    /// <summary>The text of the licenses, only while it is shown.</summary>
+    public IReadOnlyList<string> Lines => ShowsLicenses ? Licenses.ReadLines() : [];
+
     public string User => userName;
 
     public bool IsAdministrator => context.Runtime.System.Users.Find(userName)?.Identity.IsAdministrator == true;
@@ -35,6 +43,9 @@ public sealed partial class AboutViewModel(DesktopContext context, string userNa
     public string Processors => context.Runtime.Processes.Probe.ProcessorCount.ToString(CultureInfo.InvariantCulture);
 
     public string Uptime => TimeText.Format(TimeSpan.FromSeconds(Math.Floor(context.Runtime.Processes.Probe.Uptime.TotalSeconds)));
+
+    [RelayCommand]
+    private void ToggleLicenses() => ShowsLicenses = !ShowsLicenses;
 
     [RelayCommand]
     private void Open(string address) => open?.Invoke(new Uri(address));

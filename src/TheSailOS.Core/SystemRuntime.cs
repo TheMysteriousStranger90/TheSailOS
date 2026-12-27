@@ -9,6 +9,7 @@ using TheSailOS.Core.Packages;
 using TheSailOS.Core.Planning;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Scheduling;
+using TheSailOS.Core.Security;
 using TheSailOS.Core.Services;
 using TheSailOS.Core.Shell;
 using TheSailOS.Core.Sound;
@@ -21,6 +22,7 @@ namespace TheSailOS.Core;
 /// <summary>Everything that runs on top of an opened volume: processes, sessions, services, sound, network and keyboard.</summary>
 public sealed class SystemRuntime
 {
+    private (int Width, int Height)? _bootScreen;
     private readonly SchedulerService _scheduler;
 
     /// <param name="system">The opened volume.</param>
@@ -51,6 +53,10 @@ public sealed class SystemRuntime
             if (name.StartsWith(SystemClock.SettingPrefix, StringComparison.Ordinal))
             {
                 Tasks.Replan();
+            }
+            else if (name.StartsWith("screen.", StringComparison.Ordinal))
+            {
+                FollowScreenSize();
             }
         };
         Timers = new TimerTable(clock);
@@ -219,14 +225,51 @@ public sealed class SystemRuntime
     }
 
     /// <summary>Erases a disk for a new system. Whoever calls it has asked for the name of the disk again.</summary>
-    public void SetUpDisk(string administrator, string name)
+    /// <param name="administrator">Who has decided it.</param>
+    /// <param name="name">The disk.</param>
+    /// <param name="report">Told how much is done, in percent, on the thread of the caller.</param>
+    /// <returns>Whether the computer can start from it.</returns>
+    public bool SetUpDisk(string administrator, string name, Action<int>? report = null)
     {
-        lock (System.Store.SyncRoot)
+        bool isBootable = Disks.SetUp(name, System.Store.SyncRoot, report ?? (static _ => { }));
+        System.Log.Write(EventLevel.Warning, administrator, $"Disk {name} erased and set up{(isBootable ? ", the computer can start from it" : "")}");
+        return isBootable;
+    }
+
+    /// <summary>Puts the system of the disc in the drive onto the disk. The next start uses it.</summary>
+    /// <returns>False if it is there already.</returns>
+    public bool UpdateSystem(string administrator, Action<int> report)
+    {
+        bool isNew = Disks.UpdateSystem(System.Store.SyncRoot, report);
+        if (isNew)
         {
-            Disks.SetUp(name);
+            System.Log.Write(EventLevel.Warning, administrator, "System on the disk updated from the disc");
         }
 
-        System.Log.Write(EventLevel.Warning, administrator, $"Disk {name} erased and set up");
+        return isNew;
+    }
+
+    /// <summary>The boot loader sets the size of the screen, so its menu has to follow the settings, also when they are taken back.</summary>
+    private void FollowScreenSize()
+    {
+        (int width, int height) = (System.Settings["screen.width"], System.Settings["screen.height"]);
+        if (!Disks.HasBootMenu || (width, height) == _bootScreen)
+        {
+            return;
+        }
+
+        _bootScreen = (width, height);
+        try
+        {
+            lock (System.Store.SyncRoot)
+            {
+                Disks.SetBootScreen(width, height);
+            }
+        }
+        catch (IOException exception)
+        {
+            System.Log.Write(EventLevel.Error, Identity.SystemName, $"The size of the screen was not saved for the next start: {exception.Message}");
+        }
     }
 
     /// <summary>Runs a task now, in addition to its schedule.</summary>

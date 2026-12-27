@@ -65,9 +65,24 @@ public sealed class SetupViewModelTests : IDisposable
 
         Assert.Equal("sata1", _test.Disks.SetUpDisk);
         Assert.True(setup.IsDone);
+        Assert.True(setup.IsBootable);
         Assert.Null(root.Desktop);
         await setup.RestartCommand.ExecuteAsync(null);
         Assert.Equal("restart", _test.PowerCall);
+    }
+
+    [Fact]
+    public async Task SetUp_WithoutTheDisc_SaysThatItIsStillNeeded()
+    {
+        _test.Disks.HasDisc = false;
+        SetupViewModel setup = new RootViewModel(_test.Context).Setup!;
+        setup.Typed = "sata1";
+
+        await setup.SetUpCommand.ExecuteAsync(null);
+
+        Assert.True(setup.IsDone);
+        Assert.False(setup.IsBootable);
+        Assert.Equal(_test.Context.Texts.SetupDone, setup.Hint);
     }
 
     [Fact]

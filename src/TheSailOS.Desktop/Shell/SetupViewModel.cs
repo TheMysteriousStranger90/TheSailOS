@@ -16,6 +16,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly DesktopContext _context;
     private readonly Action _goOn;
     private readonly Func<Task> _restart;
+    private int _done;
 
     /// <param name="context">The services.</param>
     /// <param name="disks">The disks to choose from.</param>
@@ -59,6 +60,11 @@ public sealed partial class SetupViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Title), nameof(Hint))]
     public partial bool IsDone { get; private set; }
 
+    /// <summary>The computer starts from the disk now, and not only its files are there.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hint))]
+    public partial bool IsBootable { get; private set; }
+
     [ObservableProperty]
     public partial string? Message { get; private set; }
 
@@ -66,13 +72,22 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public string Title => IsDone ? _context.Texts.SetupDoneTitle : _context.Texts.Welcome;
 
-    public string Hint => IsDone ? _context.Texts.SetupDone : _context.Texts.SetupHint;
+    public string Hint => !IsDone ? _context.Texts.SetupHint : IsBootable ? _context.Texts.SetupDoneBoots : _context.Texts.SetupDone;
 
     public string? Warning => Selected is { } disk ? TextSet.Format(_context.Texts.SetupWarning, disk.Name) : null;
 
     public string? TypeHint => Selected is { } disk ? TextSet.Format(_context.Texts.SetupType, disk.Name) : null;
 
-    public string ButtonText => IsBusy ? _context.Texts.SetupWorking : _context.Texts.SetupErase;
+    public string ButtonText => IsBusy ? $"{_context.Texts.SetupWorking} {Volatile.Read(ref _done)} %" : _context.Texts.SetupErase;
+
+    /// <summary>Called twice a second: the work reports from another thread.</summary>
+    public void Refresh()
+    {
+        if (IsBusy)
+        {
+            OnPropertyChanged(nameof(ButtonText));
+        }
+    }
 
     /// <summary>The language of this screen only; users choose their own.</summary>
     [RelayCommand]
@@ -94,13 +109,11 @@ public sealed partial class SetupViewModel : ObservableObject
         Message = null;
         try
         {
-            await _context.RunAsync("disks", () =>
-            {
-                _context.Runtime.SetUpDisk(DefaultAccount.Name, name);
-                return true;
-            });
+            Volatile.Write(ref _done, 0);
+            IsBootable = await _context.RunAsync(
+                "disks", () => _context.Runtime.SetUpDisk(DefaultAccount.Name, name, percent => Volatile.Write(ref _done, percent)));
             IsDone = true;
-            _context.Host.Log("setup prepared a disk");
+            _context.Host.Log(IsBootable ? "setup prepared a disk to start from" : "setup prepared a disk");
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
         {

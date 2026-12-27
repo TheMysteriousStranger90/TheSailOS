@@ -189,6 +189,13 @@ public sealed class SailAvaloniaHost
         _root.InvalidateVisual();
     }
 
+    /// <summary>Lets go of what is only kept to be faster. After an <see cref="OutOfMemoryException"/> <see cref="Run"/> can go on then.</summary>
+    public static void FreeMemory()
+    {
+        BufferPool.Clear();
+        GC.Collect();
+    }
+
     /// <summary>Replaces what is on the screen.</summary>
     public void Show(Control view) => _root.Content = view;
 

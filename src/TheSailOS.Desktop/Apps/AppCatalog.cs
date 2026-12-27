@@ -77,7 +77,7 @@ public static class AppCatalog
         new("minesweeper", "Mine", static texts => texts.Apps.Mines, static texts => texts.Apps.MinesHint,
             static desktop => new MineViewModel(desktop), 960, 520, IsPinned: false),
         new("about", "Info", static texts => texts.About, static texts => texts.AboutHint,
-            static desktop => new AboutViewModel(desktop.Context, desktop.Session.UserName, desktop.OpenAddress), 600, 540, IsPinned: false),
+            static desktop => new AboutViewModel(desktop.Context, desktop.Session.UserName, desktop.OpenAddress), 620, 580, IsPinned: false),
         new("shortcuts", "Keyboard", static texts => texts.Shortcuts, static texts => texts.ShortcutsHint,
             static desktop => new ShortcutsViewModel(desktop.Context), 620, 480, IsPinned: false),
         new("gallery", "Picture", static texts => texts.Gallery, static texts => texts.GalleryHint,

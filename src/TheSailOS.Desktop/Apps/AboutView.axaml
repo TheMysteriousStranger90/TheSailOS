@@ -17,7 +17,26 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
+  <DockPanel>
+    <Button x:Name="LicensesButton" DockPanel.Dock="Bottom" Classes="sail text" Margin="20,0,20,16" HorizontalAlignment="Left" Command="{Binding ToggleLicensesCommand}">
+      <Panel>
+        <TextBlock Text="{Binding L.Current.LicensesTitle}" IsVisible="{Binding !ShowsLicenses}" />
+        <TextBlock Text="{Binding L.Current.LicensesBack}" IsVisible="{Binding ShowsLicenses}" />
+      </Panel>
+    </Button>
+    <Panel>
+  <ListBox x:Name="LicenseLines" ItemsSource="{Binding Lines}" IsVisible="{Binding ShowsLicenses}" Margin="16,16,16,12" Background="Transparent">
+    <ListBox.Styles>
+      <Style Selector="ListBoxItem">
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="MinHeight" Value="18" />
+      </Style>
+    </ListBox.Styles>
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" /></DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+  <ScrollViewer IsVisible="{Binding !ShowsLicenses}">
     <StackPanel Margin="28,24" Spacing="20">
       <StackPanel Orientation="Horizontal" Spacing="18">
         <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Sail.Accent}">
@@ -61,4 +80,6 @@
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
+    </Panel>
+  </DockPanel>
 </UserControl>

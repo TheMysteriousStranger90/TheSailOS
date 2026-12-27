@@ -1,56 +1,26 @@
 # TheSailOS
 [![CI](https://github.com/TheMysteriousStranger90/TheSailOS/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/TheMysteriousStranger90/TheSailOS/actions/workflows/ci.yml)
 
-![Image 1](Images/Screen.png)
+![The desktop](Images/Desktop.png)
 
-## Overview
+An operating system written in C#. The kernel stands on [Cosmos gen3](https://cosmosos.github.io/) and .NET 10, the desktop on Avalonia. There is no other system below it. It is a hobby and a learning project.
 
-TheSailOS is an operating system built using C# and the Cosmos (C# Open Source Managed Operating System) framework. This project aims to provide a learning experience in OS development, exploring various aspects such as kernel design, file system management, networking, process management, and user interface.
+## How To Install
 
-## How To Download And Install
-For details, see the documentation [here](https://themysteriousstranger90.github.io/TheSailOS/installation/).
+Start a computer or a virtual machine from the ISO. The setup appears by itself: choose a disk, type its name, wait, restart. Without a disk the system runs from memory.
+
+**The installation erases the whole disk.** In VMware choose **UEFI** and a **SATA** drive for the disc. [Everything else about the installation](https://themysteriousstranger90.github.io/TheSailOS/installation/)
 
 ## Features
 
-- **File System:**
-    - Custom virtual file system (VFS)
-    - Support for file and directory operations (create, delete, read, write, copy, move, rename)
-    - Disk management (format, partition, list partitions)
-
-- **Permissions System:**
-    - File ownership tracking
-    - Read/Write access control
-    - Administrator override capabilities
-    - Permission management commands (`permissions`, `setpermissions`)
-    - User-based access restrictions
-
-- **Networking:**
-    - TCP/IP stack
-    - DNS resolution
-    - Ping utility
-    - TCP and UDP client/server implementations
-
-- **Command-Line Interface (CLI):**
-    - Command history
-    - Command aliasing
-    - Built-in commands for file system, system, network, hardware, and process management
-
-- **User Sessions:**
-    - Session management for user authentication and authorization.
-    - Login and logout commands.
-    - Session tracking and activity monitoring.
-
-- **Process Management:**
-    - Ability to run applications and games as separate processes.
-    - Memory management for processes.
-
-- **Applications:**
-    - Text editor
-    - Calculator
-    - Simple games (Snake, Tetris, Tic-Tac-Toe)
-
-- **Audio:**
-    - Audio playback support
+- **Desktop:** windows, virtual desktops, search, notifications, themes, three languages (English, Russian, Italian)
+- **Applications:** files, terminal, editor, browser, spreadsheet, paint, player, notes, calendar, clocks, games and more
+- **Time machine:** every change of a file or a setting can be taken back
+- **Users:** Argon2id passwords, permissions as in Unix, an event log
+- **Shell:** pipes, scripts, jobs in the background, 120 commands
+- **Network:** HTTPS, a browser with JavaScript, FTP, Telnet, and the desktop in the browser of another computer
+- **Packages:** applications in Lua that may only do what you allow
+- **Installer:** starts with UEFI and BIOS, updates keep the version before
 
 ## Build And Run (Development Version)
 
@@ -121,8 +91,8 @@ Give the computer or the virtual machine at least **512 MB**; `cosmos run` does 
 
 ## Size Of The Screen
 
-- The menu at the start of the computer offers 1920 × 1080, 1600 × 900, 1280 × 720 and 1024 × 768. Without a choice the system starts after 3 seconds in the size the computer prefers.
-- On the graphics card of VMware the size can also be changed later, in Settings, Display.
+- On an installed system: Settings, Display. On the graphics card of VMware it changes at once, everywhere else at the next start.
+- For one start: the menu of the boot loader, which waits 3 seconds.
 - F11 gives a window the whole screen and takes it back.
 
 ## Default Credentials
@@ -130,7 +100,7 @@ Give the computer or the virtual machine at least **512 MB**; `cosmos run` does 
 - **Username:** thesail
 - **Password:** thesail
 
-Without a disk of its own the system runs from memory. If the computer has a disk, the first screen offers to set it up: choose it, type its name to confirm that it is erased, and restart. "Go on without a disk" starts the desktop as `thesail`; later the application Disks or the command `setupdisk` does the same. The first start with the disk asks for the name and the password of the administrator: press Enter for the default ones, or type your own.
+The first start of an installed system asks for the name and the password of the administrator: press Enter for the default ones, or type your own.
 
 Everybody can read the default password here. The system reminds you to change it (`passwd`, or Settings), and until then it does not work over the network (FTP, Telnet, status page).
 
@@ -154,6 +124,8 @@ Bohdan Harabadzhyu (Bogdan Garabagiu), 2025–2026
 ## License
 
 [MIT](https://choosealicense.com/licenses/mit/)
+
+The licenses of everything else in the system are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In the system the command `licenses` shows them.
 
 ## YouTube Review
 <details>

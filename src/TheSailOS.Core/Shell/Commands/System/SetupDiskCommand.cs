@@ -10,7 +10,7 @@ public sealed class SetupDiskCommand(SystemRuntime runtime) : IShellCommand
 
     public IReadOnlyList<string> OtherNames => ["format", "partition"];
 
-    public string Summary => "Erases a disk and prepares it for TheSailOS";
+    public string Summary => "Erases a disk and installs TheSailOS on it";
 
     public string Usage => "setupdisk <disk>, for example setupdisk sata0; 'disks' lists them";
 
@@ -45,8 +45,18 @@ public sealed class SetupDiskCommand(SystemRuntime runtime) : IShellCommand
             return ExitCode.Failure;
         }
 
-        runtime.SetUpDisk(context.Session.UserName, name);
-        context.Output.WriteLine($"{name} is ready. Restart with 'reboot' to use it.");
-        return ExitCode.Success;
+        try
+        {
+            context.Output.WriteLine(
+                runtime.SetUpDisk(context.Session.UserName, name, ProgressLine.Create(context.Output))
+                    ? $"{name} is ready. Take the disc out and restart with 'reboot': the computer starts from {name} now."
+                    : $"{name} is ready. Restart with 'reboot' to use it. The computer still starts from the disc of TheSailOS.");
+            return ExitCode.Success;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        {
+            context.Error.WriteLine($"{Name}: {exception.Message}");
+            return ExitCode.Failure;
+        }
     }
 }

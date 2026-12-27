@@ -32,7 +32,36 @@ internal sealed class FakeDisks : IDiskControl
 
     public string? FindProblem(string name) => name == "sata1" || Sticks.Any(stick => stick.Disk == name) ? null : "the running system is on it";
 
-    public void SetUp(string name) => SetUpDisk = IsBroken ? throw new IOException("sata1 could not be formatted.") : name;
+    /// <summary>Whether the disc of TheSailOS is in the drive, so that a disk can be made to start the computer.</summary>
+    public bool HasDisc { get; set; } = true;
+
+    public bool HasBootMenu { get; set; }
+
+    public (int Width, int Height)? BootScreen { get; private set; }
+
+    /// <summary>Whether the disc has a newer system.</summary>
+    public bool HasNewSystem { get; set; }
+
+    public bool SetUp(string name, object gate, Action<int> report)
+    {
+        SetUpDisk = IsBroken ? throw new IOException("sata1 could not be formatted.") : name;
+        report(50);
+        report(100);
+        return HasDisc;
+    }
+
+    public void SetBootScreen(int width, int height) => BootScreen = (width, height);
+
+    public bool UpdateSystem(object gate, Action<int> report)
+    {
+        if (!HasBootMenu)
+        {
+            throw new InvalidOperationException("The computer does not start from the disk of this system.");
+        }
+
+        report(HasNewSystem ? 100 : 0);
+        return HasNewSystem;
+    }
 
     /// <summary>What is plugged in.</summary>
     public List<FakeStick> Sticks { get; } = [];

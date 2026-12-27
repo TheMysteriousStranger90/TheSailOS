@@ -153,7 +153,7 @@ public sealed class ApplicationTests : IDisposable
         _root.Accept();
 
         LoggedInDesktop.WaitUntil(() => _root.Test.Disks.SetUpDisk == "sata1");
-        LoggedInDesktop.WaitUntil(() => disks.Message == "sata1 is ready. Restart to use it.");
+        LoggedInDesktop.WaitUntil(() => disks.Message == "sata1 is ready. Take the disc out and restart: the computer starts from it now.");
     }
 
     [Fact]

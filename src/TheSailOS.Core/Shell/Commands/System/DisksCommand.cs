@@ -33,6 +33,7 @@ public sealed class DisksCommand(SystemRuntime runtime) : IShellCommand
                 string use = partition.Use switch
                 {
                     PartitionUse.RunningSystem => "  running system",
+                    PartitionUse.Boot => "  boot loader and kernel",
                     PartitionUse.AnotherSystem => "  another TheSailOS",
                     _ => "",
                 };

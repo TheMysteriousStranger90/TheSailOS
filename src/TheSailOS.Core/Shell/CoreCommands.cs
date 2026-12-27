@@ -27,6 +27,7 @@ public static class CoreCommands
 
         registry.Register(new HelpCommand(registry));
         registry.Register(new AboutCommand());
+        registry.Register(new LicensesCommand());
         registry.Register(new EchoCommand());
         registry.Register(new ClearCommand());
         registry.Register(ClockCommand.Date(clock));
@@ -126,6 +127,7 @@ public static class CoreCommands
         registry.Register(new CalendarCommand(runtime.Calendar, clock));
         registry.Register(new DisksCommand(runtime));
         registry.Register(new SetupDiskCommand(runtime));
+        registry.Register(new UpdateSystemCommand(runtime));
         registry.Register(new FreeSpaceCommand(runtime));
 
         registry.Register(new NetworkConfigureCommand(runtime));
