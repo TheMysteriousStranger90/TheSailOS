@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using TheSailOS.Core.Logging;
 using TheSailOS.Core.Processes;
 using TheSailOS.Core.Security;
 using TheSailOS.Core.Storage;
@@ -443,6 +444,9 @@ internal sealed class FtpSession(SystemRuntime runtime, SailProcess process, Soc
         }
         catch (Exception exception) when (exception is SocketException or IOException { InnerException: not null } or global::System.Security.Authentication.AuthenticationException)
         {
+            // Only what went wrong with the connection: neither the name of the file nor what is in it.
+            Exception cause = exception.GetBaseException();
+            runtime.System.Log.Write(EventLevel.Warning, Identity.SystemName, $"FTP transfer cut off: {exception.Message} {cause.GetType().Name}: {cause.Message}");
             Reply(426, "The connection for the contents was cut off");
         }
         finally

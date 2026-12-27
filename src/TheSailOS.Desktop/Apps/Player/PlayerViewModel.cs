@@ -186,6 +186,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
     public async Task ChangeVolumeAsync(string step)
     {
         int volume = Math.Clamp(_sound.Volume + (step == "+" ? VolumeStep : -VolumeStep), 0, 100);
+        Message = null;
         await RunAsync(() => _sound.Volume = volume);
         OnPropertyChanged(nameof(VolumeText));
     }
@@ -235,26 +236,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
         {
             FileEntry[] files = [.. _desktop.Context.Runtime.System.Files.List(_desktop.Session.Identity, directory).Where(entry => FileKinds.Get(entry) == FileKind.Sound)];
             return files;
-        }, files =>
-        {
-            // The music of the user is looked for at the beginning. A file that is opened at once brings the list of its own directory.
-            if (request == _listRequest)
-            {
-                Tracks = [.. files.Select(entry => new TrackViewModel(entry) { IsCurrent = entry.Path == Current?.Path })];
-            }
-        });
+        }, files => Tracks = [.. files.Select(entry => new TrackViewModel(entry) { IsCurrent = entry.Path == Current?.Path })],
+
+        // The music of the user is looked for at the beginning. A file that is opened at once brings the list of its own directory.
+        () => request == _listRequest);
     }
 
     private async Task LoadAsync(TrackViewModel track)
     {
         int request = ++_request;
+        Message = null;
         await RunAsync(() => _sound.Open(_desktop.Context.Runtime.System.Files, _desktop.Session.Identity, track.Path), source =>
         {
-            if (request != _request || _isDisposed)
-            {
-                return;
-            }
-
             _source = source;
             Levels = [];
             Current = Selected = track;
@@ -266,17 +259,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
             DurationText = ClockViewModel.Format(source.Duration, hasTenths: false);
             _ = PlayAsync(source);
             _ = ShowLevelsAsync(source, request);
-        });
+        }, () => request == _request && !_isDisposed);
     }
 
     /// <summary>The picture of the sound comes later, so that a long file begins to play at once.</summary>
-    private Task ShowLevelsAsync(WaveSource source, int request) => RunAsync(() => source.GetLevels(Bars), levels =>
-    {
-        if (request == _request)
-        {
-            Levels = levels;
-        }
-    });
+    private Task ShowLevelsAsync(WaveSource source, int request) =>
+        RunAsync(() => source.GetLevels(Bars), levels => Levels = levels, () => request == _request);
 
     private async Task PlayAsync(WaveSource source)
     {
@@ -324,17 +312,29 @@ public sealed partial class PlayerViewModel : ObservableObject, IFileApp, ITitle
             return true;
         }, static _ => { });
 
-    private async Task RunAsync<T>(Func<T> work, Action<T> show)
+    /// <summary>
+    /// Works on another thread. Several of these may be on their way at once and end in any order, so none of them takes away the
+    /// message of another one: only something new that the user does.
+    /// </summary>
+    /// <param name="work">What to do there.</param>
+    /// <param name="show">Shows the result.</param>
+    /// <param name="isWanted">Whether anybody still waits for it. What comes too late shows neither a result nor a mistake.</param>
+    private async Task RunAsync<T>(Func<T> work, Action<T> show, Func<bool>? isWanted = null)
     {
         try
         {
             T result = await _desktop.Context.RunAsync("player", work);
-            Message = null;
-            show(result);
+            if (isWanted?.Invoke() != false)
+            {
+                show(result);
+            }
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Message = exception.Message;
+            if (isWanted?.Invoke() != false)
+            {
+                Message = exception.Message;
+            }
         }
     }
 }
