@@ -102,7 +102,9 @@ public sealed class SettingsViewModelTests : IDisposable
         length.GrowCommand.Execute(null);
 
         WaitUntil(() => Test.Volume.System.Settings.MinimumPasswordLength == 12);
-        Assert.Contains(Test.Volume.System.Log.ReadLast(5), line => line.Contains("root\tSetting password.min-length = 12", StringComparison.Ordinal));
+
+        // The line comes after the change.
+        WaitUntil(() => Test.Volume.System.Log.ReadLast(5).Any(line => line.Contains("root\tSetting password.min-length = 12", StringComparison.Ordinal)));
     }
 
     [Fact]
