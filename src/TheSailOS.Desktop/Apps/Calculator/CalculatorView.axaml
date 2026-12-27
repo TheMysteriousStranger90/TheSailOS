@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:k="using:TheSailOS.Desktop.Apps.Calculator"
+             x:Class="TheSailOS.Desktop.Apps.Calculator.CalculatorView"
+             x:DataType="k:CalculatorViewModel">
+  <Grid ColumnDefinitions="*,190" Margin="16">
+    <DockPanel>
+      <TextBox x:Name="ExpressionBox" DockPanel.Dock="Top" Classes="field start" Height="54" FontSize="24" Text="{Binding Expression}" PlaceholderText="2 * (3 + 4)">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding EvaluateCommand}" />
+          <KeyBinding Gesture="Escape" Command="{Binding PressCommand}" CommandParameter="C" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <Panel DockPanel.Dock="Top" Height="34" Margin="4,4,4,6">
+        <TextBlock x:Name="PreviewText" Classes="muted" Text="{Binding Preview}" FontSize="17" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNull}}" />
+        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </Panel>
+      <Button x:Name="EqualsButton" DockPanel.Dock="Bottom" Classes="sail primary" Focusable="False" Height="46" FontSize="20" Margin="3" HorizontalAlignment="Stretch" Content="=" Command="{Binding EvaluateCommand}" />
+      <ItemsControl ItemsSource="{Binding Keys}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Button Classes="sail key" Focusable="False" Margin="3" FontSize="17" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Content="{Binding}"
+                    Command="{Binding $parent[UserControl].((k:CalculatorViewModel)DataContext).PressCommand}" CommandParameter="{Binding}" AutomationProperties.AutomationId="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DockPanel>
+    <DockPanel Grid.Column="1" Margin="16,0,0,0">
+      <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding L.Current.Apps.History}" Margin="0,0,0,8" />
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding History}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="k:Calculation">
+              <Button Classes="sail" Focusable="False" Padding="8,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding Use}">
+                <StackPanel>
+                  <TextBlock Classes="muted" Text="{Binding Expression}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Result}" FontSize="16" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

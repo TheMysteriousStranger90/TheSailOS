@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:d="using:TheSailOS.Desktop.Apps.Disks"
+             xmlns:s="using:TheSailOS.Core.Storage"
+             x:Class="TheSailOS.Desktop.Apps.Disks.DisksView"
+             x:DataType="d:DisksViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Usage" x:DataType="d:UsageViewModel">
+      <StackPanel Margin="0,6" Spacing="5">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding SizeText}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{Binding Name}" />
+            <TextBlock Classes="muted" Text="{Binding Detail}" />
+          </StackPanel>
+        </DockPanel>
+        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="0" CornerRadius="3" Foreground="{DynamicResource Sail.Highlight}" Background="{DynamicResource Sail.Raised}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Margin="28,20" Spacing="8">
+      <DockPanel>
+        <Button x:Name="ReloadDisks" DockPanel.Dock="Right" Classes="sail tool" Command="{Binding LoadCommand}" ToolTip.Tip="{Binding L.Current.Apps.Reload}"><c:IconView Icon="Restart" Width="18" Height="18" /></Button>
+        <TextBlock Classes="heading" Text="{Binding L.Current.Settings.SystemVolume.Title}" VerticalAlignment="Center" />
+      </DockPanel>
+      <ContentControl Content="{Binding Volume}" ContentTemplate="{StaticResource Usage}" HorizontalContentAlignment="Stretch" />
+
+      <TextBlock Classes="heading" Text="{Binding L.Current.Apps.LargestDirectories}" Margin="0,14,0,0" />
+      <ItemsControl ItemsSource="{Binding Directories}" ItemTemplate="{StaticResource Usage}" />
+
+      <TextBlock Classes="heading" Text="{Binding L.Current.Settings.Disks}" Margin="0,14,0,0" />
+      <ItemsControl ItemsSource="{Binding Disks}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="d:DiskViewModel">
+            <Border Background="{DynamicResource Sail.Panel}" CornerRadius="6" Padding="16,12" Margin="0,4">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="sail text quiet" Height="34" Content="{Binding $parent[UserControl].((d:DisksViewModel)DataContext).L.Current.Apps.SetUpDisk}" Command="{Binding SetUpCommand}"
+                          IsVisible="{Binding CanSetUp}" AutomationProperties.AutomationId="{Binding SetUpId}" />
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <c:IconView Icon="Disk" />
+                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted" Text="{Binding SizeText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DockPanel>
+                <TextBlock Classes="muted" Text="{Binding $parent[UserControl].((d:DisksViewModel)DataContext).L.Current.Settings.EmptyDisk}" Margin="0,8,0,0" IsVisible="{Binding IsEmpty}" />
+                <ItemsControl ItemsSource="{Binding Partitions}" ItemTemplate="{StaticResource Usage}" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="-10,4,0,0" IsVisible="{Binding IsStick}">
+                  <Button Classes="sail tool" Padding="10,0" Content="{Binding $parent[UserControl].((d:DisksViewModel)DataContext).L.Current.Apps.FormatFat}" Command="{Binding FormatCommand}"
+                          CommandParameter="{x:Static s:MediaFormat.Fat}" AutomationProperties.AutomationId="{Binding FormatId}" />
+                  <Button Classes="sail tool" Padding="10,0" Content="{Binding $parent[UserControl].((d:DisksViewModel)DataContext).L.Current.Apps.FormatExt2}" Command="{Binding FormatCommand}"
+                          CommandParameter="{x:Static s:MediaFormat.Ext2}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" IsVisible="{Binding IsError}" />
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !IsError}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

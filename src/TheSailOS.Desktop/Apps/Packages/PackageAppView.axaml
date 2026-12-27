@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:p="using:TheSailOS.Desktop.Apps.Packages"
+             x:Class="TheSailOS.Desktop.Apps.Packages.PackageAppView"
+             x:DataType="p:PackageAppViewModel">
+  <Panel>
+    <DockPanel>
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="12,6" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="PackageMessage" Classes="muted" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" MaxLines="4" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="sail tool" Command="{Binding CloseMessageCommand}"><c:IconView Icon="Close" Width="12" Height="12" /></Button>
+        </Grid>
+      </Border>
+      <ContentControl x:Name="PackageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DockPanel>
+    <Border Background="#80000000" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl Content="{Binding Question}" />
+    </Border>
+  </Panel>
+</UserControl>

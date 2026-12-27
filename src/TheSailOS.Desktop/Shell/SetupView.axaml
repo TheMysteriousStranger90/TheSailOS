@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             xmlns:pr="using:TheSailOS.Core.Preferences"
+             x:Class="TheSailOS.Desktop.Shell.SetupView"
+             x:DataType="vm:SetupViewModel">
+  <Panel>
+    <Border Classes="panel" Width="520" Padding="32" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,24,0,84">
+      <StackPanel Spacing="14">
+        <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Sail.Accent}" HorizontalAlignment="Center">
+          <c:IconView Icon="Sail" Width="32" Height="32" TextElement.Foreground="{DynamicResource Sail.OnAccent}" />
+        </Border>
+        <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding Hint}" TextAlignment="Center" TextWrapping="Wrap" />
+
+        <StackPanel Spacing="14" IsVisible="{Binding !IsDone}">
+          <ScrollViewer MaxHeight="200">
+            <ItemsControl ItemsSource="{Binding Disks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SetupDiskViewModel">
+                  <Button Classes="sail row" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="60" Padding="14,0" Margin="0,0,0,6"
+                          Command="{Binding SelectCommand}" AutomationProperties.AutomationId="{Binding Name}">
+                    <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                      <c:IconView Icon="Disk" Width="24" Height="24" />
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="{Binding Text}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <StackPanel Spacing="10" IsVisible="{Binding HasSelected}">
+            <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" />
+            <TextBox x:Name="TypedBox" Classes="field" Text="{Binding Typed}" PlaceholderText="{Binding TypeHint}" MaxLength="40" />
+          </StackPanel>
+          <TextBlock x:Name="Message" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap"
+                     IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="SetUpButton" Classes="sail primary text" HorizontalAlignment="Stretch" Height="44" IsDefault="True" Content="{Binding ButtonText}" Command="{Binding SetUpCommand}" />
+          <Button x:Name="GoOnButton" Classes="sail text" HorizontalAlignment="Stretch" Height="40" Content="{Binding L.Current.SetupGoOn}" Command="{Binding GoOnCommand}" />
+          <TextBlock Classes="muted" Text="{Binding L.Current.SetupGoOnHint}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Button x:Name="RestartButton" Classes="sail primary text" IsDefault="True" HorizontalAlignment="Stretch" Height="44" Content="{Binding L.Current.Restart}" Command="{Binding RestartCommand}"
+                IsVisible="{Binding IsDone}" />
+      </StackPanel>
+    </Border>
+
+    <!-- The first thing somebody sees may be in a language they do not read. -->
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
+      <Button x:Name="EnglishButton" Classes="sail text" Content="English" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.English}" />
+      <Button x:Name="RussianButton" Classes="sail text" Content="Русский" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.Russian}" />
+      <Button x:Name="ItalianButton" Classes="sail text" Content="Italiano" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.Italian}" />
+    </StackPanel>
+  </Panel>
+</UserControl>

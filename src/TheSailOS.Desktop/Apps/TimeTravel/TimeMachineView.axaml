@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:t="using:TheSailOS.Desktop.Apps.TimeTravel"
+             x:Class="TheSailOS.Desktop.Apps.TimeTravel.TimeMachineView"
+             x:DataType="t:TimeMachineViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="fonts:Sail#JetBrains Mono" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.added"><Setter Property="Foreground" Value="{DynamicResource Sail.Code.Quoted}" /></Style>
+    <Style Selector="TextBlock.removed"><Setter Property="Foreground" Value="{DynamicResource Sail.Danger}" /></Style>
+    <Style Selector="TextBlock.problem"><Setter Property="Foreground" Value="{DynamicResource Sail.Danger}" /></Style>
+    <Style Selector="ListBox.lines ListBoxItem"><Setter Property="MinHeight" Value="20" /><Setter Property="Padding" Value="4,0" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <!-- The line of time. -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="4,6,4,0">
+      <c:Timeline x:Name="TimeBand" Classes="start" Height="92" Marks="{Binding Marks}" SelectedIndex="{Binding SelectedIndex}"
+                  Stroke="{DynamicResource Sail.Code.Name}" Needle="{DynamicResource Sail.Highlight}" Label="{DynamicResource Sail.Muted}" />
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="20,2,12,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding IsIdle}">
+          <Button x:Name="TakeBackButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.TakeStepBack}" Command="{Binding TakeBackCommand}" IsVisible="{Binding !ShowsVersions}" />
+          <Button x:Name="SnapshotButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.Snapshot}" Command="{Binding SnapshotCommand}" />
+          <Button x:Name="UndoButton" Classes="sail tool" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding L.Current.Apps.Undo}"><c:IconView Icon="Undo" Width="18" Height="18" /></Button>
+          <Button x:Name="RedoButton" Classes="sail tool" Command="{Binding RedoCommand}" ToolTip.Tip="{Binding L.Current.Apps.Redo}"><c:IconView Icon="Redo" Width="18" Height="18" /></Button>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock x:Name="MomentLabel" Text="{Binding MomentText}" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="{Binding StepText}" FontSize="13" MinHeight="18" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StepText}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- What to look at. -->
+    <DockPanel DockPanel.Dock="Top" Margin="12,8,12,4">
+      <Button x:Name="FilesTab" Classes="sail tool" Classes.selected="{Binding ShowsFiles}" Padding="12,0" Content="{Binding L.Current.Apps.PastFiles}" Command="{Binding ShowFilesCommand}" />
+      <Button x:Name="SettingsTab" Classes="sail tool" Classes.selected="{Binding ShowsSettings}" Padding="12,0" Content="{Binding L.Current.Apps.PastSettings}" Command="{Binding ShowSettingsCommand}" />
+      <Button Classes="sail tool selected" Padding="12,0" IsVisible="{Binding ShowsVersions}" Content="{Binding VersionsTitle}" />
+      <Panel />
+    </DockPanel>
+
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding UsageText}" FontSize="12" Margin="16,0,0,0" />
+        <TextBlock x:Name="MessageLabel" Classes.problem="{Binding IsProblem}" Text="{Binding Message}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
+      </DockPanel>
+    </Border>
+
+    <Panel>
+      <!-- The settings of then and now. -->
+      <DockPanel IsVisible="{Binding ShowsSettings}" Margin="20,4,20,12">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" Margin="0,10,0,0" IsEnabled="{Binding IsIdle}">
+          <Button x:Name="RestoreOwnButton" Classes="sail primary text" Height="36" Content="{Binding L.Current.Apps.RestoreOwnSettings}" Command="{Binding RestoreOwnSettingsCommand}" IsEnabled="{Binding HasOwnSettings}" />
+          <Button x:Name="RestoreSystemButton" Classes="sail text quiet" Height="36" Command="{Binding RestoreSystemSettingsCommand}" IsEnabled="{Binding HasSystemSettings}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><c:IconView Icon="Shield" Width="16" Height="16" /><TextBlock Text="{Binding L.Current.Apps.RestoreSystemSettings}" VerticalAlignment="Center" /></StackPanel>
+          </Button>
+        </StackPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,220,220" Margin="12,0">
+          <TextBlock Classes="muted" Text="{Binding L.Current.Settings.Name}" />
+          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding L.Current.Apps.SettingThen}" />
+          <TextBlock Grid.Column="2" Classes="muted" Text="{Binding L.Current.Apps.Now}" />
+        </Grid>
+        <Panel>
+          <TextBlock Classes="muted" Text="{Binding L.Current.Apps.SettingsAreSame}" Margin="12,14" IsVisible="{Binding AreSettingsSame}" />
+          <ListBox x:Name="SettingList" Classes="plain" ItemsSource="{Binding Settings}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="t:PastSettingViewModel">
+                <Grid ColumnDefinitions="*,220,220">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <c:IconView Icon="Shield" Width="14" Height="14" IsVisible="{Binding IsSystem}" />
+                    <TextBlock Classes="mono" Text="{Binding Name}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Then}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding Now}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Panel>
+      </DockPanel>
+
+      <Grid ColumnDefinitions="5*,6*" IsVisible="{Binding !ShowsSettings}">
+        <!-- The directory of then. -->
+        <DockPanel IsVisible="{Binding ShowsFiles}" Margin="12,0,8,8">
+          <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="PastUpButton" Classes="sail tool" Command="{Binding GoUpCommand}" IsEnabled="{Binding CanGoUp}" ToolTip.Tip="{Binding L.Current.Apps.Up}"><c:IconView Icon="Up" /></Button>
+            <TextBlock Text="{Binding LocationText}" VerticalAlignment="Center" Margin="8,0" TextTrimming="PrefixCharacterEllipsis" />
+          </DockPanel>
+          <Button x:Name="RestoreFolderButton" DockPanel.Dock="Bottom" Classes="sail text quiet" Height="36" Margin="0,8,0,0" HorizontalAlignment="Left"
+                  Content="{Binding L.Current.Apps.RestoreFolder}" Command="{Binding RestoreFolderCommand}" />
+          <ListBox x:Name="PastList" Classes="plain" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" Focusable="True">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="t:PastEntryViewModel">
+                <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.AutomationId="{Binding Id}" Background="Transparent">
+                  <c:IconView Icon="{Binding Icon}" Margin="0,0,12,0" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding StateText}" FontSize="11" IsVisible="{Binding IsDifferent}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+
+        <ListBox x:Name="VersionList" Classes="plain" IsVisible="{Binding ShowsVersions}" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" Margin="12,0,8,8">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="t:VersionRowViewModel">
+              <DockPanel Background="Transparent">
+                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Detail}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Time}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- The file of then beside that of now. -->
+        <DockPanel Grid.Column="1" Margin="8,0,12,8">
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" Margin="0,8,0,0" HorizontalAlignment="Right" IsEnabled="{Binding IsIdle}">
+            <Button x:Name="ForgetButton" Classes="sail text quiet" Height="36" Content="{Binding L.Current.Apps.DeleteVersions}" Command="{Binding ForgetCommand}" IsVisible="{Binding ShowsVersions}" />
+            <Button x:Name="RestorePastButton" Classes="sail primary text" Height="36" Content="{Binding L.Current.Apps.RestoreVersion}" Command="{Binding RestoreCommand}" />
+          </StackPanel>
+          <Border Background="{DynamicResource Sail.Panel}" CornerRadius="6">
+            <Panel>
+              <TextBlock x:Name="Hint" Classes="muted" Text="{Binding DetailHint}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320" />
+              <ListBox x:Name="LineList" Classes="plain lines" ItemsSource="{Binding Differences}" Margin="4,8">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="t:DifferenceViewModel">
+                    <Grid ColumnDefinitions="38,18,*">
+                      <TextBlock Classes="mono muted" Text="{Binding Number}" HorizontalAlignment="Right" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="1" Classes="mono" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Text="{Binding Mark}" />
+                      <TextBlock Grid.Column="2" Classes="mono" Classes.muted="{Binding IsSkipped}" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Text="{Binding Text}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Panel>
+          </Border>
+        </DockPanel>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</UserControl>

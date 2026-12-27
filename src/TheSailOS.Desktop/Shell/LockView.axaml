@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             x:Class="TheSailOS.Desktop.Shell.LockView"
+             x:DataType="vm:LockViewModel">
+  <Border Classes="panel" Width="360" Padding="32" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <StackPanel Spacing="14">
+      <c:IconView Icon="Lock" Width="40" Height="40" HorizontalAlignment="Center" TextElement.Foreground="{DynamicResource Sail.Highlight}" />
+      <TextBlock Text="{Binding UserName}" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" />
+      <TextBlock Classes="muted" Text="{Binding L.Current.Locked}" TextAlignment="Center" />
+      <TextBox x:Name="PasswordBox" Classes="field" Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding L.Current.Password}" IsVisible="{Binding HasPassword}" />
+      <TextBlock Text="{Binding KeyboardWarning}" Foreground="{DynamicResource Sail.Highlight}"
+                 IsVisible="{Binding KeyboardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Button x:Name="UnlockButton" Classes="sail primary text" HorizontalAlignment="Stretch" Height="44" IsDefault="True"
+              Content="{Binding L.Current.Unlock}" Command="{Binding UnlockCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

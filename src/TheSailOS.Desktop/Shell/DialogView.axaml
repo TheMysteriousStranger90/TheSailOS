@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             x:Class="TheSailOS.Desktop.Shell.DialogView"
+             x:DataType="vm:DialogViewModel">
+  <Border Background="{DynamicResource Sail.Dim}">
+    <Border Classes="panel" Width="420" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="14">
+        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Text}" FontSize="15" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBox x:Name="InputBox" Classes="field" Text="{Binding Input}" IsVisible="{Binding HasInput}" MaxLength="255" />
+        <TextBox x:Name="NameBox" Classes="field" Text="{Binding Name}" PlaceholderText="{Binding L.Current.AdministratorName}" IsVisible="{Binding NeedsAccount}" MaxLength="20" />
+        <TextBox x:Name="PasswordBox" Classes="field" Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding L.Current.Password}" IsVisible="{Binding NeedsAccount}" />
+        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+          <Button x:Name="CancelButton" Classes="sail text quiet" Content="{Binding L.Current.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+          <Button x:Name="AcceptButton" Classes="sail primary text" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" IsDefault="True" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

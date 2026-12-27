@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TheSailOS.AvaloniaBackend\TheSailOS.AvaloniaBackend.csproj" />
+    <ProjectReference Include="..\..\src\TheSailOS.Core\TheSailOS.Core.csproj" />
+    <ProjectReference Include="..\..\src\TheSailOS.Desktop\TheSailOS.Desktop.csproj" />
+  </ItemGroup>
+
+  <!-- The temporary system and the devices of the Core tests. -->
+  <ItemGroup>
+    <Compile Include="..\TheSailOS.Core.Tests\FakeClock.cs" Link="Shared\FakeClock.cs" />
+    <Compile Include="..\TheSailOS.Core.Tests\Fakes\*.cs" LinkBase="Shared" />
+    <Compile Include="..\TheSailOS.Core.Tests\Users\TemporarySystem.cs" Link="Shared\TemporarySystem.cs" />
+    <Compile Include="..\TheSailOS.Core.Tests\Network\Remote\Screen\DesktopBrowser.cs" Link="Shared\DesktopBrowser.cs" />
+    <Compile Include="..\TheSailOS.Core.Tests\Network\Remote\Screen\ScreenDecoder.cs" Link="Shared\ScreenDecoder.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Compiled into a NativeAOT kernel: report trimming and AOT problems here, not at boot. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Managed code: the cryptography of .NET calls OpenSSL, which a kernel does not have. -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <!-- HTTP and HTTPS on the sockets of .NET, in spite of its name without a reference to Cosmos. -->
+    <PackageReference Include="Cosmos.Network.Http" />
+    <!-- JavaScript for web pages: an interpreter in managed code, which needs no code made at run time (BSD-2-Clause). -->
+    <PackageReference Include="Jint" />
+    <!-- Lua 5.5 for scripts and packages, without a reference to the kernel of Cosmos (BSD-3-Clause, with UniLua under MIT). -->
+    <PackageReference Include="Cosmos.Executable.Lua" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- That package has classes with the same names. -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Applications/Web/Scripts/Page.js" LogicalName="Page.js" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="Lua/Prelude.lua" LogicalName="Prelude.lua" />
+    <EmbeddedResource Include="Packages/Ui/Ui.lua" LogicalName="Ui.lua" />
+    <EmbeddedResource Include="Packages/Templates/*" LogicalName="Template.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TheSailOS.Core.Tests" />
+    <InternalsVisibleTo Include="TheSailOS.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

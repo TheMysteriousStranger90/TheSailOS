@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+  workflow_dispatch:
+
+# A new push makes the older run useless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_CLI_UI_LANGUAGE: en
+
+jobs:
+  test:
+    name: Libraries and unit tests
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build TheSailOS.slnx
+
+      - name: Test
+        run: dotnet test --solution TheSailOS.slnx --no-build
+
+      - name: Keep the pictures of the desktop
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: tests/**/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  kernel:
+    name: Kernel (${{ matrix.architecture }})
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-cosmos
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Build the ISO
+        run: cosmos build -p src/TheSailOS.Kernel -a ${{ matrix.architecture }}
+
+      - name: Keep the ISO
+        uses: actions/upload-artifact@v7
+        with:
+          name: TheSailOS-${{ matrix.architecture }}
+          path: src/TheSailOS.Kernel/output-${{ matrix.architecture }}/TheSailOS.Kernel.iso
+          if-no-files-found: error
+          retention-days: 14
+
+  # Every part of tools/Test-Kernel.ps1 gets a computer of its own: they measure times, and QEMU is slow without a hypervisor.
+  machine:
+    name: QEMU (${{ matrix.part }})
+    needs: kernel
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64]
+        # Without "Remote", which fails on some of these computers: run it by hand after a change of the servers.
+        part: [Boot, Shell, Desktop, Settings, Apps, Security, Services, History, Programs, Web, Screen, Media, Sound, Packages, Setup, Install]
+        include:
+          - architecture: arm64
+            part: Arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-cosmos
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Get the ISO
+        uses: actions/download-artifact@v8
+        with:
+          name: TheSailOS-${{ matrix.architecture }}
+          path: src/TheSailOS.Kernel/output-${{ matrix.architecture }}
+
+      # Not all computers of GitHub have the same one, and QEMU uses what it finds.
+      - name: Show the processor
+        run: (Get-CimInstance Win32_Processor).Name
+
+      - name: Boot it and use it
+        run: tools/Test-Kernel.ps1 -Test ${{ matrix.part }} -TimeoutSeconds 240
+
+      - name: Keep the logs and pictures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.part }}
+          path: |
+            artifacts/*.log
+            artifacts/*.err
+            artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7

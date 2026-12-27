@@ -1,0 +1,9 @@
+name = {name}
+version = 1.0
+type = command
+title = {title}
+description = Counts the words in a file, or in what comes through a pipe
+author = {author}
+
+# What it may do besides reading its own files. Each line is asked when it is installed.
+allow = read ~

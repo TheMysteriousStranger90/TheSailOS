@@ -512,3 +512,14 @@ venv/
 docs/
 site/
 mkdocs.yml
+
+# Cosmos gen3 kernel output and local VM artifacts
+output-x64/
+output-arm64/
+artifacts/
+
+# Our own code about packages, not those of NuGet.
+!src/**/Packages/
+!src/**/Packages/**
+!tests/**/Packages/
+!tests/**/Packages/**

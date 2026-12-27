@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The colours of the website of the project: night is Dark, day is Light. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="Sail.SkyStart">#202023</Color>
+      <Color x:Key="Sail.SkyEnd">#2C2C2E</Color>
+      <Color x:Key="Sail.Canvas">#68217A</Color>
+      <Color x:Key="Sail.Water">#1A1A1E</Color>
+      <SolidColorBrush x:Key="Sail.Surface" Color="#1A1A1E" />
+      <SolidColorBrush x:Key="Sail.Panel" Color="#202023" />
+      <SolidColorBrush x:Key="Sail.Raised" Color="#2C2C2E" />
+      <SolidColorBrush x:Key="Sail.Hover" Color="#38383C" />
+      <SolidColorBrush x:Key="Sail.Accent" Color="#68217A" />
+      <SolidColorBrush x:Key="Sail.AccentHover" Color="#7D3190" />
+      <SolidColorBrush x:Key="Sail.Highlight" Color="#C084FC" />
+      <SolidColorBrush x:Key="Sail.Selection" Color="#33203B" />
+      <SolidColorBrush x:Key="Sail.Text" Color="#F7FAFC" />
+      <SolidColorBrush x:Key="Sail.Muted" Color="#9CA3AF" />
+      <SolidColorBrush x:Key="Sail.OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Sail.Danger" Color="#F08A9B" />
+      <SolidColorBrush x:Key="Sail.Dim" Color="#A0101012" />
+      <SolidColorBrush x:Key="Sail.Code.Keyword" Color="#C084FC" />
+      <SolidColorBrush x:Key="Sail.Code.Name" Color="#7DB7FF" />
+      <SolidColorBrush x:Key="Sail.Code.Quoted" Color="#8FD694" />
+      <SolidColorBrush x:Key="Sail.Code.Number" Color="#F5B56B" />
+      <SolidColorBrush x:Key="Sail.Code.Comment" Color="#8B93A1" />
+      <SolidColorBrush x:Key="Sail.Code.Heading" Color="#C084FC" />
+      <BoxShadows x:Key="Sail.WindowShadow">0 4 6 0 #99000000</BoxShadows>
+      <BoxShadows x:Key="Sail.PanelShadow">0 8 20 0 #A0000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="Sail.SkyStart">#EBF3FC</Color>
+      <Color x:Key="Sail.SkyEnd">#D1E7F8</Color>
+      <Color x:Key="Sail.Canvas">#1363D2</Color>
+      <Color x:Key="Sail.Water">#FFFFFF</Color>
+      <SolidColorBrush x:Key="Sail.Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Sail.Panel" Color="#F5F9FE" />
+      <SolidColorBrush x:Key="Sail.Raised" Color="#D1E7F8" />
+      <SolidColorBrush x:Key="Sail.Hover" Color="#BFDCF3" />
+      <SolidColorBrush x:Key="Sail.Accent" Color="#1363D2" />
+      <SolidColorBrush x:Key="Sail.AccentHover" Color="#0D47A1" />
+      <SolidColorBrush x:Key="Sail.Highlight" Color="#0D47A1" />
+      <SolidColorBrush x:Key="Sail.Selection" Color="#D6E6FA" />
+      <SolidColorBrush x:Key="Sail.Text" Color="#202023" />
+      <SolidColorBrush x:Key="Sail.Muted" Color="#4A5568" />
+      <SolidColorBrush x:Key="Sail.OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Sail.Danger" Color="#B3203A" />
+      <SolidColorBrush x:Key="Sail.Dim" Color="#A0D1E7F8" />
+      <SolidColorBrush x:Key="Sail.Code.Keyword" Color="#7A2E9E" />
+      <SolidColorBrush x:Key="Sail.Code.Name" Color="#0D47A1" />
+      <SolidColorBrush x:Key="Sail.Code.Quoted" Color="#1B6B2F" />
+      <SolidColorBrush x:Key="Sail.Code.Number" Color="#9A4B00" />
+      <SolidColorBrush x:Key="Sail.Code.Comment" Color="#5B6574" />
+      <SolidColorBrush x:Key="Sail.Code.Heading" Color="#0D47A1" />
+      <BoxShadows x:Key="Sail.WindowShadow">0 4 8 0 #400D47A1</BoxShadows>
+      <BoxShadows x:Key="Sail.PanelShadow">0 8 20 0 #500D47A1</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="using:TheSailOS.Desktop.Apps.Browser"
+             x:Class="TheSailOS.Desktop.Apps.Browser.PageQuestionView"
+             x:DataType="b:PageQuestionViewModel">
+  <Border Classes="panel" MaxWidth="460" MinWidth="320" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,48">
+    <StackPanel Spacing="14">
+      <TextBlock Classes="muted" Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis" />
+      <ScrollViewer MaxHeight="220"><TextBlock x:Name="PageQuestionText" Text="{Binding Text}" TextWrapping="Wrap" /></ScrollViewer>
+      <TextBox x:Name="PageQuestionBox" Classes="small" Text="{Binding Value}" IsVisible="{Binding HasField}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+        <Button x:Name="PageQuestionNo" Classes="sail text" Content="{Binding L.Current.Cancel}" Command="{Binding RefuseCommand}" IsVisible="{Binding HasChoice}" />
+        <Button x:Name="PageQuestionYes" Classes="sail primary text" Content="OK" Command="{Binding AcceptCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:d="using:TheSailOS.Desktop.Apps.Downloads"
+             x:Class="TheSailOS.Desktop.Apps.Downloads.DownloadsView"
+             x:DataType="d:DownloadsViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="10,8">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBox x:Name="DownloadAddress" Classes="small start" Text="{Binding AddressText}" PlaceholderText="{Binding L.Current.Apps.DownloadHint}">
+          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /></TextBox.KeyBindings>
+        </TextBox>
+        <Button x:Name="AddDownloadButton" Grid.Column="1" Classes="sail tool" Margin="6,0,0,0" Command="{Binding AddCommand}" ToolTip.Tip="{Binding L.Current.Apps.DownloadStart}"><c:IconView Icon="Download" /></Button>
+        <Button x:Name="OpenDownloadsButton" Grid.Column="2" Classes="sail tool" Command="{Binding OpenFolderCommand}" ToolTip.Tip="{Binding L.Current.Apps.Downloads}"><c:IconView Icon="Folder" /></Button>
+      </Grid>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="16,8"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Panel>
+      <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoDownloads}" TextWrapping="Wrap" MaxWidth="340" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
+      <ScrollViewer>
+        <ItemsControl x:Name="DownloadList" ItemsSource="{Binding Items}" Margin="8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="d:DownloadItemViewModel">
+              <Grid ColumnDefinitions="*,Auto" Margin="8,8" AutomationProperties.AutomationId="{Binding Id}">
+                <StackPanel Spacing="3">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Server}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                  <ProgressBar Height="5" MinHeight="0" CornerRadius="2" Value="{Binding Percent}" Maximum="100" IsVisible="{Binding ShowsProgress}" Foreground="{DynamicResource Sail.Highlight}" Background="{DynamicResource Sail.Raised}" />
+                  <TextBlock Classes="muted" Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding Checksum}" FontSize="11" TextTrimming="CharacterEllipsis" IsVisible="{Binding Checksum, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                  <Button x:Name="PauseDownload" Classes="sail tool" Command="{Binding PauseCommand}" IsVisible="{Binding IsActive}"><c:IconView Icon="Pause" Width="18" Height="18" /></Button>
+                  <Button x:Name="ResumeDownload" Classes="sail tool" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}"><c:IconView Icon="Play" Width="18" Height="18" /></Button>
+                  <Button x:Name="OpenDownload" Classes="sail tool" Padding="12,0" Command="{Binding OpenCommand}" IsVisible="{Binding IsDone}" Content="{Binding #DownloadList.((d:DownloadsViewModel)DataContext).L.Current.Apps.Open}" />
+                  <Button x:Name="RemoveDownload" Classes="sail tool" Command="{Binding RemoveCommand}"><c:IconView Icon="Close" Width="13" Height="13" /></Button>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

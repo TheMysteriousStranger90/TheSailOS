@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:p="using:TheSailOS.Desktop.Apps.Player"
+             x:Class="TheSailOS.Desktop.Apps.Player.PlayerView"
+             x:DataType="p:PlayerViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.current"><Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="20,14">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding DurationText}" FontSize="13" VerticalAlignment="Bottom" />
+          <TextBlock x:Name="TrackTitle" Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MinHeight="24" />
+        </DockPanel>
+        <c:Waveform x:Name="Wave" Height="64" Levels="{Binding Levels}" Progress="{Binding Progress}" Played="{DynamicResource Sail.Highlight}" Rest="{DynamicResource Sail.Hover}" Cursor="Hand" />
+        <Grid ColumnDefinitions="*,Auto,*">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="PositionLabel" Text="{Binding PositionText}" FontSize="13" VerticalAlignment="Center" Width="60" />
+            <Button x:Name="ShuffleButton" Classes="sail tool" Classes.selected="{Binding Shuffles}" Command="{Binding ToggleShuffleCommand}" ToolTip.Tip="{Binding L.Current.Apps.ShuffleTracks}"><c:IconView Icon="Shuffle" Width="18" Height="18" /></Button>
+            <Button x:Name="RepeatButton" Classes="sail tool" Classes.selected="{Binding Repeats}" Command="{Binding ToggleRepeatCommand}" ToolTip.Tip="{Binding L.Current.Apps.RepeatTracks}"><c:IconView Icon="Repeat" Width="18" Height="18" /></Button>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="PreviousTrack" Classes="sail tool" Width="44" Height="44" Command="{Binding ShowPreviousCommand}" ToolTip.Tip="{Binding L.Current.Apps.PreviousTrack}"><c:IconView Icon="SkipPrevious" /></Button>
+            <Button x:Name="PlayButton" Classes="sail primary" Focusable="False" Width="52" Height="52" CornerRadius="26" Command="{Binding PlayOrPauseCommand}" ToolTip.Tip="{Binding PlayText}"><c:IconView Icon="{Binding PlayIcon}" Width="24" Height="24" /></Button>
+            <Button x:Name="NextTrack" Classes="sail tool" Width="44" Height="44" Command="{Binding ShowNextCommand}" ToolTip.Tip="{Binding L.Current.Apps.NextTrack}"><c:IconView Icon="SkipNext" /></Button>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <c:IconView Icon="Sound" Width="18" Height="18" Margin="0,0,4,0" />
+            <Button x:Name="QuieterButton" Classes="sail tool" Command="{Binding ChangeVolumeCommand}" CommandParameter="-"><c:IconView Icon="Minimize" Width="14" Height="14" /></Button>
+            <TextBlock Text="{Binding VolumeText}" Width="48" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" />
+            <Button x:Name="LouderButton" Classes="sail tool" Command="{Binding ChangeVolumeCommand}" CommandParameter="+"><c:IconView Icon="Add" Width="14" Height="14" /></Button>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="20,6"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Panel>
+      <TextBlock Classes="muted" Text="{Binding L.Current.Apps.NoMusic}" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
+      <ListBox x:Name="TrackList" Classes="plain start" Focusable="True" ItemsSource="{Binding Tracks}" SelectedItem="{Binding Selected}" Margin="8">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="p:TrackViewModel">
+            <DockPanel Background="Transparent" AutomationProperties.AutomationId="{Binding Id}">
+              <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding SizeText}" VerticalAlignment="Center" />
+              <c:IconView DockPanel.Dock="Left" Icon="Music" Width="18" Height="18" Margin="0,0,12,0" />
+              <TextBlock Classes.current="{Binding IsCurrent}" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+  </DockPanel>
+</UserControl>

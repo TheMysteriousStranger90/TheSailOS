@@ -1,0 +1,67 @@
+<t:TabbedView xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:t="using:TheSailOS.Desktop.Apps.Common"
+             xmlns:f="using:TheSailOS.Desktop.Apps.Files"
+             x:Class="TheSailOS.Desktop.Apps.Files.FilesView"
+             x:DataType="f:FilesViewModel">
+  <DockPanel>
+    <t:TabStrip DockPanel.Dock="Top" />
+    <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Transfers}" Background="{DynamicResource Sail.Panel}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="f:TransferViewModel">
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,2,8,2">
+            <TextBlock Text="{Binding Text}" FontSize="13" VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+            <ProgressBar Grid.Column="1" Height="5" MinHeight="0" CornerRadius="2" Margin="16,0" Value="{Binding Percent}" Maximum="100" VerticalAlignment="Center"
+                         Foreground="{DynamicResource Sail.Highlight}" Background="{DynamicResource Sail.Raised}" />
+            <Button x:Name="CancelCopyButton" Grid.Column="2" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Cancel}" Command="{Binding CancelCommand}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Grid ColumnDefinitions="210,*">
+      <Border Background="{DynamicResource Sail.Panel}">
+        <StackPanel>
+        <ItemsControl ItemsSource="{Binding Places}" Margin="8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="f:PlaceViewModel">
+              <Button Classes="sail row" Height="38" Focusable="False" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <c:IconView Icon="{Binding Icon}" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!-- Sticks and discs, each with a button that makes it ready to be taken out. -->
+        <ItemsControl ItemsSource="{Binding Volumes}" Margin="8,4,8,8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="f:VolumeViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Classes="sail row" Height="44" Focusable="False" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}" AutomationProperties.AutomationId="{Binding Id}">
+                  <DockPanel>
+                    <c:IconView DockPanel.Dock="Left" Icon="{Binding Icon}" Margin="0,0,12,0" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Text="{Binding Size}" FontSize="11" />
+                    </StackPanel>
+                  </DockPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="sail tool" IsVisible="{Binding IsOpen}" Command="{Binding EjectCommand}" ToolTip.Tip="{Binding EjectText}" AutomationProperties.AutomationId="{Binding EjectId}">
+                  <c:IconView Icon="Eject" Width="18" Height="18" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
+      </Border>
+      <ContentControl Grid.Column="1" Content="{Binding Folder}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="f:FolderViewModel"><f:FolderView /></DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Grid>
+  </DockPanel>
+</t:TabbedView>

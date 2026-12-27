@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.SoundPanel"
+             x:DataType="vm:SoundPanelViewModel">
+  <StackPanel Spacing="12">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeText}" VerticalAlignment="Center" />
+      <TextBlock Classes="heading" Text="{Binding L.Current.Sound}" />
+    </DockPanel>
+    <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="{Binding Volume}" />
+    <TextBlock Classes="muted" Text="{Binding L.Current.NoSoundCard}" IsVisible="{Binding !IsAvailable}" />
+    <Button Classes="sail text quiet" HorizontalAlignment="Left" Content="{Binding L.Current.TestTone}" Command="{Binding TestCommand}" IsVisible="{Binding IsAvailable}" />
+  </StackPanel>
+</UserControl>

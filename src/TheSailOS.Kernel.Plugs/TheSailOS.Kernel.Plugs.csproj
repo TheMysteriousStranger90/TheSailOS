@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Methods that replace broken ones of Cosmos when the kernel is built: https://cosmosos.github.io/articles/dev/plugs.html -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The drivers of Cosmos may still change. -->
+    <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Build.API" />
+    <PackageReference Include="Cosmos.Kernel.HAL" />
+  </ItemGroup>
+
+</Project>

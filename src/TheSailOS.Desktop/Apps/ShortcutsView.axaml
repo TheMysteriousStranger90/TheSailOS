@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:TheSailOS.Desktop.Apps"
+             x:Class="TheSailOS.Desktop.Apps.ShortcutsView"
+             x:DataType="a:ShortcutsViewModel">
+  <ScrollViewer>
+    <ItemsControl ItemsSource="{Binding Shortcuts}" Margin="24,16">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="a:Shortcut">
+          <Grid ColumnDefinitions="150,*" Margin="0,7">
+            <TextBlock Text="{Binding Keys}" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource Sail.Highlight}" />
+            <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="15" TextWrapping="Wrap" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

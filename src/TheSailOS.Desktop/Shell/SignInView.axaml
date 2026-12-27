@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             xmlns:pr="using:TheSailOS.Core.Preferences"
+             x:Class="TheSailOS.Desktop.Shell.SignInView"
+             x:DataType="vm:SignInViewModel">
+  <Panel>
+    <Border Classes="panel" Width="400" Padding="32" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="14">
+        <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Sail.Accent}" HorizontalAlignment="Center">
+          <c:IconView Icon="Sail" Width="32" Height="32" TextElement.Foreground="{DynamicResource Sail.OnAccent}" />
+        </Border>
+        <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding Hint}" TextAlignment="Center" TextWrapping="Wrap"
+                   IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBox x:Name="NameBox" Classes="field" Text="{Binding Name}" PlaceholderText="{Binding L.Current.UserName}" IsVisible="{Binding HasName}" MaxLength="20" />
+        <TextBox x:Name="PasswordBox" Classes="field" Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding PasswordLabel}" IsVisible="{Binding HasPassword}" />
+        <TextBox x:Name="RepeatedBox" Classes="field" Text="{Binding Repeated}" PasswordChar="•" PlaceholderText="{Binding L.Current.RepeatPassword}" IsVisible="{Binding HasRepeated}" />
+        <TextBlock Text="{Binding KeyboardWarning}" Foreground="{DynamicResource Sail.Highlight}"
+                   IsVisible="{Binding KeyboardWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="Message" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="SubmitButton" Classes="sail primary text" HorizontalAlignment="Stretch" Height="44" IsDefault="True"
+                Content="{Binding ButtonText}" Command="{Binding SubmitCommand}" />
+      </StackPanel>
+    </Border>
+
+    <!-- The first thing somebody sees may be in a language they do not read. -->
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
+      <Button x:Name="EnglishButton" Classes="sail text" Content="English" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.English}" />
+      <Button x:Name="RussianButton" Classes="sail text" Content="Русский" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.Russian}" />
+      <Button x:Name="ItalianButton" Classes="sail text" Content="Italiano" Command="{Binding ChooseLanguageCommand}" CommandParameter="{x:Static pr:InterfaceLanguage.Italian}" />
+    </StackPanel>
+  </Panel>
+</UserControl>

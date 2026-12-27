@@ -1,0 +1,51 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Must equal the version in Sdk="Cosmos.Sdk/..." of TheSailOS.Kernel.csproj. -->
+    <CosmosVersion>3.0.105</CosmosVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Cosmos kernel">
+    <PackageVersion Include="Cosmos.Kernel" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.System" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.API" Version="$(CosmosVersion)" />
+  </ItemGroup>
+
+  <!-- Referenced implicitly by Cosmos.Sdk, which needs the versions here under central management. -->
+  <ItemGroup Label="Cosmos SDK">
+    <PackageVersion Include="Cosmos.Kernel.SourceGenerators" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Analyzer.Patcher" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Common" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Ilc" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Asm" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.Patcher" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Build.CC" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.ARM64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Native.MultiArch" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Core.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.Core.ARM64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL.X64" Version="$(CosmosVersion)" />
+    <PackageVersion Include="Cosmos.Kernel.HAL.ARM64" Version="$(CosmosVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Label="Security">
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageVersion Include="Cosmos.Network.Http" Version="3.0.0" />
+    <PackageVersion Include="Jint" Version="4.19.0" />
+    <PackageVersion Include="Cosmos.Executable.Lua" Version="4.0.1" />
+  </ItemGroup>
+
+  <!-- One exact version: TheSailOS.AvaloniaBackend implements private interfaces of Avalonia. -->
+  <ItemGroup Label="Avalonia">
+    <PackageVersion Include="Avalonia" Version="[12.2.1]" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="[12.2.1]" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="[12.2.1]" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+</Project>

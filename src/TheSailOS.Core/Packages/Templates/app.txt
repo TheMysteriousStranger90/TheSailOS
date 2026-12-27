@@ -1,0 +1,12 @@
+name = {name}
+version = 1.0
+type = app
+title = {title}
+description = A list of things to do
+author = {author}
+icon = Note
+width = 420
+height = 460
+
+# What it may do besides reading and writing its own files. Each line is asked when it is installed.
+allow = notify

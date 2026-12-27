@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.NetworkPanel"
+             x:DataType="vm:NetworkPanelViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="heading" Text="{Binding L.Current.Network}" />
+    <TextBlock Text="{Binding Status}" FontSize="15" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding Address, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="muted" Text="{Binding L.Current.Address}" Margin="0,3,16,3" />
+      <TextBlock Grid.Column="1" Text="{Binding Address}" Margin="0,3" />
+      <TextBlock Grid.Row="1" Classes="muted" Text="{Binding L.Current.Gateway}" Margin="0,3,16,3" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Gateway}" Margin="0,3" />
+    </Grid>
+    <Button x:Name="NetworkToggle" Classes="sail text quiet" HorizontalAlignment="Left" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" />
+  </StackPanel>
+</UserControl>

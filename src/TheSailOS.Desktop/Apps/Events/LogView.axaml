@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:l="using:TheSailOS.Desktop.Apps.Events"
+             x:Class="TheSailOS.Desktop.Apps.Events.LogView"
+             x:DataType="l:LogViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="{DynamicResource Sail.Code.Number}" /></Style>
+    <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource Sail.Danger}" /></Style>
+  </UserControl.Styles>
+  <Panel>
+    <StackPanel IsVisible="{Binding !IsAllowed}" Spacing="16" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <c:IconView Icon="Shield" Width="40" Height="40" />
+      <TextBlock Text="{Binding L.Current.Apps.LogNeedsAdministrator}" TextWrapping="Wrap" TextAlignment="Center" />
+      <Button x:Name="AllowButton" Classes="sail primary text" HorizontalAlignment="Center" Content="{Binding L.Current.Allow}" Command="{Binding AllowCommand}" />
+    </StackPanel>
+    <DockPanel IsVisible="{Binding IsAllowed}">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Sail.Panel}" Padding="12,6">
+        <DockPanel>
+          <Button x:Name="ReloadLog" DockPanel.Dock="Right" Classes="sail tool" Command="{Binding LoadCommand}" ToolTip.Tip="{Binding L.Current.Apps.Reload}"><c:IconView Icon="Restart" Width="18" Height="18" /></Button>
+          <CheckBox x:Name="ImportantBox" DockPanel.Dock="Right" Content="{Binding L.Current.Apps.ImportantOnly}" IsChecked="{Binding IsImportantOnly}" Margin="12,0" />
+          <TextBox x:Name="FilterBox" Classes="small start" Text="{Binding FilterText}" PlaceholderText="{Binding L.Current.Apps.FilterLog}" />
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+        <Panel>
+          <TextBlock Classes="muted" Text="{Binding StatusText}" FontSize="12" />
+          <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource Sail.Danger}" HorizontalAlignment="Right" />
+        </Panel>
+      </Border>
+      <ListBox Classes="plain" ItemsSource="{Binding Rows}" Margin="6,4">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="l:LogRowViewModel">
+            <Grid ColumnDefinitions="160,120,130,*" VerticalAlignment="Center">
+              <TextBlock Classes="muted" Text="{Binding Event.Time}" />
+              <TextBlock Grid.Column="1" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}" Text="{Binding LevelText}" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Event.User}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3" Text="{Binding Event.Message}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Event.Message}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Panel>
+</UserControl>

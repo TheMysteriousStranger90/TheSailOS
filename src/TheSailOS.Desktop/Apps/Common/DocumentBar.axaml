@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:a="using:TheSailOS.Desktop.Apps.Common"
+             x:Class="TheSailOS.Desktop.Apps.Common.DocumentBar"
+             x:DataType="a:DocumentViewModel">
+  <Grid ColumnDefinitions="Auto,*,Auto">
+    <StackPanel Orientation="Horizontal">
+      <Button x:Name="NewButton" Classes="sail tool" Command="{Binding CreateNewCommand}" ToolTip.Tip="{Binding L.Current.Apps.NewFile}"><c:IconView Icon="File" Width="18" Height="18" /></Button>
+      <Button x:Name="SaveButton" Classes="sail tool" Command="{Binding SaveCommand}" ToolTip.Tip="{Binding L.Current.Settings.Save}"><c:IconView Icon="Save" Width="18" Height="18" /></Button>
+    </StackPanel>
+    <TextBox x:Name="FileBox" Grid.Column="1" Classes="small" Margin="8,0" Text="{Binding PathText}" PlaceholderText="{Binding L.Current.Apps.FilePath}">
+      <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding OpenPathCommand}" /></TextBox.KeyBindings>
+    </TextBox>
+    <Button x:Name="OpenButton" Grid.Column="2" Classes="sail tool" Padding="12,0" Content="{Binding L.Current.Apps.Open}" Command="{Binding OpenFileCommand}" />
+  </Grid>
+</UserControl>

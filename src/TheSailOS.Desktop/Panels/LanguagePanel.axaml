@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.LanguagePanel"
+             x:DataType="vm:LanguagePanelViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="heading" Text="{Binding L.Current.DesktopLanguage}" />
+    <ItemsControl ItemsSource="{Binding Languages}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ChoiceViewModel">
+          <Button Classes="sail row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                  AutomationProperties.AutomationId="{Binding Id}">
+            <TextBlock Text="{Binding Text}" FontSize="15" VerticalAlignment="Center" />
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="heading" Text="{Binding L.Current.KeyboardLayout}" Margin="0,10,0,0" />
+    <ItemsControl ItemsSource="{Binding Layouts}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ChoiceViewModel">
+          <Button Classes="sail row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                  AutomationProperties.AutomationId="{Binding Id}">
+            <TextBlock Text="{Binding Text}" FontSize="15" VerticalAlignment="Center" />
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="muted" Text="{Binding L.Current.KeyboardHint}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,47 @@
+<Project Sdk="Cosmos.Sdk/3.0.105">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <CosmosKernelClass>TheSailOS.Kernel.SailKernel</CosmosKernelClass>
+    <!-- IRemovableMedia, which tells a CD from a disk, is marked experimental. -->
+    <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!--
+    Limine loads the whole file of the kernel into memory. Two thirds of it were symbols for a debugger, 90 MB
+    that the system then lacked. Stack traces do not need them. For GDB: dotnet build -p:KeepKernelSymbols=true
+  -->
+  <ItemGroup Condition="'$(KeepKernelSymbols)' != 'true'">
+    <LinkerArgs Include="--strip-all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Kernel" />
+    <PackageReference Include="Cosmos.Kernel.System" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TheSailOS.AvaloniaBackend\TheSailOS.AvaloniaBackend.csproj" />
+    <ProjectReference Include="..\TheSailOS.Core\TheSailOS.Core.csproj" />
+    <ProjectReference Include="..\TheSailOS.Desktop\TheSailOS.Desktop.csproj" />
+    <ProjectReference Include="..\TheSailOS.Kernel.Plugs\TheSailOS.Kernel.Plugs.csproj" />
+    <PlugReference Include="TheSailOS.Kernel.Plugs" />
+  </ItemGroup>
+
+  <!--
+    Cosmos compiles the assemblies in ReferencePath into the kernel. For a package with a ref/ folder that
+    is the reference assembly, not the real one. The reference assemblies of Avalonia have extra abstract
+    methods, so interface calls failed at run time ("Could not find implementation for interface method").
+    This puts the real assemblies in their place. NuGetSourceType keeps Cosmos.Sdk from removing them.
+  -->
+  <Target Name="CompileRuntimeAssembliesOfAvalonia" BeforeTargets="SetupPatcher" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_AvaloniaReferenceAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'Avalonia'" />
+      <_AvaloniaRuntimeAssembly Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Avalonia'" />
+      <ReferencePath Remove="@(_AvaloniaReferenceAssembly)" />
+      <ReferencePath Include="@(_AvaloniaRuntimeAssembly)" NuGetSourceType="Package" />
+    </ItemGroup>
+  </Target>
+
+</Project>

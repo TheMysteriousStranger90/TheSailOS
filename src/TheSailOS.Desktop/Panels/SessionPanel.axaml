@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Panels"
+             x:Class="TheSailOS.Desktop.Panels.SessionPanel"
+             x:DataType="vm:SessionPanelViewModel">
+  <StackPanel Spacing="2">
+    <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,0,0,10">
+      <c:IconView Icon="User" />
+      <TextBlock Classes="heading" Text="{Binding UserName}" />
+    </StackPanel>
+    <Button x:Name="LockButton" Classes="sail row" Command="{Binding LockCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <c:IconView Icon="Lock" />
+        <TextBlock Text="{Binding L.Current.Lock}" FontSize="15" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Button x:Name="ConsoleButton" Classes="sail row" Command="{Binding ShowTextConsoleCommand}" IsVisible="{Binding HasTextConsole}" ToolTip.Tip="{Binding L.Current.TextConsoleHint}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <c:IconView Icon="Console" />
+        <TextBlock Text="{Binding L.Current.TextConsole}" FontSize="15" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Button x:Name="LogOutButton" Classes="sail row" Command="{Binding LogOutCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <c:IconView Icon="Leave" />
+        <TextBlock Text="{Binding L.Current.LogOut}" FontSize="15" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Button x:Name="RestartButton" Classes="sail row" Command="{Binding RestartCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <c:IconView Icon="Restart" />
+        <TextBlock Text="{Binding L.Current.Restart}" FontSize="15" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Button x:Name="ShutDownButton" Classes="sail row" Command="{Binding ShutDownCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <c:IconView Icon="Power" />
+        <TextBlock Text="{Binding L.Current.ShutDown}" FontSize="15" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

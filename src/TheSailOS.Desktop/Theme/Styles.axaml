@@ -1,0 +1,199 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:TheSailOS.Desktop.Controls">
+
+  <Style Selector="c|IconView">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+  </Style>
+
+  <!-- Plain buttons: only a background that reacts. The shapes come from the classes. -->
+  <Style Selector="Button.sail">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Text}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter x:Name="Inner" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.sail:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <Style Selector="Button.sail:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="Button.sail:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Sail.Highlight}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <Style Selector="Button.primary.sail">
+    <Setter Property="Background" Value="{DynamicResource Sail.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.OnAccent}" />
+  </Style>
+  <Style Selector="Button.primary.sail:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.AccentHover}" />
+  </Style>
+
+  <!-- The square buttons in the corner. -->
+  <Style Selector="Button.square">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <!-- A button with text, in dialogs and panels. -->
+  <Style Selector="Button.text">
+    <Setter Property="Padding" Value="18,0" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinWidth" Value="96" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.text.quiet">
+    <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+  </Style>
+  <Style Selector="Button.text.quiet:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <!-- A line in a list: icon and text from the left. -->
+  <Style Selector="Button.row">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.row.selected">
+    <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
+  </Style>
+
+  <!-- A key of the calculator. -->
+  <Style Selector="Button.key">
+    <Setter Property="Background" Value="{DynamicResource Sail.Raised}" />
+  </Style>
+  <Style Selector="Button.key:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Hover}" />
+  </Style>
+  <!-- A tab, and a small button in a bar of an application. They leave the focus where it is. -->
+  <Style Selector="Button.tab">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="14,0,34,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <Style Selector="Button.tab.selected, Button.tab.selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sail.Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Text}" />
+  </Style>
+  <Style Selector="Button.tool">
+    <Setter Property="MinWidth" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="Button.tool.selected">
+    <Setter Property="Background" Value="{DynamicResource Sail.Selection}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Highlight}" />
+  </Style>
+  <Style Selector="TextBox.small">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <!-- Fields in web pages. Pages are bright whatever the theme is, so the colours are fixed. -->
+  <Style Selector="TextBox.page">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="#202023" />
+    <Setter Property="CaretBrush" Value="#202023" />
+    <Setter Property="SelectionBrush" Value="#68217A" />
+    <Setter Property="SelectionForegroundBrush" Value="White" />
+    <Setter Property="PlaceholderForeground" Value="#6E6E7A" />
+  </Style>
+  <Style Selector="TextBox.page /template/ Border#PART_BorderElement, TextBox.page:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#8F8F9D" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox.page:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#68217A" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="TextBox.page:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#ECECF0" />
+  </Style>
+  <Style Selector="TextBox.wrong /template/ Border#PART_BorderElement, TextBox.wrong:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="#C62828" />
+  </Style>
+  <Style Selector="ComboBox.page">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="#202023" />
+  </Style>
+  <Style Selector="ComboBox.page /template/ Border#Background, ComboBox.page:pointerover /template/ Border#Background, ComboBox.page:pressed /template/ Border#Background">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#8F8F9D" />
+  </Style>
+  <Style Selector="ComboBox.page /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Foreground" Value="#202023" />
+  </Style>
+
+  <Style Selector="ListBox.plain">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ListBox.plain ListBoxItem">
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource Sail.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource Sail.Panel}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Sail.PanelShadow}" />
+    <Setter Property="Padding" Value="18" />
+  </Style>
+
+  <Style Selector="TextBox.field">
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource Sail.Muted}" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+</Styles>

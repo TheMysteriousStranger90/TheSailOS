@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:vm="using:TheSailOS.Desktop.Shell"
+             x:Class="TheSailOS.Desktop.Shell.MenuView"
+             x:DataType="vm:MenuViewModel">
+  <Border Classes="panel" Width="520">
+    <DockPanel>
+      <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Classes="field" Text="{Binding Query}" PlaceholderText="{Binding L.Current.SearchHint}" Margin="0,0,0,12" />
+      <!-- A fixed height, so that the panel does not jump while somebody types. -->
+      <Panel Height="270">
+        <TextBlock Classes="muted" Text="{Binding L.Current.NothingFound}" Margin="12,8" IsVisible="{Binding IsEmpty}" />
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Results}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MenuEntry">
+                <Button Classes="sail row" Height="54" Focusable="False" Classes.selected="{Binding IsSelected}" Command="{Binding RunCommand}"
+                        AutomationProperties.AutomationId="{Binding Id}">
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <c:IconView Icon="{Binding Icon}" Width="24" Height="24" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" Text="{Binding Description}" FontSize="12" />
+                    </StackPanel>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TheSailOS.Desktop.Controls"
+             xmlns:f="using:TheSailOS.Desktop.Apps.Files"
+             x:Class="TheSailOS.Desktop.Apps.Files.FolderView"
+             x:DataType="f:FolderViewModel">
+  <DockPanel>
+    <!-- Where, and the search. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,190" Margin="8,8,8,0">
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="BackButton" Classes="sail tool" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="{Binding L.Current.Apps.Back}"><c:IconView Icon="Previous" /></Button>
+        <Button x:Name="ForwardButton" Classes="sail tool" Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="{Binding L.Current.Apps.Forward}"><c:IconView Icon="Next" /></Button>
+        <Button x:Name="UpButton" Classes="sail tool" Command="{Binding GoUpCommand}" IsEnabled="{Binding CanGoUp}" ToolTip.Tip="{Binding L.Current.Apps.Up}"><c:IconView Icon="Up" /></Button>
+      </StackPanel>
+      <TextBox x:Name="PathBox" Grid.Column="1" Classes="small" Margin="6,0" Text="{Binding PathText}" IsReadOnly="{Binding IsTrash}" PlaceholderText="{Binding Title}">
+        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding GoToPathCommand}" /></TextBox.KeyBindings>
+      </TextBox>
+      <TextBox x:Name="FindBox" Grid.Column="2" Classes="small" Text="{Binding SearchText}" PlaceholderText="{Binding L.Current.Apps.SearchHere}">
+        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" /></TextBox.KeyBindings>
+      </TextBox>
+    </Grid>
+
+    <!-- What can be done. -->
+    <Panel DockPanel.Dock="Top" Margin="8,4,8,4">
+      <StackPanel Orientation="Horizontal" IsVisible="{Binding !IsTrash}">
+        <Button x:Name="NewFolderButton" Classes="sail tool" Padding="10,0" Command="{Binding CreateFolderCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8"><c:IconView Icon="Add" Width="16" Height="16" /><TextBlock Text="{Binding L.Current.Apps.NewFolder}" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+        <Button x:Name="NewFileButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.NewFile}" Command="{Binding CreateFileCommand}" />
+        <Button x:Name="CopyButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.Copy}" Command="{Binding CopyCommand}" IsEnabled="{Binding HasSelection}" />
+        <Button x:Name="CutButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.Cut}" Command="{Binding CutCommand}" IsEnabled="{Binding HasSelection}" />
+        <Button x:Name="PasteButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.Paste}" Command="{Binding PasteCommand}" IsEnabled="{Binding CanPaste}" />
+        <Button x:Name="RenameButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.Rename}" Command="{Binding RenameCommand}" IsEnabled="{Binding HasOneSelected}" />
+        <Button x:Name="DeleteButton" Classes="sail tool" Command="{Binding DeleteCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="{Binding L.Current.Apps.MoveToTrash}"><c:IconView Icon="Trash" Width="18" Height="18" /></Button>
+        <Button x:Name="HiddenButton" Classes="sail tool" Classes.selected="{Binding ShowsHidden}" Command="{Binding ToggleHiddenCommand}" ToolTip.Tip="{Binding L.Current.Apps.ShowHidden}"><c:IconView Icon="Eye" Width="18" Height="18" /></Button>
+        <Button x:Name="ReloadButton" Classes="sail tool" Command="{Binding ReloadCommand}" ToolTip.Tip="{Binding L.Current.Apps.Reload}"><c:IconView Icon="Restart" Width="18" Height="18" /></Button>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsTrash}">
+        <Button x:Name="RestoreButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.RestoreFile}" Command="{Binding RestoreCommand}" IsEnabled="{Binding HasSelection}" />
+        <Button x:Name="DeleteForGoodButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Settings.Delete}" Command="{Binding DeleteCommand}" IsEnabled="{Binding HasSelection}" />
+        <Button x:Name="EmptyTrashButton" Classes="sail tool" Padding="10,0" Content="{Binding L.Current.Apps.EmptyTrash}" Command="{Binding EmptyTrashCommand}" IsEnabled="{Binding !IsEmpty}" />
+      </StackPanel>
+    </Panel>
+
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Sail.Panel}" Padding="14,6">
+      <TextBlock x:Name="Status" Classes="muted" Text="{Binding StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource Sail.Danger}" TextWrapping="Wrap" Margin="20,6"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,110,150" Margin="20,0,20,0">
+      <Button Classes="sail tool" HorizontalAlignment="Left" Padding="10,0" Content="{Binding L.Current.Settings.Name}" Command="{Binding SortByCommand}" CommandParameter="{x:Static f:FileSort.Name}" />
+      <Button x:Name="SizeHeader" Grid.Column="1" Classes="sail tool" HorizontalAlignment="Right" Padding="10,0,0,0" Content="{Binding L.Current.Apps.Size}" Command="{Binding SortByCommand}" CommandParameter="{x:Static f:FileSort.Size}" />
+      <Button Grid.Column="2" Classes="sail tool" HorizontalAlignment="Left" Padding="10,0" Margin="14,0,0,0" Content="{Binding L.Current.Apps.Kind}" Command="{Binding SortByCommand}" CommandParameter="{x:Static f:FileSort.Kind}" />
+    </Grid>
+
+    <Panel>
+      <TextBlock Classes="muted" Text="{Binding L.Current.Apps.EmptyFolder}" Margin="30,14" IsVisible="{Binding IsEmpty}" />
+      <ListBox x:Name="List" Classes="plain start" ItemsSource="{Binding Items}" SelectedItems="{Binding Selection}" SelectionMode="Multiple" Focusable="True" Margin="8,0">
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="{Binding L.Current.Apps.Open}" Command="{Binding OpenSelectedCommand}" IsVisible="{Binding HasOneSelected}" />
+            <MenuItem Header="{Binding L.Current.Apps.OpenInEditor}" Command="{Binding EditSelectedCommand}" IsVisible="{Binding HasOneSelected}" />
+            <MenuItem Header="{Binding L.Current.Apps.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{Binding L.Current.Apps.Cut}" Command="{Binding CutCommand}" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{Binding L.Current.Apps.Paste}" Command="{Binding PasteCommand}" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding CanPaste}" />
+            <MenuItem Header="{Binding L.Current.Apps.Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding HasOneSelected}" />
+            <MenuItem Header="{Binding L.Current.Apps.MoveToTrash}" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsTrash}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{Binding L.Current.Apps.RestoreFile}" Command="{Binding RestoreCommand}" IsVisible="{Binding IsTrash}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{Binding L.Current.Apps.EarlierVersions}" Command="{Binding ShowVersionsCommand}" IsVisible="{Binding !IsTrash}" />
+            <MenuItem Header="{Binding L.Current.Apps.TerminalHere}" Command="{Binding OpenTerminalCommand}" IsVisible="{Binding !IsTrash}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="f:FileItemViewModel">
+            <Grid ColumnDefinitions="Auto,*,110,150" AutomationProperties.AutomationId="{Binding Id}" Background="Transparent">
+              <c:IconView Icon="{Binding Icon}" Margin="0,0,12,0" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="{Binding Detail}" FontSize="11" TextTrimming="CharacterEllipsis" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Classes="muted" Text="{Binding KindText}" Margin="24,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+  </DockPanel>
+</UserControl>
