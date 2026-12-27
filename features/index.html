@@ -6,13 +6,13 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="TheSailOS is an operating system.">
+        <meta name="description" content="An operating system in C# with a desktop, a time machine and an installer. Download it and run it in VMware or QEMU.">
       
       
-        <meta name="author" content="TheMysteriousStranger90">
+        <meta name="author" content="Bohdan Harabadzhyu">
       
       
-        <link rel="canonical" href="https://TheMysteriousStranger90.github.io/TheSailOS/features/">
+        <link rel="canonical" href="https://themysteriousstranger90.github.io/TheSailOS/features/">
       
       
         <link rel="prev" href="../installation/">
@@ -31,6 +31,9 @@
     
     
       <link rel="stylesheet" href="../assets/stylesheets/main.8608ea7d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
       
       
 
@@ -61,7 +64,12 @@
   </head>
   
   
-    <body dir="ltr">
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="purple" data-md-color-accent="purple">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -112,8 +120,8 @@
       </div>
     </div>
     
+      
     
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
@@ -162,7 +170,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
       </div>
@@ -207,7 +215,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
     </div>
@@ -311,9 +319,63 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#important-note-version-004-alpha-stage" class="md-nav__link">
+  <a href="#desktop" class="md-nav__link">
     <span class="md-ellipsis">
-      Important Note: Version 0.0.4 - Alpha Stage
+      Desktop
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      Applications
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      Time machine
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#users-and-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      Users and security
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network" class="md-nav__link">
+    <span class="md-ellipsis">
+      Network
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packages-in-lua" class="md-nav__link">
+    <span class="md-ellipsis">
+      Packages in Lua
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disks-and-media" class="md-nav__link">
+    <span class="md-ellipsis">
+      Disks and media
     </span>
   </a>
   
@@ -396,9 +458,63 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#important-note-version-004-alpha-stage" class="md-nav__link">
+  <a href="#desktop" class="md-nav__link">
     <span class="md-ellipsis">
-      Important Note: Version 0.0.4 - Alpha Stage
+      Desktop
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      Applications
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      Time machine
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#users-and-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      Users and security
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network" class="md-nav__link">
+    <span class="md-ellipsis">
+      Network
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packages-in-lua" class="md-nav__link">
+    <span class="md-ellipsis">
+      Packages in Lua
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disks-and-media" class="md-nav__link">
+    <span class="md-ellipsis">
+      Disks and media
     </span>
   </a>
   
@@ -423,75 +539,127 @@
   
 
 
-<h1 id="features">Features</h1>
-<p>TheSailOS offers a range of features, including:</p>
+<h1 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h1>
+<p><a href="../assets/images/desktop.png"><img alt="The desktop" src="../assets/images/desktop.png" /></a></p>
+<h2 id="desktop">Desktop<a class="headerlink" href="#desktop" title="Permanent link">&para;</a></h2>
 <ul>
-<li>
-<p><strong>File System:</strong></p>
+<li>Windows that move, snap to the edges and fill the screen (F11), four virtual desktops, a dock and a menu with a search (the Windows key)</li>
+<li>Notifications, a lock screen, and questions before anything changes for all users</li>
+<li>Day, night and high contrast, eight accents, drawn wallpapers or your own picture, sizes from 100 to 200 %</li>
+<li>English, Russian and Italian, each with its keyboard layout; Alt+Shift switches</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Keys</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Win</td>
+<td>all applications and the search</td>
+</tr>
+<tr>
+<td>Alt+Tab</td>
+<td>the next window</td>
+</tr>
+<tr>
+<td>Alt+A, Alt+D</td>
+<td>left or right half of the screen</td>
+</tr>
+<tr>
+<td>Alt+W, Alt+S</td>
+<td>larger, smaller</td>
+</tr>
+<tr>
+<td>F11</td>
+<td>the whole screen</td>
+</tr>
+<tr>
+<td>Alt+Q</td>
+<td>close the window</td>
+</tr>
+<tr>
+<td>Alt+1 to Alt+4</td>
+<td>virtual desktops</td>
+</tr>
+<tr>
+<td>Alt+N, Alt+L, Alt+P</td>
+<td>notifications, lock, picture of the screen</td>
+</tr>
+<tr>
+<td>Alt+F1, Alt+F2 …</td>
+<td>the desktop, the text consoles</td>
+</tr>
+</tbody>
+</table>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/menu.png"><img alt="The menu finds applications and actions" src="../assets/images/menu.png" /></a></p>
+<figcaption>The menu finds applications and actions</figcaption>
+</figure>
+<figure>
+<p><a href="../assets/images/day-theme.png"><img alt="The day theme, in Italian" src="../assets/images/day-theme.png" /></a></p>
+<figcaption>The day theme, in Italian</figcaption>
+</figure>
+<figure>
+<p><a href="../assets/images/settings.png"><img alt="Settings, with a search" src="../assets/images/settings.png" /></a></p>
+<figcaption>Settings, with a search</figcaption>
+</figure>
+<figure>
+<p><a href="../assets/images/file-picker.png"><img alt="Choosing a picture for the wallpaper" src="../assets/images/file-picker.png" /></a></p>
+<figcaption>Choosing a picture for the wallpaper</figcaption>
+</figure>
+</div>
+<h2 id="applications">Applications<a class="headerlink" href="#applications" title="Permanent link">&para;</a></h2>
+<p>Files with tabs and a trash, a terminal, an editor with coloured code, a browser, a spreadsheet with formulas, paint, pictures, a player for WAV files, notes, a calendar, clocks with alarms and timers, a calculator, a monitor of processes and memory, the event log, disks, downloads, packages, and the games Snake, Tetris, 2048, Minesweeper and Tic-Tac-Toe.</p>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/task-manager.png"><img alt="The task manager" src="../assets/images/task-manager.png" /></a></p>
+<figcaption>The task manager</figcaption>
+</figure>
+<figure>
+<p><a href="../assets/images/tetris.png"><img alt="One of the games" src="../assets/images/tetris.png" /></a></p>
+<figcaption>One of the games</figcaption>
+</figure>
+</div>
+<h2 id="time-machine">Time machine<a class="headerlink" href="#time-machine" title="Permanent link">&para;</a></h2>
+<p>Each change of a file or a setting can be taken back: with <code>undo</code>, with the earlier versions of one file, or by going back to a moment on the timeline. A deleted file comes back too. Passwords, permissions and the event log are never taken back.</p>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/time-machine.png"><img alt="A file and an earlier version of it" src="../assets/images/time-machine.png" /></a></p>
+<figcaption>A file and an earlier version of it</figcaption>
+</figure>
+</div>
+<h2 id="users-and-security">Users and security<a class="headerlink" href="#users-and-security" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Custom virtual file system (VFS) for managing files and directories.</li>
-<li>Support for essential file and directory operations: create, delete, read, write, copy, move, and rename.</li>
-<li>Disk management capabilities: format drives, create partitions, and list partition information.</li>
+<li>Passwords are kept as Argon2id hashes; an account is locked after several wrong ones</li>
+<li>Permissions for the owner, the group and others, as in Unix, checked in one place for every program</li>
+<li>An event log for what administrators do</li>
 </ul>
-</li>
-<li>
-<p><strong>Permissions System:</strong></p>
+<h2 id="network">Network<a class="headerlink" href="#network" title="Permanent link">&para;</a></h2>
 <ul>
-<li>File ownership tracking</li>
-<li>Read/Write access control</li>
-<li>Administrator override capabilities</li>
-<li>Permission management commands (<code>permissions</code>, <code>setpermissions</code>)</li>
-<li>User-based access restrictions</li>
+<li>HTTPS with checked certificates, downloads that go on after a pause</li>
+<li>A browser with CSS, forms, cookies and JavaScript. It shows simple pages well; large web applications are too much for it</li>
+<li>FTP, Telnet, a status page and <strong>the whole desktop in the browser of another computer or a phone</strong>. All of them are off until an administrator turns them on, and only the local network gets in</li>
 </ul>
-</li>
-<li>
-<p><strong>Networking:</strong></p>
-<ul>
-<li>Integrated TCP/IP stack for network communication.</li>
-<li>DNS resolution to translate domain names into IP addresses.</li>
-<li>Ping utility for testing network connectivity.</li>
-<li>TCP and UDP client/server implementations for building network applications.</li>
-</ul>
-</li>
-<li>
-<p><strong>Command-Line Interface (CLI):</strong></p>
-<ul>
-<li>Command history to easily access previously executed commands.</li>
-<li>Command aliasing to create shortcuts for frequently used commands.</li>
-<li>A comprehensive set of built-in commands for managing the file system, system settings, network configurations, hardware information, and running processes.</li>
-</ul>
-</li>
-<li>
-<p><strong>User Sessions:</strong></p>
-<ul>
-<li>Session management for user authentication and authorization.</li>
-<li>Login and logout commands.</li>
-</ul>
-</li>
-<li>
-<p><strong>Process Management:</strong></p>
-<ul>
-<li>Ability to run applications and games as separate processes.</li>
-<li>Memory management for processes.</li>
-</ul>
-</li>
-<li>
-<p><strong>Applications:</strong></p>
-<ul>
-<li>Text editor for creating and modifying text files.</li>
-<li>Calculator for performing basic arithmetic calculations.</li>
-<li>Simple games: Snake, Tetris, and Tic-Tac-Toe for entertainment.</li>
-</ul>
-</li>
-<li>
-<p><strong>Audio:</strong></p>
-<ul>
-<li>Audio playback support for playing sound files.</li>
-</ul>
-</li>
-</ul>
-<h2 id="important-note-version-004-alpha-stage">Important Note: Version 0.0.4 - Alpha Stage</h2>
-<p>This is an early alpha release (version 0.0.4) of TheSailOS. As such, it is not feature-complete and may contain bugs, unstable components, and unimplemented features. Use with caution and be aware that data loss or system instability may occur.</p>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/browser.png"><img alt="The browser" src="../assets/images/browser.png" /></a></p>
+<figcaption>The browser</figcaption>
+</figure>
+</div>
+<h2 id="packages-in-lua">Packages in Lua<a class="headerlink" href="#packages-in-lua" title="Permanent link">&para;</a></h2>
+<p>Scripts and applications in Lua, with or without a window. Each package says what it wants to use, and may only do what you allow. <code>package new -t app hello</code> makes one that works, see the <a href="https://github.com/TheMysteriousStranger90/TheSailOS#scripts-and-packages">README</a>.</p>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/package.png"><img alt="An application from a Lua package" src="../assets/images/package.png" /></a></p>
+<figcaption>An application from a Lua package</figcaption>
+</figure>
+</div>
+<h2 id="disks-and-media">Disks and media<a class="headerlink" href="#disks-and-media" title="Permanent link">&para;</a></h2>
+<p>FAT and ext2, USB sticks, CDs, ZIP, TAR and GZ. ext3 is read-only and ext4 is refused, because the driver would damage them.</p>
 
 
 
@@ -519,10 +687,6 @@
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
       <div class="md-copyright">
-  
-    <div class="md-copyright__highlight">
-      TheMysteriousStranger90
-    </div>
   
   
     Made with

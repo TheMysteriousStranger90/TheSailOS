@@ -6,13 +6,13 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="TheSailOS is an operating system.">
+        <meta name="description" content="An operating system in C# with a desktop, a time machine and an installer. Download it and run it in VMware or QEMU.">
       
       
-        <meta name="author" content="TheMysteriousStranger90">
+        <meta name="author" content="Bohdan Harabadzhyu">
       
       
-        <link rel="canonical" href="https://TheMysteriousStranger90.github.io/TheSailOS/commands/">
+        <link rel="canonical" href="https://themysteriousstranger90.github.io/TheSailOS/commands/">
       
       
         <link rel="prev" href="../features/">
@@ -31,6 +31,9 @@
     
     
       <link rel="stylesheet" href="../assets/stylesheets/main.8608ea7d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
       
       
 
@@ -61,7 +64,12 @@
   </head>
   
   
-    <body dir="ltr">
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="purple" data-md-color-accent="purple">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -112,8 +120,8 @@
       </div>
     </div>
     
+      
     
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
@@ -162,7 +170,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
       </div>
@@ -207,7 +215,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
     </div>
@@ -332,117 +340,135 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#file-system-commands" class="md-nav__link">
+  <a href="#the-language" class="md-nav__link">
     <span class="md-ellipsis">
-      File System Commands
+      The language
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#history-commands" class="md-nav__link">
+  <a href="#files" class="md-nav__link">
     <span class="md-ellipsis">
-      History Commands
+      Files
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#search-commands" class="md-nav__link">
+  <a href="#time-machine" class="md-nav__link">
     <span class="md-ellipsis">
-      Search Commands
+      Time machine
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#system-commands" class="md-nav__link">
+  <a href="#permissions" class="md-nav__link">
     <span class="md-ellipsis">
-      System Commands
+      Permissions
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#network-commands" class="md-nav__link">
+  <a href="#text" class="md-nav__link">
     <span class="md-ellipsis">
-      Network Commands
+      Text
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#hardware-commands" class="md-nav__link">
+  <a href="#shell-and-scripts" class="md-nav__link">
     <span class="md-ellipsis">
-      Hardware Commands
+      Shell and scripts
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#process-commands" class="md-nav__link">
+  <a href="#packages" class="md-nav__link">
     <span class="md-ellipsis">
-      Process Commands
+      Packages
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#disk-commands" class="md-nav__link">
+  <a href="#processes-and-background" class="md-nav__link">
     <span class="md-ellipsis">
-      Disk Commands
+      Processes and background
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#audio-commands" class="md-nav__link">
+  <a href="#planning" class="md-nav__link">
     <span class="md-ellipsis">
-      Audio Commands
+      Planning
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#game-commands" class="md-nav__link">
+  <a href="#users" class="md-nav__link">
     <span class="md-ellipsis">
-      Game Commands
+      Users
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#application-commands" class="md-nav__link">
+  <a href="#disks-and-media" class="md-nav__link">
     <span class="md-ellipsis">
-      Application Commands
+      Disks and media
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#permissions-commands" class="md-nav__link">
+  <a href="#network" class="md-nav__link">
     <span class="md-ellipsis">
-      Permissions Commands
+      Network
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#user-management-commands" class="md-nav__link">
+  <a href="#sound" class="md-nav__link">
     <span class="md-ellipsis">
-      User Management Commands
+      Sound
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#system" class="md-nav__link">
+    <span class="md-ellipsis">
+      System
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#games-and-calculator" class="md-nav__link">
+    <span class="md-ellipsis">
+      Games and calculator
     </span>
   </a>
   
@@ -504,117 +530,135 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#file-system-commands" class="md-nav__link">
+  <a href="#the-language" class="md-nav__link">
     <span class="md-ellipsis">
-      File System Commands
+      The language
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#history-commands" class="md-nav__link">
+  <a href="#files" class="md-nav__link">
     <span class="md-ellipsis">
-      History Commands
+      Files
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#search-commands" class="md-nav__link">
+  <a href="#time-machine" class="md-nav__link">
     <span class="md-ellipsis">
-      Search Commands
+      Time machine
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#system-commands" class="md-nav__link">
+  <a href="#permissions" class="md-nav__link">
     <span class="md-ellipsis">
-      System Commands
+      Permissions
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#network-commands" class="md-nav__link">
+  <a href="#text" class="md-nav__link">
     <span class="md-ellipsis">
-      Network Commands
+      Text
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#hardware-commands" class="md-nav__link">
+  <a href="#shell-and-scripts" class="md-nav__link">
     <span class="md-ellipsis">
-      Hardware Commands
+      Shell and scripts
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#process-commands" class="md-nav__link">
+  <a href="#packages" class="md-nav__link">
     <span class="md-ellipsis">
-      Process Commands
+      Packages
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#disk-commands" class="md-nav__link">
+  <a href="#processes-and-background" class="md-nav__link">
     <span class="md-ellipsis">
-      Disk Commands
+      Processes and background
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#audio-commands" class="md-nav__link">
+  <a href="#planning" class="md-nav__link">
     <span class="md-ellipsis">
-      Audio Commands
+      Planning
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#game-commands" class="md-nav__link">
+  <a href="#users" class="md-nav__link">
     <span class="md-ellipsis">
-      Game Commands
+      Users
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#application-commands" class="md-nav__link">
+  <a href="#disks-and-media" class="md-nav__link">
     <span class="md-ellipsis">
-      Application Commands
+      Disks and media
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#permissions-commands" class="md-nav__link">
+  <a href="#network" class="md-nav__link">
     <span class="md-ellipsis">
-      Permissions Commands
+      Network
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#user-management-commands" class="md-nav__link">
+  <a href="#sound" class="md-nav__link">
     <span class="md-ellipsis">
-      User Management Commands
+      Sound
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#system" class="md-nav__link">
+    <span class="md-ellipsis">
+      System
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#games-and-calculator" class="md-nav__link">
+    <span class="md-ellipsis">
+      Games and calculator
     </span>
   </a>
   
@@ -639,351 +683,792 @@
   
 
 
-<h1 id="commands">Commands</h1>
-<p>TheSailOS provides a variety of commands to interact with the system. Below is a detailed list of available commands,
-categorized by functionality.</p>
-<h2 id="file-system-commands">File System Commands</h2>
-<p>The following commands are used to manage files and directories:</p>
-<ul>
-<li><strong>ls, dir:</strong> Lists files and directories in the current directory or specified path.<ul>
-<li>Usage: <code>ls [path]</code> or <code>dir [path]</code></li>
-</ul>
-</li>
-<li><strong>cd:</strong> Changes the current directory.<ul>
-<li>Usage: <code>cd &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>mkdir:</strong> Creates a new directory.<ul>
-<li>Usage: <code>mkdir &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>rmdir:</strong> Deletes a directory.<ul>
-<li>Usage: <code>rmdir &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>renamedir:</strong> Renames a directory.<ul>
-<li>Usage: <code>renamedir &lt;path&gt; &lt;newName&gt;</code></li>
-</ul>
-</li>
-<li><strong>copydir:</strong> Copies a directory from source to destination.<ul>
-<li>Usage: <code>copydir &lt;source&gt; &lt;destination&gt;</code></li>
-</ul>
-</li>
-<li><strong>back:</strong> Moves to the parent directory.<ul>
-<li>Usage: <code>back</code></li>
-</ul>
-</li>
-<li><strong>create:</strong> Creates a new file.<ul>
-<li>Usage: <code>create &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>delete:</strong> Deletes a file.<ul>
-<li>Usage: <code>delete &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>read:</strong> Reads and displays the content of a file.<ul>
-<li>Usage: <code>read &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>write:</strong> Writes content to a file.<ul>
-<li>Usage: <code>write &lt;path&gt; &lt;content&gt;</code></li>
-</ul>
-</li>
-<li><strong>copy:</strong> Copies a file from source to destination.<ul>
-<li>Usage: <code>copy &lt;source&gt; &lt;destination&gt;</code></li>
-</ul>
-</li>
-<li><strong>move:</strong> Moves a file from source to destination.<ul>
-<li>Usage: <code>move &lt;source&gt; &lt;destination&gt;</code></li>
-</ul>
-</li>
-<li><strong>rename:</strong> Renames a file.<ul>
-<li>Usage: <code>rename &lt;oldPath&gt; &lt;newName&gt;</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="history-commands">History Commands</h2>
-<p>The following commands are used to manage command history:</p>
-<ul>
-<li><strong>history:</strong> Displays the command history.<ul>
-<li>Usage: <code>history</code></li>
-</ul>
-</li>
-<li><strong>clear:</strong> Clears the command history.<ul>
-<li>Usage: <code>clear</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="search-commands">Search Commands</h2>
-<p>The following commands are used to search files and content:</p>
-<ul>
-<li><strong>find:</strong> Finds files matching a specified pattern.<ul>
-<li>Usage: <code>find &lt;pattern&gt; [path]</code></li>
-<li>Examples:<ul>
-<li><code>find *.txt</code> - Find all .txt files</li>
-</ul>
-</li>
-</ul>
-</li>
-</ul>
-<h2 id="system-commands">System Commands</h2>
-<p>The following commands are used to manage the system:</p>
-<ul>
-<li><strong>help:</strong> Displays help information for a command or lists available commands.<ul>
-<li>Usage: <code>help [command]</code></li>
-</ul>
-</li>
-<li><strong>alias:</strong> Creates an alias for a command.<ul>
-<li>Usage: <code>alias &lt;new_alias&gt; &lt;command&gt;</code></li>
-</ul>
-</li>
-<li><strong>pwd:</strong> Prints the current working directory.<ul>
-<li>Usage: <code>pwd</code></li>
-</ul>
-</li>
-<li><strong>reboot:</strong> Reboots the system.<ul>
-<li>Usage: <code>reboot</code></li>
-</ul>
-</li>
-<li><strong>shutdown:</strong> Shuts down the system.<ul>
-<li>Usage: <code>shutdown</code></li>
-</ul>
-</li>
-<li><strong>date:</strong> Shows the current date.<ul>
-<li>Usage: <code>date</code></li>
-</ul>
-</li>
-<li><strong>time:</strong> Shows the current time.<ul>
-<li>Usage: <code>time</code></li>
-</ul>
-</li>
-<li><strong>createuser:</strong> Creates a new user.<ul>
-<li>Usage: <code>createuser &lt;username&gt; &lt;password&gt;</code></li>
-</ul>
-</li>
-<li><strong>deleteuser:</strong> Deletes a user.<ul>
-<li>Usage: <code>deleteuser &lt;username&gt;</code></li>
-</ul>
-</li>
-<li><strong>listusers:</strong> Lists all users.<ul>
-<li>Usage: <code>listusers</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="network-commands">Network Commands</h2>
-<p>The following commands are used to manage the network:</p>
-<ul>
-<li><strong>dns:</strong> Performs a DNS lookup for the specified domain.<ul>
-<li>Usage: <code>dns &lt;domain&gt;</code></li>
-</ul>
-</li>
-<li><strong>ping:</strong> Pings the specified IP address.<ul>
-<li>Usage: <code>ping &lt;ip_address&gt;</code></li>
-</ul>
-</li>
-<li><strong>netshutdown:</strong> Shuts down the network.<ul>
-<li>Usage: <code>netshutdown</code></li>
-</ul>
-</li>
-<li><strong>netconfig:</strong> Configures the network settings.<ul>
-<li>Usage:<ul>
-<li><code>netconfig</code> - Configure with default settings (192.168.1.69)</li>
-<li><code>netconfig &lt;ip_address&gt; &lt;subnet_mask&gt; &lt;gateway&gt;</code> - Configure with custom settings</li>
-<li>Example: <code>netconfig 192.168.1.69 255.255.255.0 192.168.1.254</code></li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>netstatus:</strong> Displays network status.<ul>
-<li>Usage: <code>netstatus</code></li>
-</ul>
-</li>
-<li><strong>tcpserver:</strong> Starts a TCP server.<ul>
-<li>Usage: <code>tcpserver</code></li>
-</ul>
-</li>
-<li><strong>tcpclient:</strong> Starts a TCP client and connects to a remote server.<ul>
-<li>Usage: <code>tcpclient &lt;destination_ip&gt; &lt;destination_port&gt; &lt;local_port&gt; &lt;data&gt; [timeout]</code></li>
-<li>Parameters:<ul>
-<li><code>destination_ip</code> - Remote server IP address (e.g. 192.168.1.100)</li>
-<li><code>destination_port</code> - Remote server port number (e.g. 80)</li>
-<li><code>local_port</code> - Local port number to use (e.g. 8080)</li>
-<li><code>data</code> - Data to send to the server</li>
-<li><code>timeout</code> - Optional connection timeout in ms (default: 80)</li>
-</ul>
-</li>
-<li>Examples:<ul>
-<li><code>tcpclient 192.168.1.100 80 8080 "GET / HTTP/1.1"</code></li>
-<li><code>tcpclient 10.0.0.1 8080 9000 "Hello Server" 120</code></li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>udpserver:</strong> Starts a UDP server.<ul>
-<li>Usage: <code>udpserver [port]</code></li>
-<li>Parameters:<ul>
-<li><code>port</code> - Port number to listen on (default: 8080)</li>
-</ul>
-</li>
-<li>Example:<ul>
-<li><code>udpserver</code></li>
-<li><code>udpserver 9000</code></li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>udpclient:</strong> Starts a UDP client and connects to a remote server.<ul>
-<li>Usage: <code>udpclient &lt;destination_ip&gt; &lt;destination_port&gt; &lt;local_port&gt; &lt;message&gt; [timeout]</code></li>
-<li>Parameters:<ul>
-<li><code>destination_ip</code> - Remote server IP address (e.g. 192.168.1.100)</li>
-<li><code>destination_port</code> - Remote server port number (e.g. 8080)</li>
-<li><code>local_port</code> - Local port number to use (e.g. 9000)</li>
-<li><code>message</code> - Message to send to the server</li>
-<li><code>timeout</code> - Optional connection timeout in ms (default: 80)</li>
-</ul>
-</li>
-<li>Examples:<ul>
-<li><code>udpclient 192.168.1.100 8080 9000 "Hello Server"</code></li>
-<li><code>udpclient 10.0.0.1 8080 9000 "Test Message" 120</code></li>
-</ul>
-</li>
-</ul>
-</li>
-</ul>
-<h2 id="hardware-commands">Hardware Commands</h2>
-<p>The following commands are used to display hardware information:</p>
-<ul>
-<li><strong>memory:</strong> Displays memory information.<ul>
-<li>Usage: <code>memory</code></li>
-</ul>
-</li>
-<li><strong>cpu:</strong> Display CPU information.<ul>
-<li>Usage: <code>cpu</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="process-commands">Process Commands</h2>
-<p>The following commands are used to manage processes:</p>
-<ul>
-<li><strong>processinfo:</strong> Display process information.<ul>
-<li>Usage: <code>processinfo [id &lt;ID&gt; | name &lt;Name&gt;]</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="disk-commands">Disk Commands</h2>
-<p>The following commands are used to manage disks and partitions:</p>
-<ul>
-<li><strong>freespace:</strong> Displays available free space on a drive.<ul>
-<li>Usage: <code>freespace &lt;drive&gt;</code></li>
-</ul>
-</li>
-<li><strong>fstype:</strong> Displays the file system type of a drive.<ul>
-<li>Usage: <code>fstype &lt;drive&gt;</code></li>
-</ul>
-</li>
-<li><strong>format:</strong> Formats a drive.<ul>
-<li>Usage: <code>format &lt;drive_letter&gt;</code></li>
-</ul>
-</li>
-<li><strong>partition:</strong> Creates a partition on a drive.<ul>
-<li>Usage: <code>partition &lt;drive_letter&gt; &lt;size&gt;</code></li>
-</ul>
-</li>
-<li><strong>partinfo:</strong> Lists information about partitions on a drive.<ul>
-<li>Usage: <code>partinfo &lt;drive_letter&gt;</code></li>
-</ul>
-</li>
-<li><strong>partman:</strong> Opens the partition manager.<ul>
-<li>Usage: <code>partman</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="audio-commands">Audio Commands</h2>
-<p>The following commands are used to manage audio:</p>
-<ul>
-<li><strong>playaudio:</strong> Plays an audio file.<ul>
-<li>Usage: <code>playaudio &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>stopaudio:</strong> Stops the currently playing audio.<ul>
-<li>Usage: <code>stopaudio</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="game-commands">Game Commands</h2>
-<p>The following commands are used to play games:</p>
-<ul>
-<li><strong>snake:</strong> Play Snake game.<ul>
-<li>Use arrow keys to move, ESC to exit.</li>
-</ul>
-</li>
-<li><strong>tetris:</strong> Play Tetris game.<ul>
-<li>Use arrow keys to move, ESC to exit.</li>
-</ul>
-</li>
-<li><strong>tictactoe:</strong> Play Tic-Tac-Toe against the computer.<ul>
-<li>Use numpad (1-9) to place X.</li>
-</ul>
-</li>
-</ul>
-<h2 id="application-commands">Application Commands</h2>
-<p>The following commands are used to manage applications:</p>
-<ul>
-<li><strong>calculator:</strong> Opens the calculator application.<ul>
-<li>Usage: <code>calculator</code></li>
-</ul>
-</li>
-<li><strong>textedit:</strong> Opens the text editor application.<ul>
-<li>Usage: <code>textedit</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="permissions-commands">Permissions Commands</h2>
-<p>The following commands are used to manage file permissions:</p>
-<ul>
-<li><strong>permissions:</strong> Shows the permissions of a file.<ul>
-<li>Usage: <code>permissions &lt;path&gt;</code></li>
-</ul>
-</li>
-<li><strong>setpermissions:</strong> Sets the permissions of a file.<ul>
-<li>Usage: <code>setpermissions &lt;path&gt; &lt;username&gt; &lt;allowRead&gt; &lt;allowWrite&gt;</code></li>
-</ul>
-</li>
-</ul>
-<h2 id="user-management-commands">User Management Commands</h2>
-<p>The following commands are used to manage user sessions:</p>
-<ul>
-<li><strong>logout:</strong> Logs out the current user.<ul>
-<li>Usage: <code>logout</code></li>
-</ul>
-</li>
-<li><strong>useradmin:</strong> Manages administrator privileges for users.<ul>
-<li>Usage:<ul>
-<li><code>useradmin grant &lt;username&gt;</code>  - Grant administrator privileges</li>
-<li><code>useradmin revoke &lt;username&gt;</code> - Revoke administrator privileges</li>
-</ul>
-</li>
-<li>Note: Only administrators can use this command.</li>
-</ul>
-</li>
-<li><strong>userinfo:</strong> Displays information about a user.<ul>
-<li>Usage:<ul>
-<li><code>userinfo</code>             - Show information about current user</li>
-<li><code>userinfo &lt;username&gt;</code>  - Show information about a specific user (admin only)</li>
-</ul>
-</li>
-</ul>
-</li>
-<li><strong>changepassword:</strong> Changes the password of the current user.<ul>
-<li>Usage: <code>changepassword</code></li>
-</ul>
-</li>
-<li><strong>changeusername:</strong> Changes your username.<ul>
-<li>Usage: <code>changeusername &lt;new_username&gt;</code></li>
-<li>Note: Your home directory contents will be moved to the new username location.</li>
-</ul>
-</li>
-</ul>
+<h1 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h1>
+<p>A text console opens with <strong>Alt+F2</strong>, and with the application <strong>Terminal</strong> on the desktop. <strong>Alt+F1</strong> goes back to the desktop.</p>
+<p><code>help &lt;command&gt;</code> explains a command, <code>help all | more</code> all of them. Tab completes names, Up and Down go through the history. Commands with a star (*) need an administrator.</p>
+<h2 id="the-language">The language<a class="headerlink" href="#the-language" title="Permanent link">&para;</a></h2>
+<p>It is a part of the Unix shell:</p>
+<pre><code class="language-sh">ls | grep txt &gt; list.txt        # pipes and files: | &gt; &gt;&gt; &lt; 2&gt; 2&gt;&amp;1
+mkdir a &amp;&amp; cd a || echo failed  # &amp;&amp; || ;
+download https://example.com &amp;  # in the background; jobs, wait and kill look after it
+name=boat; echo &quot;$name $(date) $((2 * 21))&quot;
+for f in *.txt; do wc -l &quot;$f&quot;; done
+if [ -f notes.txt ]; then read notes.txt; else echo none; fi
+</code></pre>
+<p>A script is a text file: <code>run script.sail</code>, or its path alone after <code>chmod +x</code>. <code>~/.profile</code> runs at each login.</p>
+<h2 id="files">Files<a class="headerlink" href="#files" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ls</code> (<code>dir</code>)</td>
+<td>Lists directories with owners and permissions</td>
+<td><code>ls [-a hidden files too] [-1 names only] [path...]</code></td>
+</tr>
+<tr>
+<td><code>tree</code></td>
+<td>Shows a directory with everything below it</td>
+<td><code>tree [directory]</code></td>
+</tr>
+<tr>
+<td><code>cd</code></td>
+<td>Changes the current directory; without arguments goes home</td>
+<td><code>cd [directory]</code></td>
+</tr>
+<tr>
+<td><code>back</code></td>
+<td>Goes to the directory above, like 'cd ..'</td>
+<td><code>back</code></td>
+</tr>
+<tr>
+<td><code>pwd</code></td>
+<td>Prints the current directory</td>
+<td><code>pwd</code></td>
+</tr>
+<tr>
+<td><code>read</code> (<code>cat</code>, <code>type</code>)</td>
+<td>Shows text files, or passes on piped text</td>
+<td><code>read [file...]</code></td>
+</tr>
+<tr>
+<td><code>more</code> (<code>less</code>)</td>
+<td>Shows a long text page by page, for example: help all | more</td>
+<td><code>more [file...]</code></td>
+</tr>
+<tr>
+<td><code>head</code></td>
+<td>Shows the first lines</td>
+<td><code>head [-n number, or -number; 10 by default] [file...]</code></td>
+</tr>
+<tr>
+<td><code>tail</code></td>
+<td>Shows the last lines</td>
+<td><code>tail [-n number, or -number; 10 by default] [file...]</code></td>
+</tr>
+<tr>
+<td><code>write</code></td>
+<td>Replaces the contents of a file with one line of text</td>
+<td><code>write &lt;file&gt; [text...]</code></td>
+</tr>
+<tr>
+<td><code>create</code> (<code>touch</code>)</td>
+<td>Creates empty files; leaves existing ones as they are</td>
+<td><code>create &lt;file...&gt;</code></td>
+</tr>
+<tr>
+<td><code>mkdir</code></td>
+<td>Creates a directory</td>
+<td><code>mkdir &lt;directory&gt;</code></td>
+</tr>
+<tr>
+<td><code>copy</code> (<code>cp</code>, <code>copydir</code>)</td>
+<td>Copies files or directories</td>
+<td><code>copy &lt;source...&gt; &lt;destination&gt;</code></td>
+</tr>
+<tr>
+<td><code>move</code> (<code>mv</code>)</td>
+<td>Moves or renames files or directories</td>
+<td><code>move &lt;source...&gt; &lt;destination&gt;</code></td>
+</tr>
+<tr>
+<td><code>rename</code> (<code>renamedir</code>)</td>
+<td>Gives a file or directory another name in the same place</td>
+<td><code>rename &lt;path&gt; &lt;new name&gt;</code></td>
+</tr>
+<tr>
+<td><code>delete</code> (<code>rm</code>, <code>del</code>, <code>rmdir</code>)</td>
+<td>Deletes files, or directories with everything in them</td>
+<td><code>delete [-f without asking] &lt;path...&gt;</code></td>
+</tr>
+<tr>
+<td><code>trash</code></td>
+<td>Deletes files so that they can be brought back</td>
+<td><code>trash &lt;path...&gt;, or trash -l to list, trash -r &lt;number&gt; to bring back, trash -e to empty</code></td>
+</tr>
+<tr>
+<td><code>find</code></td>
+<td>Finds files by name, also in the directories below</td>
+<td><code>find [-f files only] [-d directories only] "&lt;name, * and ? allowed&gt;" [directory]</code></td>
+</tr>
+<tr>
+<td><code>compare</code> (<code>cmp</code>)</td>
+<td>Checks whether two files are the same, byte by byte</td>
+<td><code>compare &lt;file&gt; &lt;file&gt;</code></td>
+</tr>
+<tr>
+<td><code>checksum</code> (<code>sha256sum</code>)</td>
+<td>Prints the SHA-256 checksum of files</td>
+<td><code>checksum &lt;file...&gt;</code></td>
+</tr>
+<tr>
+<td><code>textedit</code> (<code>edit</code>)</td>
+<td>Edits a text file on the whole screen</td>
+<td><code>textedit &lt;file&gt;</code></td>
+</tr>
+<tr>
+<td><code>unzip</code> (<code>unpack</code>)</td>
+<td>Unpacks a ZIP, TAR or GZ file into a new directory</td>
+<td><code>unzip [-l only list] &lt;archive&gt; [directory]</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="time-machine">Time machine<a class="headerlink" href="#time-machine" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>undo</code></td>
+<td>Takes back your last change of files or settings</td>
+<td><code>undo, undo &lt;step&gt;, or undo -l [-n count] to list the steps</code></td>
+</tr>
+<tr>
+<td><code>redo</code></td>
+<td>Does again what undo has just taken back</td>
+<td><code>redo</code></td>
+</tr>
+<tr>
+<td><code>versions</code></td>
+<td>Lists, shows, compares or deletes earlier versions of a file</td>
+<td><code>versions &lt;file&gt;, -p &lt;number&gt; to show one, -d &lt;number&gt; to compare it with now, -x to delete all for good</code></td>
+</tr>
+<tr>
+<td><code>restore</code></td>
+<td>Brings back an earlier state of a file, a directory or the settings</td>
+<td><code>restore [-n version \| -t "2026-12-31 23:59" \| -b step] &lt;path&gt;, or -s instead of the path for the settings</code></td>
+</tr>
+<tr>
+<td><code>snapshot</code></td>
+<td>Marks this moment, so that you find it again</td>
+<td><code>snapshot [name], or snapshot -l to list</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>permissions</code></td>
+<td>Shows who owns something and who may use it</td>
+<td><code>permissions &lt;path&gt;</code></td>
+</tr>
+<tr>
+<td><code>setpermissions</code></td>
+<td>Changes permissions; administrators can also change owner and group</td>
+<td><code>setpermissions &lt;path&gt; &lt;permissions such as 640 or rw-r-----&gt; [owner] [group]</code></td>
+</tr>
+<tr>
+<td><code>chmod</code></td>
+<td>Changes permissions, written in the order of Unix</td>
+<td><code>chmod &lt;permissions such as 640, +x or -x&gt; &lt;path...&gt;</code></td>
+</tr>
+<tr>
+<td><code>chown</code> *</td>
+<td>Changes the owner and the group</td>
+<td><code>chown &lt;owner&gt;[:group] &lt;path...&gt;, or chown :&lt;group&gt; &lt;path...&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="text">Text<a class="headerlink" href="#text" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>echo</code></td>
+<td>Prints its arguments</td>
+<td><code>echo [-n without a line end] [text...]</code></td>
+</tr>
+<tr>
+<td><code>grep</code></td>
+<td>Finds lines that contain a text or match a pattern</td>
+<td><code>grep [-i any case] [-v other lines] [-n line numbers] [-c count] [-F plain text] &lt;pattern&gt; [file...]</code></td>
+</tr>
+<tr>
+<td><code>sort</code></td>
+<td>Sorts lines</td>
+<td><code>sort [-r reverse] [-n as numbers] [-u once] [file...]</code></td>
+</tr>
+<tr>
+<td><code>uniq</code></td>
+<td>Leaves out lines that repeat the one before</td>
+<td><code>uniq [-c count them] [file]</code></td>
+</tr>
+<tr>
+<td><code>cut</code></td>
+<td>Takes one or more fields out of each line</td>
+<td><code>cut -f &lt;numbers such as 1,3&gt; [-d separator, a tab by default] [file...]</code></td>
+</tr>
+<tr>
+<td><code>tr</code></td>
+<td>Replaces or deletes characters in piped text</td>
+<td><code>tr &lt;characters such as a-z&gt; &lt;replacements such as A-Z&gt;, or tr -d &lt;characters&gt;</code></td>
+</tr>
+<tr>
+<td><code>wc</code></td>
+<td>Counts lines, words and characters</td>
+<td><code>wc [-l lines] [-w words] [-c characters] [file...]</code></td>
+</tr>
+<tr>
+<td><code>tee</code></td>
+<td>Passes text on and also saves it to files</td>
+<td><code>tee [-a append] &lt;file...&gt;</code></td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>Prints whole numbers, one per line</td>
+<td><code>seq [first] &lt;last&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="shell-and-scripts">Shell and scripts<a class="headerlink" href="#shell-and-scripts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>help</code> (<code>man</code>)</td>
+<td>Lists the commands or explains one of them</td>
+<td><code>help [command], or help all</code></td>
+</tr>
+<tr>
+<td><code>history</code></td>
+<td>Shows the commands you typed; a line that starts with a space is not kept</td>
+<td><code>history [number of commands], or history clear</code></td>
+</tr>
+<tr>
+<td><code>alias</code></td>
+<td>Shows aliases or creates one; they are kept for the next login</td>
+<td><code>alias, or alias &lt;name&gt;='&lt;command&gt;', or alias &lt;name&gt; &lt;command...&gt;</code></td>
+</tr>
+<tr>
+<td><code>unalias</code></td>
+<td>Removes aliases</td>
+<td><code>unalias &lt;name...&gt;</code></td>
+</tr>
+<tr>
+<td><code>set</code></td>
+<td>Shows the variables or sets one</td>
+<td><code>set, or set &lt;name&gt; &lt;value...&gt;; the short form is name=value</code></td>
+</tr>
+<tr>
+<td><code>unset</code></td>
+<td>Removes variables</td>
+<td><code>unset &lt;name...&gt;</code></td>
+</tr>
+<tr>
+<td><code>ask</code></td>
+<td>Reads a line into a variable, from the user or from a pipe</td>
+<td><code>ask &lt;variable&gt; [question...]</code></td>
+</tr>
+<tr>
+<td><code>test</code> (<code>[</code>)</td>
+<td>Checks something for 'if' and 'while'</td>
+<td><code>test [!] -e\|-f\|-d &lt;path&gt; \| -n\|-z &lt;text&gt; \| &lt;a&gt; =\|!= &lt;b&gt; \| &lt;a&gt; -eq\|-ne\|-lt\|-le\|-gt\|-ge &lt;b&gt;; also [ ... ]</code></td>
+</tr>
+<tr>
+<td><code>true</code></td>
+<td>Does nothing and succeeds</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><code>false</code></td>
+<td>Does nothing and fails</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>break</code></td>
+<td>Leaves the loop around it</td>
+<td><code>break</code></td>
+</tr>
+<tr>
+<td><code>continue</code></td>
+<td>Goes on with the next round of the loop</td>
+<td><code>continue</code></td>
+</tr>
+<tr>
+<td><code>run</code> (<code>sh</code>)</td>
+<td>Runs a script; after 'chmod +x' its path alone is enough</td>
+<td><code>run &lt;script&gt; [arguments...]</code></td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>Runs a script as if you typed it, so it can change your variables and directory</td>
+<td><code>source &lt;script&gt; [arguments...]</code></td>
+</tr>
+<tr>
+<td><code>which</code></td>
+<td>Tells what a name stands for: an alias, a command or a script</td>
+<td><code>which &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>sleep</code></td>
+<td>Waits</td>
+<td><code>sleep &lt;seconds, for example 0.5&gt;</code></td>
+</tr>
+<tr>
+<td><code>lua</code></td>
+<td>Runs a script in Lua, or what you type</td>
+<td><code>lua [script.lua [arguments...]] \| lua -e &lt;code&gt;</code></td>
+</tr>
+<tr>
+<td><code>clear</code> (<code>cls</code>)</td>
+<td>Clears the screen</td>
+<td><code>clear</code></td>
+</tr>
+<tr>
+<td><code>exit</code></td>
+<td>Leaves a script, or ends your session</td>
+<td><code>exit [code from 0 to 255]</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>package</code> (<code>pkg</code>)</td>
+<td>Installs and removes programs from packages, and makes new ones</td>
+<td><code>package [list] \| install [-y] &lt;file or directory&gt; \| remove [-d] &lt;name&gt; \| info &lt;name or file&gt; \| allow &lt;name&gt; &lt;number&gt; \| deny &lt;name&gt; &lt;number&gt; \| new [-t command\|app\|game] &lt;name&gt; \| pack &lt;directory&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="processes-and-background">Processes and background<a class="headerlink" href="#processes-and-background" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>process</code> (<code>ps</code>)</td>
+<td>Shows what is running and stops it</td>
+<td><code>process [list], or process info\|stop &lt;number&gt;</code></td>
+</tr>
+<tr>
+<td><code>jobs</code></td>
+<td>Lists what runs in the background (started with &amp; at the end)</td>
+<td><code>jobs</code></td>
+</tr>
+<tr>
+<td><code>kill</code></td>
+<td>Stops a background job before its next command</td>
+<td><code>kill &lt;job number&gt;</code></td>
+</tr>
+<tr>
+<td><code>wait</code></td>
+<td>Waits for background jobs and prints their output</td>
+<td><code>wait [job number]</code></td>
+</tr>
+<tr>
+<td><code>service</code> *</td>
+<td>Shows, starts and stops the services of the system</td>
+<td><code>service [list], or service start\|stop\|restart\|enable\|disable &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>schedule</code></td>
+<td>Runs commands by themselves at certain times, with your rights</td>
+<td><code>schedule [list], or schedule add '&lt;every 10m \| daily 07:30 \| at 2026-12-31 23:59 \| startup&gt;' '&lt;command&gt;', or schedule run\|remove &lt;number&gt;</code></td>
+</tr>
+<tr>
+<td><code>timer</code></td>
+<td>Reminds you of something with a message and a tone</td>
+<td><code>timer &lt;time such as 5m or 1h30m&gt; [text...], or timer [list], or timer stop &lt;number&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="planning">Planning<a class="headerlink" href="#planning" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alarm</code></td>
+<td>Lists your alarms, or sets one that rings at a time</td>
+<td><code>alarm, alarm [-d every day \| -w weekdays] &lt;07:30&gt; [text], or alarm -r &lt;number&gt; to remove one</code></td>
+</tr>
+<tr>
+<td><code>calendar</code> (<code>cal</code>)</td>
+<td>Shows a month and what is in it, or adds an entry</td>
+<td><code>calendar [2026-12], or calendar -a &lt;2026-12-31&gt; [23:30] &lt;text&gt;</code></td>
+</tr>
+<tr>
+<td><code>date</code></td>
+<td>Shows the date</td>
+<td><code>date</code></td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>Shows the time</td>
+<td><code>time</code></td>
+</tr>
+<tr>
+<td><code>settime</code> *</td>
+<td>Sets the clock; the time zone is the setting time.zone-minutes</td>
+<td><code>settime &lt;2026-12-31&gt; &lt;23:59&gt;, or settime -s &lt;time server&gt;[:port]</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="users">Users<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>whoami</code></td>
+<td>Shows your name and groups</td>
+<td><code>whoami</code></td>
+</tr>
+<tr>
+<td><code>userinfo</code></td>
+<td>Shows an account; administrators can look at all of them</td>
+<td><code>userinfo [name]</code></td>
+</tr>
+<tr>
+<td><code>changepassword</code> (<code>passwd</code>)</td>
+<td>Changes your password</td>
+<td><code>changepassword</code></td>
+</tr>
+<tr>
+<td><code>changeusername</code></td>
+<td>Changes your user name and moves your home directory</td>
+<td><code>changeusername &lt;new name&gt;</code></td>
+</tr>
+<tr>
+<td><code>listusers</code> *</td>
+<td>Lists the accounts</td>
+<td><code>listusers</code></td>
+</tr>
+<tr>
+<td><code>createuser</code> *</td>
+<td>Creates an account; asks for a first password</td>
+<td><code>createuser &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>deleteuser</code> *</td>
+<td>Deletes an account and its home directory</td>
+<td><code>deleteuser &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>useradmin</code> *</td>
+<td>Changes the rights and the state of an account</td>
+<td><code>useradmin grant\|revoke\|enable\|disable\|unlock\|reset &lt;name&gt;, or useradmin join\|leave &lt;name&gt; &lt;group&gt;</code></td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>Shows who is logged in on which console and ends sessions</td>
+<td><code>session [list], or session kill &lt;number&gt;; Alt+F1, Alt+F2 and so on change the console</code></td>
+</tr>
+<tr>
+<td><code>logout</code> (<code>login</code>)</td>
+<td>Ends your session and shows the login</td>
+<td><code>logout</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="disks-and-media">Disks and media<a class="headerlink" href="#disks-and-media" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>disks</code> (<code>partinfo</code>, <code>partman</code>)</td>
+<td>Lists the disks and their partitions</td>
+<td><code>disks</code></td>
+</tr>
+<tr>
+<td><code>freespace</code> (<code>df</code>, <code>fstype</code>)</td>
+<td>Shows the size and the free space of the system volume</td>
+<td><code>freespace</code></td>
+</tr>
+<tr>
+<td><code>setupdisk</code> * (<code>format</code>, <code>partition</code>)</td>
+<td>Erases a disk and installs TheSailOS on it</td>
+<td><code>setupdisk &lt;disk&gt;, for example setupdisk sata0; 'disks' lists them</code></td>
+</tr>
+<tr>
+<td><code>updatesystem</code> *</td>
+<td>Installs the TheSailOS of the disc in the drive over the one on the disk</td>
+<td><code>updatesystem</code></td>
+</tr>
+<tr>
+<td><code>mount</code> (<code>volumes</code>)</td>
+<td>Shows the USB sticks and CDs, or opens one</td>
+<td><code>mount [name]</code></td>
+</tr>
+<tr>
+<td><code>eject</code> (<code>umount</code>)</td>
+<td>Writes everything to a USB stick or closes a CD, so that it can be taken out</td>
+<td><code>eject &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>formatstick</code> (<code>mkfs</code>)</td>
+<td>Erases a USB stick and makes it empty and readable</td>
+<td><code>formatstick [-t fat\|ext2] [-n name] &lt;stick&gt;, for example formatstick -n MUSIC usb0; 'disks' lists them</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="network">Network<a class="headerlink" href="#network" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>netstatus</code> (<code>ifconfig</code>)</td>
+<td>Shows the network card and the addresses</td>
+<td><code>netstatus</code></td>
+</tr>
+<tr>
+<td><code>netconfig</code> *</td>
+<td>Sets the address of this machine; the setting is kept</td>
+<td><code>netconfig dhcp [name server], or netconfig &lt;address&gt; &lt;mask&gt; &lt;gateway&gt; [name server], or netconfig card &lt;number&gt;, or netconfig off</code></td>
+</tr>
+<tr>
+<td><code>netshutdown</code> *</td>
+<td>Turns the network off, like 'netconfig off'</td>
+<td><code>netshutdown</code></td>
+</tr>
+<tr>
+<td><code>ping</code> (<code>nettest</code>)</td>
+<td>Checks whether another machine answers</td>
+<td><code>ping [-n number of tries, 4 by default] &lt;name or address&gt;</code></td>
+</tr>
+<tr>
+<td><code>dns</code> (<code>nslookup</code>)</td>
+<td>Finds the addresses for a name</td>
+<td><code>dns &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>download</code> (<code>wget</code>, <code>httpget</code>)</td>
+<td>Loads a file from the web; Ctrl+C pauses it</td>
+<td><code>download [-o file or directory, - for the screen] [-c SHA-256] &lt;address&gt;</code></td>
+</tr>
+<tr>
+<td><code>downloads</code></td>
+<td>Lists your downloads, or pauses, continues and removes one</td>
+<td><code>downloads, or downloads pause\|resume\|remove &lt;number&gt;</code></td>
+</tr>
+<tr>
+<td><code>tcpclient</code></td>
+<td>Sends text to a TCP server and prints the answer</td>
+<td><code>tcpclient [-w seconds to wait for more, 2 by default] &lt;name or address&gt; &lt;port&gt; [text...]; without text it sends what is piped in</code></td>
+</tr>
+<tr>
+<td><code>tcpserver</code></td>
+<td>Prints what TCP clients send and sends it back; Ctrl+C ends it</td>
+<td><code>tcpserver [-n end after this many clients] &lt;port&gt;</code></td>
+</tr>
+<tr>
+<td><code>udpclient</code></td>
+<td>Sends a UDP message and prints the answer</td>
+<td><code>udpclient [-w seconds to wait, 2 by default] &lt;name or address&gt; &lt;port&gt; &lt;text...&gt;</code></td>
+</tr>
+<tr>
+<td><code>udpserver</code></td>
+<td>Prints UDP messages and sends them back; Ctrl+C ends it</td>
+<td><code>udpserver [-n end after this many messages] [port, 8080 by default]</code></td>
+</tr>
+<tr>
+<td><code>remote</code></td>
+<td>Shows who is logged in from other machines, and switches the ways in</td>
+<td><code>remote, or remote on\|off telnet\|ftp\|web\|desktop, or remote end &lt;number&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="sound">Sound<a class="headerlink" href="#sound" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>volume</code></td>
+<td>Shows or changes the loudness, also while something plays</td>
+<td><code>volume [0 to 100, or +10, or -10]</code></td>
+</tr>
+<tr>
+<td><code>playaudio</code> (<code>play</code>)</td>
+<td>Plays a WAV file while you go on working</td>
+<td><code>playaudio [-w wait for the end] &lt;file&gt;</code></td>
+</tr>
+<tr>
+<td><code>stopaudio</code></td>
+<td>Stops the sound that is playing</td>
+<td><code>stopaudio</code></td>
+</tr>
+<tr>
+<td><code>beep</code></td>
+<td>Plays a tone, or writes it into a WAV file</td>
+<td><code>beep [frequency from 37 to 20000 Hz] [milliseconds up to 10000] [-o file]</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="system">System<a class="headerlink" href="#system" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>about</code></td>
+<td>Shows the version of the system and who made it</td>
+<td><code>about</code></td>
+</tr>
+<tr>
+<td><code>licenses</code></td>
+<td>Shows the license of the system and those of everything in it</td>
+<td><code>licenses, best as licenses \| more</code></td>
+</tr>
+<tr>
+<td><code>settings</code> *</td>
+<td>Shows or changes the system settings</td>
+<td><code>settings [name] [number]</code></td>
+</tr>
+<tr>
+<td><code>keyboard</code> (<code>loadkeys</code>)</td>
+<td>Shows or changes the keyboard layout; Alt+Shift switches it too</td>
+<td><code>keyboard [-d] [en, ru or it]   (-d: also after a restart)</code></td>
+</tr>
+<tr>
+<td><code>devices</code> (<code>lspci</code>, <code>lsusb</code>)</td>
+<td>Shows the hardware and which driver takes care of it</td>
+<td><code>devices [-a], -a also shows parts of the mainboard that need no driver</code></td>
+</tr>
+<tr>
+<td><code>cpu</code></td>
+<td>Shows the processor and how busy it is</td>
+<td><code>cpu</code></td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td>Shows memory usage</td>
+<td><code>memory</code></td>
+</tr>
+<tr>
+<td><code>uptime</code></td>
+<td>Shows how long the system has been running</td>
+<td><code>uptime</code></td>
+</tr>
+<tr>
+<td><code>log</code> *</td>
+<td>Shows the latest system events</td>
+<td><code>log [number of events]</code></td>
+</tr>
+<tr>
+<td><code>desktop</code></td>
+<td>Goes to the graphical desktop</td>
+<td><code>desktop</code></td>
+</tr>
+<tr>
+<td><code>reboot</code></td>
+<td>Restarts the computer</td>
+<td><code>reboot</code></td>
+</tr>
+<tr>
+<td><code>shutdown</code></td>
+<td>Turns the computer off. Over Telnet only for administrators</td>
+<td><code>shutdown</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="games-and-calculator">Games and calculator<a class="headerlink" href="#games-and-calculator" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>calculator</code> (<code>calc</code>)</td>
+<td>Calculates, for example: calc '2 * (3 + 4) ^ 2'</td>
+<td><code>calculator ['expression']; knows + - * / % ^ ( ) pi e sqrt abs round sin cos tan ln log</code></td>
+</tr>
+<tr>
+<td><code>snake</code></td>
+<td>Snake: the arrows turn, Escape ends</td>
+<td><code>snake</code></td>
+</tr>
+<tr>
+<td><code>tetris</code></td>
+<td>Tetris: arrows move, Up turns, Space drops, Escape ends</td>
+<td><code>tetris</code></td>
+</tr>
+<tr>
+<td><code>tictactoe</code></td>
+<td>Tic-Tac-Toe against the computer with the keys 1 to 9</td>
+<td><code>tictactoe</code></td>
+</tr>
+</tbody>
+</table>
 
 
 
@@ -1011,10 +1496,6 @@ categorized by functionality.</p>
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
       <div class="md-copyright">
-  
-    <div class="md-copyright__highlight">
-      TheMysteriousStranger90
-    </div>
   
   
     Made with

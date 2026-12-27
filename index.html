@@ -6,13 +6,13 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="TheSailOS is an operating system.">
+        <meta name="description" content="An operating system in C# with a desktop, a time machine and an installer. Download it and run it in VMware or QEMU.">
       
       
-        <meta name="author" content="TheMysteriousStranger90">
+        <meta name="author" content="Bohdan Harabadzhyu">
       
       
-        <link rel="canonical" href="https://TheMysteriousStranger90.github.io/TheSailOS/">
+        <link rel="canonical" href="https://themysteriousstranger90.github.io/TheSailOS/">
       
       
       
@@ -29,6 +29,9 @@
     
     
       <link rel="stylesheet" href="assets/stylesheets/main.8608ea7d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.06af60db.min.css">
       
       
 
@@ -59,7 +62,12 @@
   </head>
   
   
-    <body dir="ltr">
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="purple" data-md-color-accent="purple">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -68,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#welcome-to-thesailos-documentation" class="md-skip">
+        <a href="#thesailos" class="md-skip">
           Skip to content
         </a>
       
@@ -110,8 +118,8 @@
       </div>
     </div>
     
+      
     
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
@@ -160,7 +168,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
       </div>
@@ -205,7 +213,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
     </div>
@@ -267,9 +275,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#key-sections" class="md-nav__link">
+  <a href="#what-is-in-it" class="md-nav__link">
     <span class="md-ellipsis">
-      Key Sections
+      What is in it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where to go
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      Links
     </span>
   </a>
   
@@ -394,9 +420,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#key-sections" class="md-nav__link">
+  <a href="#what-is-in-it" class="md-nav__link">
     <span class="md-ellipsis">
-      Key Sections
+      What is in it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where to go
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      Links
     </span>
   </a>
   
@@ -421,19 +465,54 @@
   
 
 
-<h1 id="welcome-to-thesailos-documentation">Welcome to TheSailOS Documentation</h1>
-<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%;">
-  <iframe src="https://www.youtube.com/embed/YeAykl1JTRM" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-</div>
-
-<p>TheSailOS is an operating system built using C# and the Cosmos (C# Open Source Managed Operating System) framework. This project aims to provide a learning experience in OS development, exploring various aspects such as kernel design, file system management, networking, process management, and user interface.</p>
-<p>This documentation serves as your comprehensive guide to understanding, installing, and using TheSailOS. Whether you're a curious user, a budding OS developer, or a contributor, you'll find valuable information here.</p>
-<h2 id="key-sections">Key Sections</h2>
+<h1 id="thesailos">TheSailOS<a class="headerlink" href="#thesailos" title="Permanent link">&para;</a></h1>
+<p>TheSailOS is an operating system written in C#. The kernel stands on <a href="https://cosmosos.github.io/">Cosmos gen3</a> and .NET 10, the desktop on Avalonia. There is no other system below it: it starts from its own disc or disk.</p>
+<p><a class="md-button md-button--primary" href="https://github.com/TheMysteriousStranger90/TheSailOS/releases/tag/v1.0.0-alpha.1">Download 1.0.0-alpha.1</a>
+<a class="md-button" href="installation/">Install it</a></p>
+<p><a href="assets/images/desktop.png"><img alt="The desktop of TheSailOS" src="assets/images/desktop.png" /></a></p>
+<p>It is a hobby and a learning project, developed by Bohdan Harabadzhyu (Bogdan Garabagiu) in 2025–2026.</p>
+<h2 id="what-is-in-it">What is in it<a class="headerlink" href="#what-is-in-it" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Installation:</strong> Learn how to set up and run TheSailOS on your system.</li>
-<li><strong>Features:</strong> Discover the core functionalities and capabilities of the operating system.</li>
-<li><strong>Commands:</strong> Explore the available commands and their usage for interacting with TheSailOS.</li>
-<li><strong>Version:</strong> Find information about the current release and its known limitations.</li>
+<li><strong>A desktop</strong> with windows, four virtual desktops, a search and notifications, in English, Russian and Italian</li>
+<li><strong>Applications:</strong> files, terminal, editor, browser, spreadsheet, paint, player, notes, calendar, clocks and games</li>
+<li><strong>A time machine:</strong> every change of a file or a setting can be taken back</li>
+<li><strong>Users</strong> with safe passwords, and permissions as in Unix</li>
+<li><strong>A shell</strong> with pipes, scripts and jobs in the background</li>
+<li><strong>Network:</strong> HTTPS, FTP, Telnet, and the whole desktop in the browser of another computer</li>
+<li><strong>Packages</strong> in Lua that may only do what you allow</li>
+<li><strong>An installer</strong>, and updates that keep the version before</li>
+</ul>
+<div class="shots">
+<figure>
+<p><a href="assets/images/menu.png"><img alt="The menu" src="assets/images/menu.png" /></a></p>
+<figcaption>The menu finds applications and actions</figcaption>
+</figure>
+<figure>
+<p><a href="assets/images/time-machine.png"><img alt="The time machine" src="assets/images/time-machine.png" /></a></p>
+<figcaption>The time machine compares a file with an earlier one</figcaption>
+</figure>
+<figure>
+<p><a href="assets/images/browser.png"><img alt="The browser" src="assets/images/browser.png" /></a></p>
+<figcaption>The browser</figcaption>
+</figure>
+<figure>
+<p><a href="assets/images/day-theme.png"><img alt="The day theme" src="assets/images/day-theme.png" /></a></p>
+<figcaption>The day theme, in Italian</figcaption>
+</figure>
+</div>
+<p>The pictures come from an installed system in VMware Workstation.</p>
+<h2 id="where-to-go">Where to go<a class="headerlink" href="#where-to-go" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><a href="installation/">Installation</a>:</strong> step by step in VMware, and how to run it in QEMU.</li>
+<li><strong><a href="features/">Features</a>:</strong> what the desktop and the system can do.</li>
+<li><strong><a href="commands/">Commands</a>:</strong> all commands of the text console.</li>
+<li><strong><a href="version/">Version</a>:</strong> what is new, and what does not work yet.</li>
+</ul>
+<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="https://github.com/TheMysteriousStranger90/TheSailOS">Source code</a></li>
+<li><a href="https://bohdan-harabadzhyu-homepage.vercel.app/">Website of the developer</a></li>
+<li>Email: bohdan_harabadzhyu@outlook.com</li>
 </ul>
 
 
@@ -462,10 +541,6 @@
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
       <div class="md-copyright">
-  
-    <div class="md-copyright__highlight">
-      TheMysteriousStranger90
-    </div>
   
   
     Made with

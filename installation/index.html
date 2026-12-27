@@ -6,13 +6,13 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="TheSailOS is an operating system.">
+        <meta name="description" content="An operating system in C# with a desktop, a time machine and an installer. Download it and run it in VMware or QEMU.">
       
       
-        <meta name="author" content="TheMysteriousStranger90">
+        <meta name="author" content="Bohdan Harabadzhyu">
       
       
-        <link rel="canonical" href="https://TheMysteriousStranger90.github.io/TheSailOS/installation/">
+        <link rel="canonical" href="https://themysteriousstranger90.github.io/TheSailOS/installation/">
       
       
         <link rel="prev" href="..">
@@ -31,6 +31,9 @@
     
     
       <link rel="stylesheet" href="../assets/stylesheets/main.8608ea7d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
       
       
 
@@ -61,7 +64,12 @@
   </head>
   
   
-    <body dir="ltr">
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="purple" data-md-color-accent="purple">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -70,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#installation-guide" class="md-skip">
+        <a href="#installation" class="md-skip">
           Skip to content
         </a>
       
@@ -112,8 +120,8 @@
       </div>
     </div>
     
+      
     
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
@@ -162,7 +170,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
       </div>
@@ -207,7 +215,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
   </div>
   <div class="md-source__repository">
-    GitHub
+    TheMysteriousStranger90/TheSailOS
   </div>
 </a>
     </div>
@@ -251,6 +259,18 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  <span class="md-ellipsis">
+    Installation
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -261,6 +281,115 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-download-the-disc" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Download the disc
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-make-the-virtual-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Make the virtual machine
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-put-the-system-on-the-disk" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Put the system on the disk
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-take-the-disc-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Take the disc out
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-your-account" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Create your account
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-size-of-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      The size of the screen
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-new-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      A new version
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qemu" class="md-nav__link">
+    <span class="md-ellipsis">
+      QEMU
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-real-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      A real computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-something-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      If something goes wrong
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -349,6 +478,104 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-download-the-disc" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Download the disc
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-make-the-virtual-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Make the virtual machine
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-put-the-system-on-the-disk" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Put the system on the disk
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-take-the-disc-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Take the disc out
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-your-account" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Create your account
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-size-of-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      The size of the screen
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-new-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      A new version
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qemu" class="md-nav__link">
+    <span class="md-ellipsis">
+      QEMU
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-real-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      A real computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-something-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      If something goes wrong
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -366,91 +593,241 @@
   
 
 
-<h1 id="installation-guide">Installation Guide</h1>
-<p>To install and run TheSailOS, follow these steps:</p>
+<h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
+<p>The easiest way is a virtual machine in VMware Workstation. It takes about five minutes, and you do not need a single command.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>TheSailOS is an alpha. Install it in a virtual machine, or on a disk with nothing important on it: <strong>the installation erases the whole disk.</strong></p>
+</div>
+<h2 id="1-download-the-disc">1. Download the disc<a class="headerlink" href="#1-download-the-disc" title="Permanent link">&para;</a></h2>
+<p>Take the ISO from the <a href="https://github.com/TheMysteriousStranger90/TheSailOS/releases/tag/v1.0.0-alpha.1">release page</a>, below <em>Assets</em>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/TheMysteriousStranger90/TheSailOS/releases/download/v1.0.0-alpha.1/TheSailOS-1.0.0-alpha.1-x64.iso">TheSailOS-1.0.0-alpha.1-x64.iso</a></td>
+<td>VMware, QEMU and ordinary computers. This is the one you want</td>
+</tr>
+<tr>
+<td><a href="https://github.com/TheMysteriousStranger90/TheSailOS/releases/download/v1.0.0-alpha.1/TheSailOS-1.0.0-alpha.1-arm64.iso">TheSailOS-1.0.0-alpha.1-arm64.iso</a></td>
+<td>ARM64. It was tried only in QEMU</td>
+</tr>
+</tbody>
+</table>
+<p>What the computer or the virtual machine needs:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory</td>
+<td>512 MB; 1024 MB for large screens and many open web pages</td>
+</tr>
+<tr>
+<td>Disk</td>
+<td>at least 512 MB, on SATA. Without a disk the system runs from memory, and everything is lost at shutdown</td>
+</tr>
+<tr>
+<td>Firmware</td>
+<td>UEFI is best, BIOS works with limits</td>
+</tr>
+<tr>
+<td>Processor</td>
+<td>64-bit, one core is enough</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-make-the-virtual-machine">2. Make the virtual machine<a class="headerlink" href="#2-make-the-virtual-machine" title="Permanent link">&para;</a></h2>
+<p>In VMware Workstation choose <strong>File &gt; New Virtual Machine</strong>, then <strong>Custom (advanced)</strong>, and go through the pages:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>What to choose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hardware compatibility</td>
+<td>leave it as it is</td>
+</tr>
+<tr>
+<td>Install from</td>
+<td><strong>Installer disc image file (iso)</strong>, and the file you have downloaded. VMware says that it does not know the system; that is all right</td>
+</tr>
+<tr>
+<td>Guest operating system</td>
+<td><strong>Microsoft Windows</strong>, version <strong>Windows 10 x64</strong></td>
+</tr>
+<tr>
+<td>Name and location</td>
+<td>as you like</td>
+</tr>
+<tr>
+<td>Firmware type</td>
+<td><strong>UEFI</strong>, <em>without</em> Secure Boot</td>
+</tr>
+<tr>
+<td>Processors</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td><strong>1024 MB</strong> (512 MB is the least)</td>
+</tr>
+<tr>
+<td>Network type</td>
+<td><strong>Use bridged networking</strong></td>
+</tr>
+<tr>
+<td>I/O controller</td>
+<td>leave it as it is</td>
+</tr>
+<tr>
+<td>Disk type</td>
+<td><strong>SATA</strong>, not the recommended NVMe</td>
+</tr>
+<tr>
+<td>Disk</td>
+<td>create a new virtual disk, 8 GB. It takes only the space that is used</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition info">
+<p class="admonition-title">Why Windows 10, when this is no Windows?</p>
+<p>VMware chooses the network card by the type of the system, and does not show which one it took. With <em>Windows 10 x64</em> it is an Intel <strong>e1000e</strong>, for which TheSailOS has a driver. Other types may get an older card, and then there is no network.</p>
+</div>
+<div class="shots">
+<figure>
+<p><img alt="Guest operating system: Windows 10 x64" src="../assets/images/install/vmware-system.png" /></p>
+<figcaption>Choose Windows 10 x64 in the list</figcaption>
+</figure>
+<figure>
+<p><img alt="Firmware type: UEFI" src="../assets/images/install/vmware-firmware.png" /></p>
+<figcaption>UEFI, without Secure Boot</figcaption>
+</figure>
+<figure>
+<p><img alt="The summary of the wizard" src="../assets/images/install/vmware-summary.png" /></p>
+<figcaption>The last page: check the memory and the network</figcaption>
+</figure>
+</div>
+<p>Press <strong>Finish</strong>, and then <strong>Power on this virtual machine</strong>.</p>
+<h2 id="3-put-the-system-on-the-disk">3. Put the system on the disk<a class="headerlink" href="#3-put-the-system-on-the-disk" title="Permanent link">&para;</a></h2>
+<p>After some seconds the setup appears by itself. Choose the language at the bottom.</p>
 <ol>
-<li>
-<p><strong>Download TheSailOSProject.iso:</strong></p>
-<p><a href="https://github.com/TheMysteriousStranger90/TheSailOS/releases/download/v0.0.4/TheSailOSProject.iso">Download</a> the latest ISO image of TheSailOS. This ISO image contains the operating system and is required to create a virtual machine.</p>
-</li>
-<li>
-<p><strong>Install VMware Workstation (or another virtualization software):</strong></p>
-<p>If you don't already have it, download and install VMware Workstation.</p>
-</li>
-<li>
-<p><strong>Create a New Virtual Machine:</strong></p>
-<ul>
-<li>Open VMware Workstation.</li>
-<li>Click on "Create a New Virtual Machine".</li>
-<li>Select "Custom (advanced)" and click "Next".
-    <img alt="Screen1" src="../assets/images/installation/Screen%281%29.png" /></li>
-<li>Choose the hardware compatibility (the latest version is usually fine) and click "Next".
-    <img alt="Screen2" src="../assets/images/installation/Screen%282%29.png" /></li>
-<li>Select "Installer disc image file (ISO)" and browse to the <code>TheSailOSProject.iso</code> file you downloaded in step 1. Click "Next".
-    <img alt="Screen3" src="../assets/images/installation/Screen%283%29.png" /></li>
-<li>Choose "Other" as the guest operating system. Click "Next".
-    <img alt="Screen4" src="../assets/images/installation/Screen%284%29.png" /></li>
-<li>Give your virtual machine a name (e.g., "TheSailOS") and choose a location to store the virtual machine files. Click "Next".
-    <img alt="Screen5" src="../assets/images/installation/Screen%285%29.png" /></li>
-</ul>
-</li>
-<li>
-<p><strong>Configure Virtual Machine Settings (Example):</strong></p>
-<ul>
-<li><strong>Processors:</strong> Use 1 processor.
-    <img alt="Screen6" src="../assets/images/installation/Screen%286%29.png" /></li>
-<li><strong>Memory:</strong> Set the memory to 256 MB. This is a minimum recommended value for TheSailOS.
-    <img alt="Screen7" src="../assets/images/installation/Screen%287%29.png" /></li>
-<li><strong>Network Adapter:</strong> Choose "Bridged" or "NAT" depending on your network configuration.
-    <img alt="Screen8" src="../assets/images/installation/Screen%288%29.png" /></li>
-<li><strong>I/O Controller:</strong> Choose "LSI Logic" or "BusLogic".
-    <img alt="Screen9" src="../assets/images/installation/Screen%289%29.png" /></li>
-<li><strong>Virtual Disk Type:</strong> Choose "IDE".
-    <img alt="Screen10" src="../assets/images/installation/Screen%2810%29.png" /></li>
-<li><strong>Use an existing virtual disk:</strong> Browse to the location.
-   <img alt="Screen11" src="../assets/images/installation/Screen%2811%29.png" /></li>
-<li><strong>Example:</strong> Use the pre-prepared disk.
-    <img alt="Screen12" src="../assets/images/installation/Screen%2812%29.png" />
-    <img alt="Screen13" src="../assets/images/installation/Screen%2813%29.png" /></li>
-<li><strong>Click "Finish" to create the virtual machine.</strong>
-    <img alt="Screen14" src="../assets/images/installation/Screen%2814%29.png" /></li>
-<li><strong>Example:</strong> The Sail OS.
-    <img alt="Screen15" src="../assets/images/installation/Screen%2815%29.png" />
-    <img alt="Screen16" src="../assets/images/installation/Screen%2816%29.png" />
-    <img alt="Screen17" src="../assets/images/installation/Screen%2817%29.png" />
-    <img alt="Screen18" src="../assets/images/installation/Screen%2818%29.png" /></li>
-</ul>
-</li>
+<li>Click into the screen, so that the machine gets the mouse and the keyboard. <strong>Ctrl+Alt</strong> gives them back to Windows.</li>
+<li>Choose the disk. In a new machine there is only one, <code>sata0</code>.</li>
+<li><strong>Type its name</strong> into the field, <code>sata0</code>. This confirms that the disk will be erased.</li>
+<li>Press <strong>Erase the disk and set it up</strong> and wait until <em>The disk is ready</em> appears. It takes less than a minute.</li>
 </ol>
-<p><strong>Info About Virtual Disk:</strong></p>
-<p>Option 1: Use the pre-prepared disk (Recommended)
-For your convenience, I've prepared a pre-formatted virtual disk in the <a href="https://github.com/TheMysteriousStranger90/TheSailOS/tree/master/ExampleVirtualDisk">GitHub</a> repository:</p>
-<p>Download ExampleVirtualDisk.vmdk from the ExampleVirtualDisk folder in my GitHub repository
-Browse to this downloaded .vmdk file when prompted in VMware
-This disk is already properly formatted with FAT32 and ready to use with TheSailOS</p>
-<p>Option 2: Create and prepare your own disk If you prefer to create your own disk:</p>
-<p>First, create a temporary VM with Windows or Linux installed
-In that VM, go to VM -&gt; Settings -&gt; Hard Disk (Device) -&gt; Add
-Select IDE controller type
-Choose "Create a new virtual disk"
-Select "Store virtual disk as a single file"
-Set the desired size (minimum 100MB recommended).</p>
-<p>For Windows users:</p>
-<p>Open Computer Management.
-Navigate to Storage -&gt; Disk Management
-Find your new virtual disk and:
-Right-click and select "Online"
-Right-click and select "Initialize Disk"
-Choose "MBR" partition style
-Right-click on the unallocated space and select "New Simple Volume"
-In the wizard, select "Do not assign a drive letter or drive path"
-Format the volume using FAT32 file system</p>
-<p><strong>Important Notes:</strong></p>
+<div class="shots">
+<figure>
+<p><a href="../assets/images/install/setup-confirm.png"><img alt="The setup with the name of the disk" src="../assets/images/install/setup-confirm.png" /></a></p>
+<figcaption>The name of the disk is the confirmation</figcaption>
+</figure>
+<figure>
+<p><a href="../assets/images/install/setup-ready.png"><img alt="The disk is ready" src="../assets/images/install/setup-ready.png" /></a></p>
+<figcaption>Now the disc is not needed any more</figcaption>
+</figure>
+</div>
+<p><em>Go on without a disk</em> starts the desktop from memory, to have a look at it. The application <strong>Disks</strong> can set up a disk later.</p>
+<h2 id="4-take-the-disc-out">4. Take the disc out<a class="headerlink" href="#4-take-the-disc-out" title="Permanent link">&para;</a></h2>
+<p>Otherwise the machine may start from the disc again.</p>
+<ol>
+<li>Press <strong>Ctrl+Alt</strong>, then <strong>VM &gt; Settings &gt; CD/DVD (SATA)</strong>.</li>
+<li>Clear <strong>Connected</strong> and <strong>Connect at power on</strong>, and choose <strong>Use physical drive</strong>. Then the ISO is not needed at all, and you can delete it.</li>
+<li>Press <strong>OK</strong>, and <strong>Restart</strong> in TheSailOS.</li>
+</ol>
+<p><a class="shot" href="../assets/images/install/vmware-disc-out.png"><img alt="The drive without the disc" src="../assets/images/install/vmware-disc-out.png" /></a></p>
+<h2 id="5-create-your-account">5. Create your account<a class="headerlink" href="#5-create-your-account" title="Permanent link">&para;</a></h2>
+<p>The system starts from its own disk now and asks for the first user, who is the administrator.</p>
+<p><a class="shot" href="../assets/images/install/first-user.png"><img alt="Create the first user" src="../assets/images/install/first-user.png" /></a></p>
 <ul>
-<li>These instructions are specific to VMware Workstation.</li>
-<li>The minimum system requirements for TheSailOS may change in future releases. Refer to the release notes for the latest recommendations.</li>
-<li>If you encounter any issues during installation, please consult the troubleshooting section of the documentation or report the issue on our <a href="https://github.com/TheMysteriousStranger90/TheSailOS/issues">GitHub repository</a>.</li>
+<li>The password needs <strong>8 characters</strong> or more, and it must not be the name. Very common ones such as <code>password</code> are refused.</li>
+<li>If you leave all fields empty, the user is <code>thesail</code> with the password <code>thesail</code>. Everybody knows it, so change it soon. Until then nobody gets in over the network.</li>
 </ul>
+<p>That is all. The address of the network and the time are found by themselves; files, settings and accounts stay when the machine is off.</p>
+<h2 id="the-size-of-the-screen">The size of the screen<a class="headerlink" href="#the-size-of-the-screen" title="Permanent link">&para;</a></h2>
+<p>Choose it in <strong>Settings &gt; Display</strong>. In VMware it changes at once, everywhere else at the next start. The menu of the boot loader changes it for one start.</p>
+<p>If you choose the size of your monitor, the window of VMware is smaller than that and shows scroll bars. Then:</p>
+<ul>
+<li><strong>Ctrl+Alt+Enter</strong> gives the machine the whole screen, and the same keys take it back, or</li>
+<li><strong>View &gt; Stretch Guest &gt; Keep Aspect Ratio Stretch</strong> makes the picture fit into the window, or</li>
+<li>choose a smaller size, such as 1366x768.</li>
+</ul>
+<h2 id="a-new-version">A new version<a class="headerlink" href="#a-new-version" title="Permanent link">&para;</a></h2>
+<p>Start the installed system, put the disc with the new version into the drive, open the <strong>Terminal</strong> and type as an administrator:</p>
+<pre><code class="language-sh">updatesystem
+</code></pre>
+<p>Your files and settings stay. The version before stays in the menu of the boot loader as <em>previous version</em>, for the case that the new one does not start.</p>
+<h2 id="qemu">QEMU<a class="headerlink" href="#qemu" title="Permanent link">&para;</a></h2>
+<pre><code class="language-powershell">qemu-img create -f raw sail.img 2G
+qemu-system-x86_64 -M q35 -m 512 -nic user,model=e1000e -cdrom TheSailOS-1.0.0-alpha.1-x64.iso -drive file=sail.img,if=none,id=hd,format=raw -device ide-hd,drive=hd
+</code></pre>
+<p>The setup is the same as above. After it, start without <code>-cdrom</code> and the file behind it.</p>
+<p>With the source code and the Cosmos tools it is shorter: <code>cosmos run -p src/TheSailOS.Kernel -a x64 --disk sail.img</code>.</p>
+<h2 id="a-real-computer">A real computer<a class="headerlink" href="#a-real-computer" title="Permanent link">&para;</a></h2>
+<p>Write the ISO to a USB stick as it is (in Rufus: <em>DD image</em>) and start from it. The setup never offers sticks, so it cannot erase the one it has started from. The network, the sound and the disk work only if there is a driver for them; the command <code>devices</code> tells. <strong>No real computer has been tried yet.</strong></p>
+<h2 id="if-something-goes-wrong">If something goes wrong<a class="headerlink" href="#if-something-goes-wrong" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No network, although the machine is <em>Bridged</em></td>
+<td>the machine may have a network card without a driver. Make it again with the type <em>Windows 10 x64</em></td>
+</tr>
+<tr>
+<td>No network, <code>netstatus</code> says "no cable"</td>
+<td>set the network adapter to <em>Bridged</em> and <em>Connected</em>. NAT needs the Windows services <em>VMware NAT Service</em> and <em>VMnetDHCP</em>, and some computers have them turned off</td>
+</tr>
+<tr>
+<td>The setup comes again after the restart</td>
+<td>the disc is still in the drive, see step 4</td>
+</tr>
+<tr>
+<td>The setup does not appear, or shows no disk</td>
+<td>the disk has no driver. In VMware use SATA</td>
+</tr>
+<tr>
+<td>"Could not determine boot drive"</td>
+<td>the machine uses BIOS with a SATA drive. Switch it to UEFI</td>
+</tr>
+<tr>
+<td>The password is refused</td>
+<td>8 characters or more, and not the same as the name</td>
+</tr>
+<tr>
+<td>The mouse does not leave the machine</td>
+<td><strong>Ctrl+Alt</strong></td>
+</tr>
+<tr>
+<td>The clock is wrong by whole hours</td>
+<td>choose the time zone in <strong>Settings &gt; Date and time</strong></td>
+</tr>
+<tr>
+<td>The screen stays dark after a new size was chosen</td>
+<td>choose <em>automatic screen</em> in the menu of the boot loader</td>
+</tr>
+<tr>
+<td>"There is not enough memory"</td>
+<td>give the machine 1024 MB</td>
+</tr>
+</tbody>
+</table>
 
 
 
@@ -478,10 +855,6 @@ Format the volume using FAT32 file system</p>
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
       <div class="md-copyright">
-  
-    <div class="md-copyright__highlight">
-      TheMysteriousStranger90
-    </div>
   
   
     Made with
